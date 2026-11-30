@@ -1,4 +1,4 @@
-package com.yellowtown.yellow_town
+package com.mugglelab.yellowtown
 
 import io.flutter.embedding.android.FlutterActivity
 

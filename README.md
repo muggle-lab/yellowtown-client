@@ -36,7 +36,7 @@ python3 tool/build_anyang_snapshot.py <유치원.json> <어린이집.html> <지�
 ### 다음 연동에 필요한 정보
 
 - 최신 공시 자동 갱신과 기관별 후기 연결에는 유치원알리미와 어린이집정보공개포털의 운영 API 접근 및 원천 기관코드 검증이 필요하다.
-- 네이버 모바일 지도 SDK를 서비스에 적용하려면 네이버 클라우드 애플리케이션에 Android `com.yellowtown.yellow_town`, iOS `com.yellowtown.yellowTown`을 등록하고 Client ID를 발급받는다. [네이버 클라우드 Maps 애플리케이션 등록](https://guide.ncloud-docs.com/docs/en/maps-app)
+- 네이버 모바일 지도 SDK를 서비스에 적용하려면 네이버 클라우드 애플리케이션에 Android `com.mugglelab.yellowtown`, iOS `com.mugglelab.yellowtown`을 등록하고 Client ID를 발급받는다. [네이버 클라우드 Maps 애플리케이션 등록](https://guide.ncloud-docs.com/docs/en/maps-app)
 - 로그인·후기 공유는 인증 프로젝트와 서버 데이터베이스를 연결한 뒤 검증한다. 기존 예시 후기는 실제 기관으로 자동 이전하지 않는다.
 
 ### 검증 명령
@@ -56,7 +56,7 @@ flutter drive -d "$device" --keep-app-running \
   --driver=test_driver/review_flow_driver.dart \
   --target=integration_test/review_flow_test.dart \
   --dart-define="REVIEW_RELAUNCH_FIXTURE=$fixture"
-xcrun simctl terminate "$device" com.yellowtown.yellowTown
+xcrun simctl terminate "$device" com.mugglelab.yellowtown
 flutter drive -d "$device" --keep-app-running \
   --driver=test_driver/review_flow_driver.dart \
   --target=integration_test/review_flow_test.dart \
