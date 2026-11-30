@@ -1,0 +1,118 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+
+import 'catalog.dart';
+import 'example_map.dart';
+
+class PublicMapData {
+  PublicMapData._(this.anchor, this.layers, this.institutions);
+
+  final Offset anchor;
+  final Map<String, List<Path>> layers;
+  final List<Institution> institutions;
+
+  static Future<PublicMapData> load(AssetBundle bundle) async {
+    final files = await Future.wait([
+      bundle.loadString('assets/anyang_osm.json'),
+      bundle.loadString('assets/anyang_institutions.json'),
+    ]);
+    final geometry = jsonDecode(files[0]) as Map<String, dynamic>;
+    final bounds = (geometry['bounds'] as List).cast<num>();
+    final [west, south, east, north] = bounds;
+
+    Offset project(num lon, num lat) => Offset(
+      (lon - west) / (east - west) * mapWidth,
+      (north - lat) / (north - south) * mapHeight,
+    );
+
+    final layers = <String, List<Path>>{};
+    for (final entry in (geometry['layers'] as Map<String, dynamic>).entries) {
+      layers[entry.key] = [
+        for (final line in entry.value as List)
+          Path()..addPolygon([
+            for (var i = 0; i < (line as List).length; i += 2)
+              project(line[i] as num, line[i + 1] as num),
+          ], entry.key == 'green' || entry.key == 'water'),
+      ];
+    }
+
+    final records = (jsonDecode(files[1]) as List).cast<Map<String, dynamic>>();
+    final institutions = [
+      for (final record in records)
+        Institution.publicRecord(
+          name: record['name'] as String,
+          type: InstitutionType.values.byName(record['type'] as String),
+          address: record['address'] as String,
+          position: project(
+            record['longitude'] as num,
+            record['latitude'] as num,
+          ),
+          operator: record['operator'] as String,
+          status: record['status'] as String,
+          transport: record['transport'] as String,
+        ),
+    ];
+    // Anyang City's welfare directory lists the complex at this address in Anyang 7-dong.
+    return PublicMapData._(
+      project(126.9364993987, 37.393959493),
+      layers,
+      institutions,
+    );
+  }
+}
+
+class PublicMapPainter extends CustomPainter {
+  const PublicMapPainter(this.data, this.dark, this.sx, this.sy, this.origin);
+
+  final PublicMapData data;
+  final bool dark;
+  final double sx;
+  final double sy;
+  final Offset origin;
+
+  static const _land = (Color(0xffe9e8de), Color(0xff22292d));
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    canvas.drawColor(dark ? _land.$2 : _land.$1, BlendMode.srcOver);
+    canvas.translate(origin.dx, origin.dy);
+    canvas.scale(sx, sy);
+
+    void draw(String layer, Color light, Color darkColor, [double? width]) {
+      final paint = Paint()..color = dark ? darkColor : light;
+      if (width != null) {
+        paint
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round;
+      }
+      for (final path in data.layers[layer] ?? const <Path>[]) {
+        canvas.drawPath(path, paint);
+      }
+    }
+
+    draw('green', const Color(0xffc6dba8), const Color(0xff2b453b));
+    draw('water', const Color(0xffa4d4df), const Color(0xff35555d));
+    draw('river', const Color(0xffa4d4df), const Color(0xff35555d), 8);
+    draw('local', const Color(0xfffbf8f1), const Color(0xff343e42), 2.2);
+    draw('main', const Color(0xffd6c7af), const Color(0xff1e2427), 6);
+    draw('main', const Color(0xfffcf1d5), const Color(0xff4a555b), 4);
+    canvas.restore();
+
+    final anchor = origin + Offset(data.anchor.dx * sx, data.anchor.dy * sy);
+    canvas.drawCircle(anchor, 8, Paint()..color = Colors.white);
+    canvas.drawCircle(anchor, 6, Paint()..color = const Color(0xff258aef));
+  }
+
+  @override
+  bool shouldRepaint(PublicMapPainter oldDelegate) =>
+      data != oldDelegate.data ||
+      dark != oldDelegate.dark ||
+      sx != oldDelegate.sx ||
+      sy != oldDelegate.sy ||
+      origin != oldDelegate.origin;
+}
