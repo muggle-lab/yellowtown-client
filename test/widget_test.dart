@@ -34,6 +34,7 @@ void main() {
 
   testWidgets('지도에서 로그인 화면을 열고 제공자를 선택한 뒤 돌아온다', (tester) async {
     await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('로그인'));
     await tester.pumpAndSettle();
     expect(find.text('노란동네'), findsOneWidget);
@@ -49,6 +50,7 @@ void main() {
 
   testWidgets('유형 필터와 검색 결과로 기관을 열고 지도 상태를 유지한다', (tester) async {
     await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, '유치원'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('marker-sun')), findsOneWidget);
@@ -89,6 +91,7 @@ void main() {
   testWidgets('빈 후기 차단, 저장 실패 후 재시도, 같은 기관 후기 탭으로 복귀', (tester) async {
     final store = MemoryReviewStore()..failNextWrite = true;
     await tester.pumpWidget(YellowTown(store: store));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('marker-sun')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('학부모 후기'));
@@ -146,6 +149,7 @@ void main() {
     await tester.pumpWidget(
       YellowTown(store: MemoryReviewStore(), publicMap: data),
     );
+    await tester.pumpAndSettle();
     expect(find.textContaining('공공데이터 미리보기'), findsOneWidget);
     await tester.tap(find.byKey(const Key('open-institution-search')));
     await tester.pumpAndSettle();

@@ -8,6 +8,7 @@ import 'institution_search.dart';
 import 'institution_sheet.dart';
 import 'public_map.dart';
 import 'login_screen.dart';
+import 'splash.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -76,7 +77,9 @@ class YellowTown extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: _theme(Brightness.light),
     darkTheme: _theme(Brightness.dark),
-    home: MapHome(store: store, publicMap: publicMap),
+    home: StartupSplash(
+      child: MapHome(store: store, publicMap: publicMap),
+    ),
   );
 }
 
