@@ -1,7 +1,67 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-class LoginScreen extends StatelessWidget {
+const kakaoReturnUri = 'com.mugglelab.yellowtown://login-callback';
+
+class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final auth = Supabase.instance.client.auth;
+  late final StreamSubscription<AuthState> subscription;
+  bool launching = false;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    subscription = auth.onAuthStateChange.listen(
+      (state) {
+        if (!mounted) return;
+        if (state.event == AuthChangeEvent.signedIn &&
+            state.session != null &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          Navigator.of(context).pop();
+        } else {
+          setState(() {});
+        }
+      },
+      onError: (Object _) {
+        if (mounted) setState(() => error = '카카오 인증을 마치지 못했어요. 다시 시도해 주세요.');
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    subscription.cancel();
+    super.dispose();
+  }
+
+  Future<void> login() async {
+    if (launching) return;
+    setState(() {
+      launching = true;
+      error = null;
+    });
+    try {
+      final opened = await auth.signInWithOAuth(
+        OAuthProvider.kakao,
+        redirectTo: kakaoReturnUri,
+        authScreenLaunchMode: LaunchMode.externalApplication,
+      );
+      if (!opened) throw StateError('launch failed');
+    } catch (_) {
+      if (mounted) setState(() => error = '카카오 로그인 화면을 열 수 없어요. 다시 시도해 주세요.');
+    } finally {
+      if (mounted) setState(() => launching = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,9 +114,38 @@ class LoginScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 40),
                         const Spacer(),
-                        const _LoginButton(naver: true),
-                        const SizedBox(height: 12),
-                        const _LoginButton(naver: false),
+                        if (error != null)
+                          Text(error!, textAlign: TextAlign.center),
+                        if (auth.currentSession != null)
+                          TextButton(
+                            onPressed: () async {
+                              try {
+                                await auth.signOut();
+                              } catch (_) {
+                                if (mounted) {
+                                  setState(() => error = '로그아웃하지 못했어요.');
+                                }
+                              }
+                            },
+                            child: const Text('로그아웃'),
+                          )
+                        else ...[
+                          _LoginButton(
+                            kakao: true,
+                            onPressed: launching ? null : login,
+                          ),
+                          const SizedBox(height: 12),
+                          _LoginButton(
+                            kakao: false,
+                            onPressed: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('애플 로그인 연동을 준비하고 있어요.'),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -71,40 +160,28 @@ class LoginScreen extends StatelessWidget {
 }
 
 class _LoginButton extends StatelessWidget {
-  const _LoginButton({required this.naver});
+  const _LoginButton({required this.kakao, required this.onPressed});
 
-  final bool naver;
+  final bool kakao;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final label = naver ? '네이버 로그인' : '애플 로그인';
+    final label = kakao ? '카카오 로그인' : '애플 로그인';
     return FilledButton(
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(54),
-        backgroundColor: naver ? const Color(0xff03c75a) : Colors.black,
-        foregroundColor: naver ? const Color(0xff082512) : Colors.white,
+        backgroundColor: kakao ? const Color(0xfffee500) : Colors.black,
+        foregroundColor: kakao ? const Color(0xff191919) : Colors.white,
       ),
-      onPressed: () {
-        ScaffoldMessenger.of(context)
-          ..removeCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('$label 연동을 준비하고 있어요.')));
-      },
+      onPressed: onPressed,
       child: Row(
         children: [
           ExcludeSemantics(
             child: SizedBox(
               width: 24,
-              child: naver
-                  ? const Text(
-                      'N',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: 'WantedSans',
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                      ),
-                    )
+              child: kakao
+                  ? const Icon(Icons.chat_bubble_rounded, size: 22)
                   : const Icon(Icons.apple, size: 24),
             ),
           ),

@@ -7,3 +7,5 @@ Flutter 앱은 muggle-lab 조직의 서울 리전 Supabase 프로젝트 yellowto
 서버 디렉터리의 Express 앱과 Firebase 에뮬레이터는 이전 로컬 시제품이다. 운영 앱은 Supabase에 직접 접속한다.
 
 [Supabase 프로젝트](https://supabase.com/dashboard/project/zykviymtkudfsxogtfez)
+
+카카오 로그인은 Supabase Auth의 Kakao 공급자를 사용한다. 카카오 디벨로퍼스의 REST API 키에는 `https://zykviymtkudfsxogtfez.supabase.co/auth/v1/callback`을 등록하고, Supabase의 Authentication → URL Configuration → Redirect URLs에는 `com.mugglelab.yellowtown://login-callback`을 등록한다. 두 번째 주소를 통해 인증을 끝낸 사용자가 iOS·Android 앱으로 복귀한다.

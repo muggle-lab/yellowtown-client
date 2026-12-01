@@ -1,3 +1,4 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -43,6 +44,14 @@ class MemoryReviewStore implements ReviewStore {
 }
 
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(
+      url: 'https://test.supabase.co',
+      publishableKey: 'test',
+      authOptions: const FlutterAuthClientOptions(autoRefreshToken: false),
+    );
+  });
   setUp(() => SharedPreferences.setMockInitialValues({}));
   const search = Key('institution-search');
   const body = Key('review-body');
@@ -54,7 +63,8 @@ void main() {
     await tester.tap(find.byTooltip('로그인'));
     await tester.pumpAndSettle();
     expect(find.text('노란동네'), findsOneWidget);
-    for (final label in ['네이버 로그인', '애플 로그인']) {
+    expect(find.text('카카오 로그인'), findsOneWidget);
+    for (final label in ['애플 로그인']) {
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
       expect(find.text('$label 연동을 준비하고 있어요.'), findsOneWidget);
@@ -165,6 +175,7 @@ void main() {
     );
     final store = MemoryReviewStore();
     await tester.pumpWidget(YellowTown(store: store, publicMap: data));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('open-institution-search')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(search), '전파로 27');

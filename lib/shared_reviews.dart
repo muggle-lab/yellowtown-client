@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'login_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const reviewApi = 'https://zykviymtkudfsxogtfez.supabase.co';
@@ -182,6 +183,19 @@ class _SharedReviewsState extends State<SharedReviews>
       padding: const EdgeInsets.all(16),
       children: [
         if (_client.auth.currentSession == null) ...[
+          FilledButton(
+            onPressed: busy
+                ? null
+                : () async {
+                    await Navigator.of(context).push<void>(
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    );
+                    if (mounted && _client.auth.currentSession != null) {
+                      await run(load);
+                    }
+                  },
+            child: const Text('카카오 로그인'),
+          ),
           TextField(
             controller: email,
             keyboardType: TextInputType.emailAddress,
