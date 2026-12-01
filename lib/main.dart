@@ -13,8 +13,9 @@ import 'institution_sheet.dart';
 import 'public_map.dart';
 import 'login_screen.dart';
 import 'splash.dart';
+import 'town_loading_indicator.dart';
 
-const _mapClientId = String.fromEnvironment('NAVER_MAP_CLIENT_ID');
+const _mapClientId = 'yqx6240uk1';
 final _mapAuthFailed = ValueNotifier(false);
 
 Future<void> main() async {
@@ -23,24 +24,27 @@ Future<void> main() async {
     url: reviewApi,
     publishableKey: reviewPublishableKey,
   );
-  if (_mapClientId.isNotEmpty) {
-    await FlutterNaverMap().init(
-      clientId: _mapClientId,
-      onAuthFailed: (_) {
-        _mapAuthFailed.value = true;
-      },
-    );
-  }
+  await FlutterNaverMap().init(
+    clientId: _mapClientId,
+    onAuthFailed: (_) {
+      _mapAuthFailed.value = true;
+    },
+  );
   final publicMap = await PublicMapData.load(rootBundle);
-  runApp(YellowTown(publicMap: publicMap));
+  runApp(YellowTown(publicMap: publicMap, useNaverMap: true));
 }
 
 class YellowTown extends StatelessWidget {
-  YellowTown({super.key, ReviewStore? store, this.publicMap})
-    : store = store ?? DeviceReviewStore();
+  YellowTown({
+    super.key,
+    ReviewStore? store,
+    this.publicMap,
+    this.useNaverMap = false,
+  }) : store = store ?? DeviceReviewStore();
 
   final ReviewStore store;
   final PublicMapData? publicMap;
+  final bool useNaverMap;
 
   ThemeData _theme(Brightness brightness) {
     final dark = brightness == Brightness.dark;
@@ -97,36 +101,90 @@ class YellowTown extends StatelessWidget {
     theme: _theme(Brightness.light),
     darkTheme: _theme(Brightness.dark),
     home: StartupSplash(
-      child: MapHome(store: store, publicMap: publicMap),
+      child: MapHome(
+        store: store,
+        publicMap: publicMap,
+        useNaverMap: useNaverMap,
+      ),
     ),
   );
 }
 
 class MapHome extends StatefulWidget {
-  const MapHome({super.key, required this.store, this.publicMap});
+  const MapHome({
+    super.key,
+    required this.store,
+    this.publicMap,
+    required this.useNaverMap,
+  });
 
   final ReviewStore store;
   final PublicMapData? publicMap;
+  final bool useNaverMap;
 
   @override
   State<MapHome> createState() => _MapHomeState();
 }
 
 class _MapHomeState extends State<MapHome> {
+  bool _mapLoaded = false;
   NaverMapController? _naver;
   final _camera = TransformationController();
   InstitutionType? _filter;
-  bool _showExample = false;
   String? _selectedInstitution;
 
-  void _switchMap() {
+  Set<String>? _areaIds;
+  final _markers = <String, NMarker>{};
+  bool _areaChanged = false;
+  int _revision = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _camera.addListener(_onMapMoved);
+  }
+
+  void _onMapMoved() {
+    _revision++;
+    if (!_areaChanged) setState(() => _areaChanged = true);
+  }
+
+  Future<void> _searchArea(
+    Size size,
+    Offset origin,
+    double sx,
+    double sy,
+  ) async {
+    final revision = _revision;
+    final controller = _naver;
+    final ids = <String>{};
+    final data = widget.publicMap;
+    if (controller != null && data != null) {
+      final bounds = await controller.getContentBounds();
+      if (!mounted || revision != _revision || controller != _naver) return;
+      for (final entry in data.coordinates.entries) {
+        if (bounds.containsPoint(entry.value)) ids.add(entry.key);
+      }
+      for (final entry in _markers.entries) {
+        entry.value.setIsVisible(ids.contains(entry.key));
+      }
+    } else {
+      final viewport = Rect.fromPoints(
+        _camera.toScene(Offset.zero),
+        _camera.toScene(size.bottomRight(Offset.zero)),
+      );
+      for (final item in data?.institutions ?? institutions) {
+        final point = item.position;
+        if (point != null &&
+            viewport.contains(origin + Offset(point.dx * sx, point.dy * sy))) {
+          ids.add(item.id);
+        }
+      }
+    }
     setState(() {
-      _showExample = !_showExample;
-      _selectedInstitution = null;
-      _filter = null;
+      _areaIds = ids;
+      _areaChanged = false;
     });
-    _naver = null;
-    _camera.value = Matrix4.identity();
   }
 
   @override
@@ -139,7 +197,7 @@ class _MapHomeState extends State<MapHome> {
     setState(() {
       _selectedInstitution = institution.id;
     });
-    showModalBottomSheet<void>(
+    showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -147,12 +205,17 @@ class _MapHomeState extends State<MapHome> {
       builder: (context) => InstitutionSheet(
         institution: institution,
         store: widget.store,
-        catalog: _showExample
-            ? institutions
-            : widget.publicMap?.institutions ?? institutions,
+        catalog: widget.publicMap?.institutions ?? institutions,
       ),
-    ).whenComplete(() {
-      if (mounted) setState(() => _selectedInstitution = null);
+    ).then((showLocation) async {
+      if (!mounted) return;
+      setState(() => _selectedInstitution = null);
+      final target = widget.publicMap?.coordinates[institution.id];
+      if (showLocation == true && target != null) {
+        await _naver?.updateCamera(
+          NCameraUpdate.scrollAndZoomTo(target: target),
+        );
+      }
     });
   }
 
@@ -165,7 +228,7 @@ class _MapHomeState extends State<MapHome> {
     );
     if (!mounted || institution == null) return;
     final target = widget.publicMap?.coordinates[institution.id];
-    if (!_showExample && target != null) {
+    if (target != null) {
       await _naver?.updateCamera(NCameraUpdate.scrollAndZoomTo(target: target));
       if (!mounted) return;
     }
@@ -177,7 +240,7 @@ class _MapHomeState extends State<MapHome> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final publicMap = _showExample ? null : widget.publicMap;
+    final publicMap = widget.publicMap;
     final isPublic = publicMap != null;
     final region = isPublic ? '안양시 만안구' : '안양시 만안구 안양6동 안양천서로 177';
     final visible = (publicMap?.institutions ?? institutions)
@@ -199,38 +262,65 @@ class _MapHomeState extends State<MapHome> {
             return Stack(
               fit: StackFit.expand,
               children: [
-                if (publicMap != null && _mapClientId.isNotEmpty)
+                if (publicMap != null && widget.useNaverMap)
                   ValueListenableBuilder<bool>(
                     valueListenable: _mapAuthFailed,
                     builder: (context, failed, _) => failed
                         ? const Center(child: Text('네이버 지도 인증을 확인해 주세요.'))
-                        : NaverMap(
-                            options: const NaverMapViewOptions(
-                              initialCameraPosition: NCameraPosition(
-                                target: PublicMapData.center,
-                                zoom: 14,
+                        : Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              NaverMap(
+                                options: const NaverMapViewOptions(
+                                  initialCameraPosition: NCameraPosition(
+                                    target: PublicMapData.center,
+                                    zoom: 14,
+                                  ),
+                                  contentPadding: EdgeInsets.only(
+                                    top: 90,
+                                    bottom: 110,
+                                  ),
+                                ),
+                                onCameraChange: (reason, _) {
+                                  if (reason == NCameraUpdateReason.gesture ||
+                                      reason == NCameraUpdateReason.control) {
+                                    _onMapMoved();
+                                  }
+                                },
+                                onMapLoaded: () {
+                                  if (mounted && !_mapLoaded) {
+                                    setState(() => _mapLoaded = true);
+                                  }
+                                },
+                                onMapReady: (controller) {
+                                  _naver = controller;
+                                  final markers = <NMarker>{};
+                                  for (final item in visible) {
+                                    final position =
+                                        publicMap.coordinates[item.id];
+                                    if (position == null) continue;
+                                    final marker = NMarker(
+                                      id: item.id,
+                                      position: position,
+                                      icon: const NOverlayImage.fromAssetImage(
+                                        'assets/kindergarten-marker.png',
+                                      ),
+                                      size: const Size(36, 39.6),
+                                      anchor: const NPoint(0.5, 0.97),
+                                      caption: NOverlayCaption(text: item.name),
+                                    );
+                                    marker.setOnTapListener((_) => _open(item));
+                                    _markers[item.id] = marker;
+                                    markers.add(marker);
+                                  }
+                                  controller.addOverlayAll(markers);
+                                },
                               ),
-                              contentPadding: EdgeInsets.only(
-                                top: 90,
-                                bottom: 110,
-                              ),
-                            ),
-                            onMapReady: (controller) {
-                              _naver = controller;
-                              final markers = <NMarker>{};
-                              for (final item in visible) {
-                                final position = publicMap.coordinates[item.id];
-                                if (position == null) continue;
-                                final marker = NMarker(
-                                  id: item.id,
-                                  position: position,
-                                  caption: NOverlayCaption(text: item.name),
-                                );
-                                marker.setOnTapListener((_) => _open(item));
-                                markers.add(marker);
-                              }
-                              controller.addOverlayAll(markers);
-                            },
+                              if (!_mapLoaded)
+                                const IgnorePointer(
+                                  child: Center(child: TownLoadingIndicator()),
+                                ),
+                            ],
                           ),
                   )
                 else
@@ -255,7 +345,8 @@ class _MapHomeState extends State<MapHome> {
                                 ),
                         ),
                         for (final institution in visible)
-                          if (institution.position != null)
+                          if (institution.position != null &&
+                              (_areaIds?.contains(institution.id) ?? true))
                             Positioned(
                               left:
                                   origin.dx +
@@ -288,43 +379,85 @@ class _MapHomeState extends State<MapHome> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Material(
-                            color: colors.surface,
-                            elevation: 5,
-                            shadowColor: Colors.black38,
-                            borderRadius: BorderRadius.circular(16),
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              key: const Key('open-institution-search'),
-                              onTap: () => _openSearch(visible, region),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 15,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.search_rounded,
-                                      size: 22,
-                                      color: colors.onSurfaceVariant,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        '기관 이름이나 주소 검색',
-                                        style: theme.textTheme.bodyLarge
-                                            ?.copyWith(
-                                              color: colors.onSurfaceVariant,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Material(
+                                  color: colors.surface,
+                                  elevation: 5,
+                                  shadowColor: Colors.black38,
+                                  borderRadius: BorderRadius.circular(16),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
+                                    key: const Key('open-institution-search'),
+                                    onTap: () => _openSearch(visible, region),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 15,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.search_rounded,
+                                            size: 22,
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Text(
+                                              '기관 이름이나 주소 검색',
+                                              style: theme.textTheme.bodyLarge
+                                                  ?.copyWith(
+                                                    color:
+                                                        colors.onSurfaceVariant,
+                                                  ),
                                             ),
+                                          ),
+                                        ],
                                       ),
                                     ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const _ProfileButton(),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
+                          if (_areaChanged)
+                            Center(
+                              child: FilledButton(
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(0, 40),
+                                  backgroundColor: colors.surface,
+                                  foregroundColor: colors.onSurface,
+                                  textStyle: theme
+                                      .filledButtonTheme
+                                      .style
+                                      ?.textStyle
+                                      ?.resolve({})
+                                      ?.copyWith(fontSize: 14),
+                                  elevation: 5,
+                                  shadowColor: Colors.black38,
+                                  shape: const StadiumBorder(),
+                                  padding: const EdgeInsets.only(
+                                    left: 8,
+                                    right: 12,
+                                  ),
+                                ),
+                                onPressed: () =>
+                                    _searchArea(bounds.biggest, origin, sx, sy),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.refresh_rounded, size: 18),
+                                    SizedBox(width: 5),
+                                    Text('현 지도에서 검색'),
                                   ],
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 5),
                           if (!isPublic)
                             Wrap(
                               spacing: 8,
@@ -371,20 +504,6 @@ class _MapHomeState extends State<MapHome> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         FloatingActionButton.small(
-                          heroTag: 'login',
-                          tooltip: '로그인',
-                          backgroundColor: colors.surface,
-                          foregroundColor: colors.onSurface,
-                          shape: const CircleBorder(),
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const LoginScreen(),
-                            ),
-                          ),
-                          child: const Icon(Icons.person_outline_rounded),
-                        ),
-                        const SizedBox(height: 8),
-                        FloatingActionButton.small(
                           tooltip: isPublic
                               ? '안양천서로 177 기준 위치로 이동'
                               : '안양천서로 177 예시 위치로 이동',
@@ -392,7 +511,7 @@ class _MapHomeState extends State<MapHome> {
                           foregroundColor: colors.onSurface,
                           shape: const CircleBorder(),
                           onPressed: () {
-                            if (isPublic && _mapClientId.isNotEmpty) {
+                            if (isPublic && widget.useNaverMap) {
                               _naver?.updateCamera(
                                 NCameraUpdate.scrollAndZoomTo(
                                   target: PublicMapData.center,
@@ -418,26 +537,6 @@ class _MapHomeState extends State<MapHome> {
                         const SizedBox(height: 10),
                         Row(
                           children: [
-                            if (widget.publicMap != null)
-                              FilledButton.tonalIcon(
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size(0, 42),
-                                  backgroundColor: colors.surface,
-                                  foregroundColor: colors.onSurface,
-                                  shape: const StadiumBorder(),
-                                  textStyle: theme.textTheme.labelMedium
-                                      ?.copyWith(fontWeight: FontWeight.w700),
-                                ),
-                                onPressed: _switchMap,
-                                icon: const Icon(
-                                  Icons.layers_outlined,
-                                  size: 17,
-                                ),
-                                label: Text(
-                                  isPublic ? '예시 지도 보기' : '공공데이터 지도 보기',
-                                ),
-                              ),
-                            const SizedBox(width: 8),
                             Expanded(
                               child: Align(
                                 alignment: Alignment.centerRight,
@@ -455,7 +554,7 @@ class _MapHomeState extends State<MapHome> {
                                     ),
                                     child: Text(
                                       isPublic
-                                          ? _mapClientId.isNotEmpty
+                                          ? widget.useNaverMap
                                                 ? '만안구 유치원 · 공공데이터 지도'
                                                 : '만안구 유치원 · 공공데이터 지도\n© OpenStreetMap contributors · ODbL'
                                           : '안양6동 · 예시 지도',
@@ -577,6 +676,56 @@ class _Marker extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ProfileButton extends StatelessWidget {
+  const _ProfileButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = Supabase.instance.client.auth;
+    final colors = Theme.of(context).colorScheme;
+    return StreamBuilder<AuthState>(
+      stream: auth.onAuthStateChange,
+      builder: (context, snapshot) {
+        final user = auth.currentUser;
+        final metadata = user?.userMetadata;
+        final raw = metadata?['avatar_url'] ?? metadata?['picture'];
+        final uri = raw is String ? Uri.tryParse(raw) : null;
+        final placeholder = Icon(
+          Icons.person_outline_rounded,
+          color: colors.onSurfaceVariant,
+        );
+        return Material(
+          color: colors.surface,
+          elevation: 5,
+          shadowColor: Colors.black38,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: IconButton(
+            tooltip: user == null ? '로그인' : '내 프로필',
+            constraints: const BoxConstraints.tightFor(width: 52, height: 52),
+            padding: const EdgeInsets.all(5),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+            ),
+            icon: uri != null && uri.isScheme('https') && uri.host.isNotEmpty
+                ? ClipOval(
+                    child: Image.network(
+                      uri.toString(),
+                      width: 42,
+                      height: 42,
+                      fit: BoxFit.cover,
+                      excludeFromSemantics: true,
+                      errorBuilder: (_, error, stack) => placeholder,
+                    ),
+                  )
+                : placeholder,
+          ),
+        );
+      },
     );
   }
 }

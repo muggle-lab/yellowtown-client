@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:yellow_town/main.dart' as app;
@@ -20,14 +21,23 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, '덕천초등학교병설유치원'));
     await tester.pumpAndSettle();
-    expect(find.text('운영 시간'), findsOneWidget);
+    expect(find.text('원아 현황'), findsOneWidget);
     await tester.tap(find.text('학부모 후기'));
     await tester.pumpAndSettle();
-    expect(find.text('로그인'), findsOneWidget);
-    await tester.tap(find.byTooltip('기관 상세 닫기'));
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text('후기 등록하기'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('예시 지도 보기'));
+    if (Supabase.instance.client.auth.currentSession == null) {
+      expect(find.text('카카오 로그인'), findsOneWidget);
+      await tester.tap(find.byType(CloseButton));
+    } else {
+      expect(find.text('후기 작성'), findsOneWidget);
+      await tester.tap(find.byTooltip('후기 작성 닫기'));
+    }
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('marker-sun')), findsOneWidget);
+    expect(find.text('후기 등록하기'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('예시 지도 보기'), findsNothing);
   });
 }

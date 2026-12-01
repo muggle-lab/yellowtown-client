@@ -59,6 +59,7 @@ class PublicMapData {
               ? null
               : project(record['longitude'] as num, record['latitude'] as num),
           operator: record['operator'] as String,
+          disclosure: record,
         ),
     ];
     // Anyang City's welfare directory lists the complex at this address in Anyang 7-dong.

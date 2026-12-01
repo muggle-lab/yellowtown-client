@@ -51,3 +51,8 @@ create policy write_own on public.reviews for insert to authenticated with check
 create policy edit_own on public.reviews for update to authenticated using(author_id=(select auth.uid())) with check(author_id=(select auth.uid()));
 create policy delete_own on public.reviews for delete to authenticated using(author_id=(select auth.uid()));
 create policy report_other on public.review_reports for insert to authenticated with check(reporter_id=(select auth.uid()) and exists(select 1 from public.reviews r where r.id=review_id and r.author_id<>(select auth.uid())));
+
+alter table public.reviews
+  add column if not exists nickname text check (char_length(nickname) between 1 and 24),
+  add column if not exists rating smallint check (rating between 1 and 5);
+grant insert(nickname,rating) on public.reviews to authenticated;

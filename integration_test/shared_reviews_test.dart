@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:yellow_town/main.dart' as app;
-import 'package:yellow_town/shared_reviews.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
@@ -32,19 +31,19 @@ void main() {
       final stamp = DateTime.now().microsecondsSinceEpoch;
       final first = 'A의 시뮬레이터 후기 $stamp';
       Future<void> login(String email, String password) async {
-        final fields = find.descendant(
-          of: find.byType(SharedReviews),
-          matching: find.byType(TextField),
+        await tap('후기 등록하기');
+        expect(find.text('카카오 로그인'), findsOneWidget);
+        await Supabase.instance.client.auth.signInWithPassword(
+          email: email,
+          password: password,
         );
-        await tester.enterText(fields.first, email);
-        await tester.enterText(fields.last, password);
-        await tap('로그인');
+        await tester.pumpAndSettle();
+        expect(find.text('후기 작성'), findsOneWidget);
       }
 
       Future<void> write(String text) async {
-        await tap('후기 작성하기');
-        await tester.enterText(find.byType(TextFormField), text);
-        await tap('저장');
+        await tester.enterText(find.byKey(const Key('review-body')), text);
+        await tap('후기 등록');
       }
 
       await login(
@@ -53,7 +52,11 @@ void main() {
       );
       await write(first);
       expect(find.text(first), findsOneWidget);
-      await tap('로그아웃');
+      await tap('후기 등록하기');
+      expect(find.text('후기 작성'), findsOneWidget);
+      await tester.tap(find.byTooltip('후기 작성 닫기'));
+      await tester.pumpAndSettle();
+      await Supabase.instance.client.auth.signOut();
       await login(
         const String.fromEnvironment('QA_EMAIL_B'),
         const String.fromEnvironment('QA_PASSWORD_B'),
@@ -61,7 +64,7 @@ void main() {
       expect(find.text(first), findsNothing);
       await write('B의 시뮬레이터 후기 $stamp');
       expect(find.text(first), findsOneWidget);
-      await tap('로그아웃');
+      await Supabase.instance.client.auth.signOut();
     },
     skip: const String.fromEnvironment('QA_EMAIL_A').isEmpty,
   );

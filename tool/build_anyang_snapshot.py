@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WEST, SOUTH, EAST, NORTH = 126.893, 37.371, 126.948, 37.435
 
 
-def collect(timing):
+def api_key():
     key = os.getenv("KINDER_API_KEY")
     if not key:
         config = ROOT / ".env.local"
@@ -23,37 +23,91 @@ def collect(timing):
                         if line.startswith("KINDER_API_KEY=")), "")
     if not key:
         raise SystemExit("KINDER_API_KEY 설정이 필요합니다.")
-    records = {}
+    return key
+
+
+def fetch(key, endpoint, timing):
     page = 1
     while True:
         query = urlencode(dict(key=key, sidoCode=41, sggCode=41171, timing=timing,
                                currentPage=page, pageCnt=100))
         try:
-            with urlopen("https://e-childschoolinfo.moe.go.kr/api/notice/basicInfo2.do?" + query,
+            with urlopen(f"https://e-childschoolinfo.moe.go.kr/api/notice/{endpoint}.do?" + query,
                          timeout=30) as response:
                 data = json.load(response)
         except (URLError, TimeoutError, ValueError):
-            raise SystemExit("유치원알리미 응답을 읽을 수 없습니다.") from None
+            raise SystemExit(f"{endpoint} 응답을 읽을 수 없습니다.") from None
         rows = data.get("kinderInfo")
         if data.get("status") != "SUCCESS" or not isinstance(rows, list):
-            raise SystemExit("유치원알리미 조회 실패")
-        if not rows:
-            break
-        for row in rows:
-            code = str(row.get("kindercode") or "").strip()
-            if not code or code in records or str(row["pbnttmng"]) != timing:
-                raise ValueError("기관코드 또는 공시차수 검증 실패")
-            try:
-                lat, lon = float(row["lttdcdnt"]), float(row["lngtcdnt"])
-                if not (33 <= lat <= 39 and 124 <= lon <= 132):
-                    lat = lon = None
-            except (TypeError, ValueError, KeyError):
-                lat = lon = None
-            records[code] = dict(kindercode=code, name=row["kindername"].strip(),
-                                 address=row["addr"].strip(), operator=row["establish"],
-                                 hours=row.get("opertime") or "", timing=timing,
-                                 latitude=lat, longitude=lon)
+            raise SystemExit(f"{endpoint} 조회 실패")
+        yield from rows
+        if len(rows) < 100:
+            return
         page += 1
+
+
+GROUPS = [
+    ("만 3세", "ag3fpcnt", "clcnt3", "ppcnt3"),
+    ("만 4세", "ag4fpcnt", "clcnt4", "ppcnt4"),
+    ("만 5세", "ag5fpcnt", "clcnt5", "ppcnt5"),
+    ("혼합", "mixfpcnt", "mixclcnt", "mixppcnt"),
+    ("특수", "spcnfpcnt", "shclcnt", "shppcnt"),
+]
+
+
+def enrollment(row):
+    def number(key):
+        value = str(row.get(key, "")).strip()
+        return int(value) if value.isdigit() else None
+    return dict(capacity=number("prmstfcnt"), groups=[
+        dict(label=label, capacity=number(cap), classes=number(classes), children=number(children))
+        for label, cap, classes, children in GROUPS])
+
+
+def collect(timing):
+    key = api_key()
+    records = {}
+    for row in fetch(key, "basicInfo2", timing):
+        code = str(row.get("kindercode") or "").strip()
+        if not code or code in records or str(row["pbnttmng"]) != timing:
+            raise ValueError("기관코드 또는 공시차수 검증 실패")
+        try:
+            lat, lon = float(row["lttdcdnt"]), float(row["lngtcdnt"])
+            if not (33 <= lat <= 39 and 124 <= lon <= 132):
+                lat = lon = None
+        except (TypeError, ValueError, KeyError):
+            lat = lon = None
+        records[code] = dict(kindercode=code, name=row["kindername"].strip(),
+                             address=row["addr"].strip(), operator=row["establish"],
+                             hours=row.get("opertime") or "", timing=timing,
+                             latitude=lat, longitude=lon)
+        records[code].update(enrollment=enrollment(row), phone=row.get("telno") or "",
+                             basic={label: row[field] for field, label in {
+                                 "hpaddr":"홈페이지", "edate":"설립일", "odate":"개원일",
+                                 "faxno":"팩스", "officeedu":"교육청", "subofficeedu":"교육지원청",
+                                 "rppnname":"대표자", "ldgrname":"원장", "rpstyn":"직무대리 여부"
+                             }.items() if row.get(field)}, disclosures={})
+    previous = f"{int(timing[:4])-1}2" if timing.endswith("1") else timing[:4]+"1"
+    for row in fetch(key, "basicInfo2", previous):
+        code = row.get("kindercode")
+        if code in records and str(row.get("pbnttmng")) == previous:
+            records[code]["previous"] = dict(timing=previous, **enrollment(row))
+    schema = json.loads((ROOT / "tool/disclosure_fields.json").read_text())
+    metadata = {"kindercode","officeedu","subofficeedu","kindername","establish","estb_pt","pbnttmng"}
+    for endpoint, definition in schema.items():
+        for period in (timing, previous):
+            missing = {code for code, record in records.items() if endpoint not in record["disclosures"]}
+            if not missing:
+                break
+            for row in fetch(key, endpoint, period):
+                row = {k.lower(): v for k, v in row.items()}
+                record = records.get(row.get("kindercode"))
+                if row.get("kindercode") not in missing or record is None or str(row.get("pbnttmng")) != period:
+                    continue
+                fields = {label: str(row[k]).strip() for k, label in definition["fields"].items()
+                          if k not in metadata and row.get(k) is not None and str(row[k]).strip()}
+                if fields:
+                    record["disclosures"].setdefault(endpoint, []).append(dict(공시차수=period, **fields))
     if not records:
         raise ValueError("빈 응답으로 기존 목록을 교체할 수 없습니다.")
     return sorted(records.values(), key=lambda record: record["name"])

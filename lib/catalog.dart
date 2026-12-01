@@ -28,7 +28,8 @@ class Institution {
     this.hours,
     this.transport,
   ) : isExample = true,
-      timing = '';
+      timing = '',
+      disclosure = const {};
 
   Institution.publicRecord({
     required this.name,
@@ -38,6 +39,7 @@ class Institution {
     required this.address,
     required this.position,
     required this.operator,
+    this.disclosure = const {},
   }) : id = 'kindergarten:$code',
        type = InstitutionType.kindergarten,
        transport = '',
@@ -54,6 +56,7 @@ class Institution {
 
   final bool isExample;
   final String timing;
+  final Map<String, dynamic> disclosure;
 
   String get fullAddress => isExample ? '안양시 만안구 $address' : address;
 
@@ -105,11 +108,12 @@ const institutions = [
 ];
 
 class Review {
-  const Review(this.body, this.date, {this.author = '나의 후기'});
+  const Review(this.body, this.date, {this.author = '익명 보호자', this.rating});
 
   final String body;
   final DateTime date;
   final String author;
+  final int? rating;
 }
 
 final sampleReviews = {
@@ -117,11 +121,13 @@ final sampleReviews = {
     Review(
       '등원 첫 주에 아이가 어떻게 지냈는지 매일 알려주셨어요. 덕분에 저도 안심하고 보낼 수 있었어요.',
       DateTime(2026, 11, 15),
+      rating: 5,
       author: '동네 보호자 · 예시',
     ),
     Review(
       '아이가 집에서도 유치원 이야기를 자주 해요. 바깥 놀이 시간을 특히 좋아했어요.',
       DateTime(2026, 11, 10),
+      rating: 4,
       author: '햇살 보호자 · 예시',
     ),
   ],
@@ -129,7 +135,12 @@ final sampleReviews = {
 
 abstract interface class ReviewStore {
   Future<List<Review>> read(String institutionId);
-  Future<Review> add(String institutionId, String body);
+  Future<Review> add(
+    String institutionId,
+    String body, {
+    String nickname = '익명 보호자',
+    int? rating,
+  });
 }
 
 class DeviceReviewStore implements ReviewStore {
@@ -148,18 +159,35 @@ class DeviceReviewStore implements ReviewStore {
       return Review(
         data['body'] as String,
         DateTime.parse(data['date'] as String),
+        author: data['nickname'] ?? '익명 보호자',
+        rating: data['rating'],
       );
     }).toList();
   }
 
   @override
-  Future<Review> add(String institutionId, String body) async {
-    final review = Review(body.trim(), DateTime.now());
+  Future<Review> add(
+    String institutionId,
+    String body, {
+    String nickname = '익명 보호자',
+    int? rating,
+  }) async {
+    final review = Review(
+      body.trim(),
+      DateTime.now(),
+      author: nickname,
+      rating: rating,
+    );
     if (review.body.isEmpty) throw ArgumentError('후기 내용을 입력해 주세요.');
     final key = _key(institutionId);
     final existing = await _preferences.getStringList(key) ?? [];
     await _preferences.setStringList(key, [
-      jsonEncode({'body': review.body, 'date': review.date.toIso8601String()}),
+      jsonEncode({
+        'nickname': nickname,
+        'rating': rating,
+        'body': review.body,
+        'date': review.date.toIso8601String(),
+      }),
       ...existing,
     ]);
     return review;

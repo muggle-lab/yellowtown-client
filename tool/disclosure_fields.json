@@ -1,0 +1,262 @@
+{
+  "building": {
+    "title": "건물현황",
+    "fields": {
+      "kindercode": "유치원코드",
+      "officeedu": "교육청명",
+      "subofficeedu": "교육지원청명",
+      "kindername": "유치원명",
+      "establish": "설립유형",
+      "archyy": "건축년도",
+      "floorcnt": "건물층수",
+      "bldgprusarea": "건물전용면적",
+      "grottar": "대지총면적",
+      "pbnttmng": "공시차수"
+    }
+  },
+  "classArea": {
+    "title": "교실면적현황",
+    "fields": {
+      "kindercode": "유치원코드",
+      "officeedu": "교육청명",
+      "subofficeedu": "교육지원청명",
+      "kindername": "유치원명",
+      "establish": "설립유형",
+      "crcnt": "교실수",
+      "clsrarea": "교실면적",
+      "phgrindrarea": "체육장",
+      "hlsparea": "보건/위생공간",
+      "ktchmssparea": "조리실/급식공간",
+      "otsparea": "기타공간",
+      "pbnttmng": "공시차수"
+    }
+  },
+  "teachersInfo": {
+    "title": "직위·자격별교직원현황",
+    "fields": {
+      "kindercode": "유치원코드",
+      "officeedu": "교육청명",
+      "subofficeedu": "교육지원청명",
+      "kindername": "유치원명",
+      "establish": "설립유형",
+      "drcnt": "원장수",
+      "adcnt": "원감수",
+      "hdst_thcnt": "수석교사수",
+      "asps_thcnt": "보직교사수",
+      "gnrl_thcnt": "일반교사수",
+      "spcn_thcnt": "특수교사수",
+      "ntcnt": "보건교사수",
+      "ntrt_thcnt": "영양교사수",
+      "shcnt_thcnt": "기간제교사/강사수",
+      "owcnt": "직원수",
+      "hdst_tchr_qacnt": "수석교사자격수",
+      "rgth_gd1_qacnt": "정교사1급자격수",
+      "rgth_gd2_qacnt": "정교사2급자격수",
+      "asth_qacnt": "준교사자격수",
+      "spsc_tchr_qacnt": "특수학교정교사자격수",
+      "nth_qacnt": "보건교사자격수",
+      "ntth_qacnt": "영양교사자격수",
+      "pbnttmng": "공시차수"
+    }
+  },
+  "lessonDay": {
+    "title": "수업일수현황",
+    "fields": {
+      "kindercode": "유치원코드",
+      "officeedu": "교육청명",
+      "subofficeedu": "교육지원청명",
+      "kindername": "유치원명",
+      "establish": "설립유형",
+      "ag3_lsn_dcnt": "만 3세 수업일수",
+      "ag4_lsn_dcnt": "만 4세 수업일수",
+      "ag5_lsn_dcnt": "만 5세 수업일수",
+      "mix_age_lsn_dcnt": "혼합연령수업일수",
+      "spcl_lsn_dcnt": "특수학급수업일수",
+      "afsc_pros_lsn_dcnt": "방과후 과정수업일수",
+      "ldnum_blw_yn": "법정일수이하여부",
+      "fdtn_kndr_yn": "신설유치원여부",
+      "pbnttmng": "공시차수"
+    }
+  },
+  "schoolMeal": {
+    "title": "급식운영현황",
+    "fields": {
+      "kindercode": "유치원코드",
+      "officeedu": "교육청명",
+      "subofficeedu": "교육지원청명",
+      "kindername": "유치원명",
+      "establish": "설립유형",
+      "mlsr_oprn_way_tp_cd": "급식운영방식구분",
+      "cons_ents_nm": "위탁업체명",
+      "al_kpcnt": "전체원아수",
+      "mlsr_kpcnt": "급식원아수",
+      "ntrt_tchr_agmt_yn": "영양교사배치여부",
+      "snge_agmt_ntrt_thcnt": "단독배치영양교사수",
+      "cprt_agmt_ntrt_thcnt": "공동배치영양교사수",
+      "cprt_agmt_itt_nm": "공동배치기관명",
+      "ckcnt": "조리사수",
+      "cmcnt": "조리인력수",
+      "mas_mspl_dclr_yn": "집단급식소신고여부",
+      "pbnttmng": "공시차수"
+    }
+  },
+  "schoolBus": {
+    "title": "통학차량현황",
+    "fields": {
+      "kindercode": "유치원코드",
+      "officeedu": "교육청명",
+      "subofficeedu": "교육지원청명",
+      "kindername": "유치원명",
+      "establish": "설립유형",
+      "vhcl_oprn_yn": "차량운영여부",
+      "opra_vhcnt": "운행차량수",
+      "dclr_vhcnt": "신고차량수",
+      "psg9_dclr_vhcnt": "9인승신고차량수",
+      "psg12_dclr_vhcnt": "12인승신고차량수",
+      "psg15_dclr_vhcnt": "15인승신고차량수",
+      "pbnttmng": "공시차수"
+    }
+  },
+  "yearOfWork": {
+    "title": "근속연수현황",
+    "fields": {
+      "kindercode": "유치원코드",
+      "officeedu": "교육청명",
+      "subofficeedu": "교육지원청명",
+      "kindername": "유치원명",
+      "establish": "설립유형",
+      "yy1_undr_thcnt": "1년미만교사수",
+      "yy1_abv_yy2_undr_thcnt": "1년이상2년미만교사수",
+      "yy2_abv_yy4_undr_thcnt": "2년이상4년미만교사수",
+      "yy4_abv_yy6_undr_thcnt": "4년이상6년미만교사수",
+      "yy6_abv_thcnt": "6년이상교사수",
+      "pbnttmng": "공시차수"
+    }
+  },
+  "environmentHygiene": {
+    "title": "환경위생관리 현황",
+    "fields": {
+      "kindercode": "유치원코드",
+      "officeedu": "교육청명",
+      "subofficeedu": "교육지원청명",
+      "kindername": "유치원명",
+      "estb_pt": "설립유형",
+      "arql_chk_dt": "실내공기질 점검일자",
+      "arql_chk_rslt_tp_cd": "실내공기질 점검결과",
+      "fxtm_dsnf_trgt_yn": "정기소독 의무대상시설여부",
+      "fxtm_dsnf_chk_dt": "정기소독 점검일자",
+      "fxtm_dsnf_chk_rslt_tp_cd": "정기소독 점검결과",
+      "tp_01": "음용수종류(먹는샘물(생수))",
+      "tp_02": "음용수종류(정수기)",
+      "tp_03": "음용수종류(상수도)",
+      "tp_04": "음용수종류(지하수)",
+      "unwt_qlwt_insc_yn": "지하수사용시 수질 검사여부",
+      "qlwt_insc_dt": "지하수사용시 검사일자",
+      "qlwt_insc_stby_yn": "지하수사용시 검사 결과",
+      "mdst_chk_dt": "미세먼지 검사일자",
+      "mdst_chk_rslt_cd": "미세먼지 검사결과",
+      "ilmn_chk_dt": "조도관리 검사일자",
+      "ilmn_chk_rslt_cd": "조도관리 검사결과",
+      "pbnttmng": "공시차수"
+    }
+  },
+  "safetyEdu": {
+    "title": "안전점검 현황",
+    "fields": {
+      "kindercode": "유치원코드",
+      "officeedu": "교육청명",
+      "subofficeedu": "교육지원청명",
+      "kindername": "유치원명",
+      "estb_pt": "설립유형",
+      "fire_avd_yn": "소방대피훈련여부",
+      "fire_avd_dt": "소방대피훈련일자",
+      "gas_ck_yn": "가스점검여부",
+      "gas_ck_dt": "가스점검일자",
+      "fire_safe_yn": "소방안전점검여부",
+      "fire_safe_dt": "소방안전점검일자",
+      "elect_ck_yn": "전기설비점검여부",
+      "elect_ck_dt": "전기설비점검일자",
+      "plyg_ck_yn": "놀이시설 안전검사 대상여부",
+      "plyg_ck_dt": "놀이시설 안전검사 점검일자",
+      "plyg_ck_rs_cd": "놀이시설 안전검사 점검결과",
+      "cctv_ist_yn": "CCTV 설치여부",
+      "cctv_ist_total": "CCTV 총 설치수",
+      "cctv_ist_in": "CCTV 건물 안 설치수",
+      "cctv_ist_out": "CCTV 건물 밖 설치수",
+      "pbnttmng": "공시차수"
+    }
+  },
+  "safetyInstruct": {
+    "title": "안전교육 현황",
+    "fields": {
+      "kindercode": "유치원코드",
+      "officeedu": "교육청명",
+      "subofficeedu": "교육지원청명",
+      "kindername": "유치원명",
+      "estb_pt": "설립유형",
+      "pbnt_sem_sc_cd": "학기",
+      "safe_tp_cd1": "생활안전교육",
+      "safe_tp_cd2": "교통안전교육",
+      "safe_tp_cd3": "폭력예방 및 신변보호교육",
+      "safe_tp_cd4": "약물중독예방교육",
+      "safe_tp_cd5": "사이버중독예방교육",
+      "safe_tp_cd6": "재난안전교육",
+      "safe_tp_cd7": "직업안전교육",
+      "safe_tp_cd8": "응급처치교육",
+      "pbnttmng": "공시차수"
+    }
+  },
+  "deductionSociety": {
+    "title": "공제회 가입 현황",
+    "fields": {
+      "kindercode": "유치원코드",
+      "officeedu": "교육청명",
+      "subofficeedu": "교육지원청명",
+      "kindername": "유치원명",
+      "estb_pt": "설립유형",
+      "school_ds_yn": "학교안전공제회 대상여부",
+      "school_ds_en": "학교안전공제회 가입여부",
+      "educate_ds_yn": "교육시설공제 대상여부",
+      "ducate_ds_en": "교육시설공제 가입여부",
+      "pbnttmng": "공시차수"
+    }
+  },
+  "insurance": {
+    "title": "보험별 가입 현황",
+    "fields": {
+      "kindercode": "유치원코드",
+      "officeedu": "교육청명",
+      "subofficeedu": "교육지원청명",
+      "kindername": "유치원명",
+      "estb_pt": "설립유형",
+      "insurance_nm": "가입 보험명",
+      "insurance_en": "대상여부",
+      "insurance_yn": "가입여부",
+      "company1": "업체명1",
+      "company2": "업체명2",
+      "company3": "업체명3",
+      "pbnttmng": "공시차수"
+    }
+  },
+  "afterSchoolPresent": {
+    "title": "방과후 과정 편성 운영 현황",
+    "fields": {
+      "kindercode": "유치원코드",
+      "officeedu": "교육청명",
+      "subofficeedu": "교육지원청명",
+      "kindername": "유치원명",
+      "establish": "설립유형",
+      "inor_clcnt": "독립편성학급수",
+      "pm_rrgn_clcnt": "오후재편성학급수",
+      "oper_time": "운영시간",
+      "inor_ptcn_kpcnt": "독립편성참여원아수",
+      "pm_rrgn_ptcn_kpcnt": "오후재편성참여원아수",
+      "fxrl_thcnt": "정규교사수",
+      "shcnt_thcnt": "기간제교사수",
+      "incnt": "(구) 전담사수",
+      "pbnttmng": "공시차수",
+      "cce_tcr_cnt": "(신) 보육교사수",
+      "etc_thts_cnt": "(신) 기타전담사수"
+    }
+  }
+}

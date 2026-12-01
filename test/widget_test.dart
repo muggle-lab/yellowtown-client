@@ -1,5 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:yellow_town/shared_reviews.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,7 +35,12 @@ class MemoryReviewStore implements ReviewStore {
       entries[institutionId] ?? [];
 
   @override
-  Future<Review> add(String institutionId, String body) async {
+  Future<Review> add(
+    String institutionId,
+    String body, {
+    String nickname = '익명 보호자',
+    int? rating,
+  }) async {
     if (failNextWrite) {
       failNextWrite = false;
       throw StateError('test write failure');
@@ -49,6 +57,29 @@ void main() {
     await Supabase.initialize(
       url: 'https://test.supabase.co',
       publishableKey: 'test',
+      httpClient: MockClient((request) async {
+        if (request.url.path == '/auth/v1/token') {
+          return http.Response(
+            jsonEncode({
+              'access_token': 'test-session',
+              'token_type': 'bearer',
+              'refresh_token': 'test-refresh',
+              'user': {
+                'id': 'user-a',
+                'aud': 'authenticated',
+                'created_at': '2026-01-01T00:00:00Z',
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          'false',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
       authOptions: const FlutterAuthClientOptions(autoRefreshToken: false),
     );
   });
@@ -56,6 +87,30 @@ void main() {
   const search = Key('institution-search');
   const body = Key('review-body');
   const cameraKey = Key('example-map');
+
+  testWidgets('현 지도에서 검색하면 현재 영역의 마커만 표시한다', (tester) async {
+    await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
+    await tester.pumpAndSettle();
+    final button = find.text('현 지도에서 검색');
+    final marker = find.byKey(const ValueKey('marker-sun'));
+    expect(button, findsNothing);
+    expect(marker, findsOneWidget);
+    final viewer = tester.widget<InteractiveViewer>(find.byKey(cameraKey));
+    final camera = viewer.transformationController!;
+    camera.value = Matrix4.translationValues(-2000, 0, 0);
+    await tester.pumpAndSettle();
+    expect(marker, findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(button, findsNothing);
+    expect(marker, findsNothing);
+    camera.value = Matrix4.identity();
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(marker, findsOneWidget);
+    expect(button, findsNothing);
+  });
 
   testWidgets('지도에서 로그인 화면을 열고 제공자를 선택한 뒤 돌아온다', (tester) async {
     await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
@@ -95,7 +150,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('result-sun')));
     await tester.pumpAndSettle();
     expect(find.text('운영 시간'), findsOneWidget);
-    await tester.tap(find.byTooltip('기관 상세 닫기'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(camera.value, previous);
     expect(
@@ -125,7 +180,7 @@ void main() {
     expect(find.text('첫 후기를 남겨주세요'), findsOneWidget);
     final otherReview = sampleReviews['sun']!.first.body;
     expect(find.text(otherReview), findsNothing);
-    await tester.tap(find.byTooltip('기관 상세 닫기'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('marker-star')));
@@ -153,9 +208,9 @@ void main() {
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(find.text('아이가 산책을 좋아했어요.'), findsOneWidget);
-    expect(find.text('학부모 후기 1'), findsOneWidget);
+    expect(find.text('학부모 후기 1'), findsNothing);
     expect(find.text('후기 등록 완료'), findsOneWidget);
-    await tester.tap(find.byTooltip('기관 상세 닫기'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('marker-sun')));
     await tester.pumpAndSettle();
@@ -182,7 +237,24 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, school.name));
     await tester.pumpAndSettle();
-    expect(find.text(school.hours), findsOneWidget);
+    expect(find.text('원아 현황'), findsOneWidget);
+    await tester.tap(find.text('교육·운영'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('연령별 학급 편성'));
+    await tester.pumpAndSettle();
+    expect(find.text('학급 수'), findsOneWidget);
+    await tester.tap(find.text('한눈에 보기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('교육·운영'));
+    await tester.pumpAndSettle();
+    expect(find.text('학급 수'), findsOneWidget);
+    await tester.tap(find.text('한눈에 보기'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byType(ListView).hitTestable().last,
+      const Offset(0, -400),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('학부모 후기'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('후기 작성하기'));
@@ -192,9 +264,14 @@ void main() {
     await tester.tap(find.text('후기 등록'));
     await tester.pumpAndSettle();
     expect(store.entries.keys, [school.id]);
-    await tester.tap(find.byTooltip('기관 상세 닫기'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('marker-${school.id}')));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byType(ListView).hitTestable().last,
+      const Offset(0, -400),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('학부모 후기'));
     await tester.pumpAndSettle();
@@ -217,6 +294,48 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('result-${school.id}')));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('기본정보'));
+    await tester.pumpAndSettle();
     expect(find.text(school.fullAddress), findsOneWidget);
+  });
+  testWidgets('후기 등록은 로그인 성공 후 작성 화면을 열고 기존 세션에서는 바로 연다', (tester) async {
+    final school = Institution.publicRecord(
+      name: '테스트 유치원',
+      code: 'school-a',
+      timing: '20262',
+      hours: '',
+      address: '',
+      position: null,
+      operator: '',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: SharedReviews(institution: school)),
+      ),
+    );
+    final register = find.text('후기 등록하기');
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(register);
+    await tester.pumpAndSettle();
+    expect(find.text('카카오 로그인'), findsOneWidget);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(register, findsOneWidget);
+    expect(find.text('후기 작성'), findsNothing);
+    await tester.tap(register);
+    await tester.pumpAndSettle();
+    await Supabase.instance.client.auth.signInWithPassword(
+      email: 'qa@example.test',
+      password: 'fixture',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('후기 작성'), findsOneWidget);
+    expect(find.text(school.name), findsOneWidget);
+    await tester.tap(find.byTooltip('후기 작성 닫기'));
+    await tester.pumpAndSettle();
+    await tester.tap(register);
+    await tester.pumpAndSettle();
+    expect(find.text('후기 작성'), findsOneWidget);
+    expect(find.text('카카오 로그인'), findsNothing);
   });
 }

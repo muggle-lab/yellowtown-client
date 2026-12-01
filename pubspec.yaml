@@ -10,10 +10,12 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_naver_map: ^1.4.4
+  url_launcher: ^6.3.3
   shared_preferences: ^2.5.4
   supabase_flutter: 2.18.3
 
 dev_dependencies:
+  http: ^1.6.0
   flutter_test:
     sdk: flutter
   integration_test:
@@ -23,6 +25,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/kindergarten-marker.png
+    - assets/review-diary.png
+    - assets/loading-icon.png
     - assets/login-house.png
     - assets/anyang_institutions.json
     - assets/anyang_osm.json

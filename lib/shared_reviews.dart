@@ -1,5 +1,10 @@
+import 'empty_reviews.dart';
+import 'town_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
+import 'review_tile.dart';
+import 'review_editor.dart';
+import 'catalog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const reviewApi = 'https://zykviymtkudfsxogtfez.supabase.co';
@@ -7,16 +12,15 @@ const reviewPublishableKey = 'sb_publishable_XIkp1u6xjNDHYSjYPHU3jQ_6ByxmbD4';
 SupabaseClient get _client => Supabase.instance.client;
 
 class SharedReviews extends StatefulWidget {
-  const SharedReviews({super.key, required this.code});
-  final String code;
+  const SharedReviews({super.key, required this.institution});
+  final Institution institution;
+  String get code => institution.id.substring('kindergarten:'.length);
   @override
   State<SharedReviews> createState() => _SharedReviewsState();
 }
 
 class _SharedReviewsState extends State<SharedReviews>
     with AutomaticKeepAliveClientMixin {
-  final email = TextEditingController();
-  final password = TextEditingController();
   List<dynamic>? rows;
   bool busy = false;
   String? error;
@@ -28,13 +32,6 @@ class _SharedReviewsState extends State<SharedReviews>
     if (_client.auth.currentSession != null) run(load);
   }
 
-  @override
-  void dispose() {
-    email.dispose();
-    password.dispose();
-    super.dispose();
-  }
-
   Future<void> load() async {
     if (await _client.rpc('can_read_reviews') != true) {
       rows = null;
@@ -42,7 +39,7 @@ class _SharedReviewsState extends State<SharedReviews>
     }
     final items = await _client
         .from('reviews')
-        .select('id,body,author_id')
+        .select('id,body,author_id,created_at,nickname,rating')
         .eq('kindergarten_code', widget.code)
         .order('created_at', ascending: false);
     rows = [
@@ -66,31 +63,35 @@ class _SharedReviewsState extends State<SharedReviews>
     }
   }
 
-  Future<void> authenticate(bool register) => run(() async {
-    if (register) {
-      final response = await _client.auth.signUp(
-        email: email.text.trim(),
-        password: password.text,
-      );
-      if (response.session == null) {
-        if (mounted) {
-          password.clear();
-          error = '인증 메일을 확인한 뒤 로그인해 주세요.';
-        }
-        return;
-      }
-    } else {
-      await _client.auth.signInWithPassword(
-        email: email.text.trim(),
-        password: password.text,
-      );
+  Future<void> writeReview() => run(() async {
+    if (_client.auth.currentSession == null) {
+      await Navigator.of(
+        context,
+      ).push<void>(MaterialPageRoute(builder: (_) => const LoginScreen()));
+      if (!mounted || _client.auth.currentSession == null) return;
     }
-    if (mounted) password.clear();
-    await load();
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ReviewEditor(
+          institution: widget.institution,
+          maxLength: 4000,
+          save: (body, nickname, rating) async {
+            await _client.from('reviews').insert({
+              'kindergarten_code': widget.code,
+              'body': body,
+              'nickname': nickname,
+              'rating': rating,
+            });
+          },
+        ),
+      ),
+    );
+    if (mounted && _client.auth.currentSession != null) await load();
   });
+
   Future<void> change(
     String method, {
-    String? id,
+    required String id,
     String initial = '',
     bool report = false,
   }) async {
@@ -99,8 +100,6 @@ class _SharedReviewsState extends State<SharedReviews>
         ? '후기 삭제'
         : report
         ? '신고 사유'
-        : id == null
-        ? '후기 작성'
         : '후기 수정';
     var value = initial;
     final confirmed = await showDialog<bool>(
@@ -149,11 +148,11 @@ class _SharedReviewsState extends State<SharedReviews>
         await _client
             .from('reviews')
             .delete()
-            .eq('id', id!)
+            .eq('id', id)
             .eq('kindergarten_code', widget.code)
             .select('id')
             .single();
-      } else if (id != null) {
+      } else {
         await _client
             .from('reviews')
             .update({'body': value.trim()})
@@ -161,11 +160,6 @@ class _SharedReviewsState extends State<SharedReviews>
             .eq('kindergarten_code', widget.code)
             .select('id')
             .single();
-      } else {
-        await _client.from('reviews').insert({
-          'kindergarten_code': widget.code,
-          'body': value.trim(),
-        });
       }
       await load();
       if (report && mounted) {
@@ -179,62 +173,24 @@ class _SharedReviewsState extends State<SharedReviews>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (busy) return const Center(child: TownLoadingIndicator());
+    if (rows?.isEmpty == true && error == null) {
+      return EmptyReviews(onWrite: writeReview);
+    }
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (_client.auth.currentSession == null) ...[
-          FilledButton(
-            onPressed: busy
-                ? null
-                : () async {
-                    await Navigator.of(context).push<void>(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    );
-                    if (mounted && _client.auth.currentSession != null) {
-                      await run(load);
-                    }
-                  },
-            child: const Text('카카오 로그인'),
-          ),
-          TextField(
-            controller: email,
-            keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: '이메일'),
-          ),
-          TextField(
-            controller: password,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: '비밀번호'),
-          ),
-          FilledButton(
-            onPressed: busy ? null : () => authenticate(false),
-            child: const Text('로그인'),
-          ),
-          TextButton(
-            onPressed: busy ? null : () => authenticate(true),
-            child: const Text('회원가입'),
-          ),
-        ] else ...[
-          ListTile(
-            title: Text(_client.auth.currentUser?.email ?? ''),
-            trailing: TextButton(
-              onPressed: busy
-                  ? null
-                  : () => run(() async {
-                      await _client.auth.signOut();
-                      rows = null;
-                      error = null;
-                    }),
-              child: const Text('로그아웃'),
-            ),
-          ),
-          if (rows == null) const Text('후기를 한 건 작성하면 다른 보호자의 후기를 읽을 수 있어요.'),
-          if (rows?.isEmpty == true) const Text('아직 등록된 후기가 없어요.'),
+        if (rows == null) const Text('후기를 한 건 작성하면 다른 보호자의 후기를 읽을 수 있어요.'),
+        if (_client.auth.currentSession != null)
           for (final row in rows ?? [])
-            ListTile(
-              title: Text(row['body']),
-              subtitle: Text(row['mine'] ? '나의 후기' : '보호자 후기'),
-              trailing: PopupMenuButton<String>(
+            ReviewTile(
+              review: Review(
+                row['body'],
+                DateTime.parse(row['created_at']),
+                author: row['nickname'] ?? '익명 보호자',
+                rating: row['rating'],
+              ),
+              menu: PopupMenuButton<String>(
                 enabled: !busy,
                 onSelected: (action) => change(
                   action == '삭제'
@@ -252,12 +208,10 @@ class _SharedReviewsState extends State<SharedReviews>
                 ],
               ),
             ),
-          FilledButton(
-            onPressed: busy ? null : () => change('POST'),
-            child: const Text('후기 작성하기'),
-          ),
-        ],
-        if (busy) const LinearProgressIndicator(),
+        FilledButton(
+          onPressed: busy ? null : writeReview,
+          child: const Text('후기 등록하기'),
+        ),
         if (error != null) ...[
           Text(error!),
           if (_client.auth.currentSession != null)
