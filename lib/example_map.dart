@@ -99,6 +99,7 @@ class ExampleMap extends CustomPainter {
         text: TextSpan(
           text: text,
           style: TextStyle(
+            fontFamily: 'WantedSans',
             color: labelColor,
             fontSize: 12,
             fontWeight: FontWeight.w700,

@@ -7,6 +7,7 @@ import 'institution_badge.dart';
 import 'institution_search.dart';
 import 'institution_sheet.dart';
 import 'public_map.dart';
+import 'login_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,7 +30,7 @@ class YellowTown extends StatelessWidget {
     final input = Color(dark ? 0xff242c37 : 0xfff2f4f6);
     final outline = Color(dark ? 0xff394453 : 0xffdce1e7);
     return ThemeData(
-      fontFamily: 'Pretendard',
+      fontFamily: 'WantedSans',
       bottomSheetTheme: BottomSheetThemeData(
         modalBackgroundColor: surface,
         dragHandleColor: dark
@@ -59,7 +60,11 @@ class YellowTown extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(15),
           ),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          textStyle: const TextStyle(
+            fontFamily: 'WantedSans',
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+          ),
         ),
       ),
     );
@@ -287,6 +292,20 @@ class _MapHomeState extends State<MapHome> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
+                        FloatingActionButton.small(
+                          heroTag: 'login',
+                          tooltip: '로그인',
+                          backgroundColor: colors.surface,
+                          foregroundColor: colors.onSurface,
+                          shape: const CircleBorder(),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const LoginScreen(),
+                            ),
+                          ),
+                          child: const Icon(Icons.person_outline_rounded),
+                        ),
+                        const SizedBox(height: 8),
                         FloatingActionButton.small(
                           tooltip: isPublic
                               ? '안양천서로 177 기준 위치로 이동'

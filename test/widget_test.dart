@@ -32,6 +32,21 @@ void main() {
   const body = Key('review-body');
   const cameraKey = Key('example-map');
 
+  testWidgets('지도에서 로그인 화면을 열고 제공자를 선택한 뒤 돌아온다', (tester) async {
+    await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
+    await tester.tap(find.byTooltip('로그인'));
+    await tester.pumpAndSettle();
+    expect(find.text('노란동네'), findsOneWidget);
+    for (final label in ['네이버 로그인', '애플 로그인']) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(find.text('$label 연동을 준비하고 있어요.'), findsOneWidget);
+    }
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.byKey(cameraKey), findsOneWidget);
+  });
+
   testWidgets('유형 필터와 검색 결과로 기관을 열고 지도 상태를 유지한다', (tester) async {
     await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
     await tester.tap(find.widgetWithText(ChoiceChip, '유치원'));
