@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'catalog.dart';
+import 'shared_reviews.dart';
 import 'institution_badge.dart';
 
 class InstitutionSheet extends StatefulWidget {
@@ -9,10 +10,12 @@ class InstitutionSheet extends StatefulWidget {
     super.key,
     required this.institution,
     required this.store,
+    required this.catalog,
   });
 
   final Institution institution;
   final ReviewStore store;
+  final List<Institution> catalog;
 
   @override
   State<InstitutionSheet> createState() => _InstitutionSheetState();
@@ -25,14 +28,17 @@ class _InstitutionSheetState extends State<InstitutionSheet> {
   @override
   void initState() {
     super.initState();
-    if (widget.institution.isExample) _load();
+    if (!_shared) _load();
   }
+
+  bool get _shared =>
+      widget.store is DeviceReviewStore && !widget.institution.isExample;
 
   Future<List<Review>?> _readReviews() async {
     final own = await widget.store.read(widget.institution.id);
     if (own.isEmpty) {
       final otherInstitutions = await Future.wait([
-        for (final institution in institutions)
+        for (final institution in widget.catalog)
           if (institution.id != widget.institution.id)
             widget.store.read(institution.id),
       ]);
@@ -74,7 +80,7 @@ class _InstitutionSheetState extends State<InstitutionSheet> {
       child: SafeArea(
         top: false,
         child: DefaultTabController(
-          length: institution.isExample ? 2 : 1,
+          length: 2,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -116,18 +122,17 @@ class _InstitutionSheetState extends State<InstitutionSheet> {
                   ],
                 ),
               ),
-              if (institution.isExample)
-                TabBar(
-                  labelColor: colors.onSurface,
-                  labelStyle: const TextStyle(fontWeight: FontWeight.w800),
-                  indicatorColor: colors.onSurface,
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  indicatorPadding: const EdgeInsets.symmetric(horizontal: 12),
-                  tabs: const [
-                    Tab(text: '기관 정보'),
-                    Tab(text: '학부모 후기'),
-                  ],
-                ),
+              TabBar(
+                labelColor: colors.onSurface,
+                labelStyle: const TextStyle(fontWeight: FontWeight.w800),
+                indicatorColor: colors.onSurface,
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicatorPadding: const EdgeInsets.symmetric(horizontal: 12),
+                tabs: const [
+                  Tab(text: '기관 정보'),
+                  Tab(text: '학부모 후기'),
+                ],
+              ),
               Expanded(
                 child: TabBarView(
                   children: [
@@ -165,17 +170,13 @@ class _InstitutionSheetState extends State<InstitutionSheet> {
                             label: '운영 시간',
                             value: institution.hours,
                           ),
-                        _InstitutionFact(
-                          icon: Icons.directions_bus_outlined,
-                          label: '통학차량',
-                          value: institution.transport,
-                        ),
-                        if (!institution.isExample) ...[
+                        if (institution.transport.isNotEmpty)
                           _InstitutionFact(
-                            icon: Icons.info_outline_rounded,
-                            label: '운영 상태',
-                            value: institution.status,
+                            icon: Icons.directions_bus_outlined,
+                            label: '통학차량',
+                            value: institution.transport,
                           ),
+                        if (!institution.isExample) ...[
                           const Divider(height: 1),
                           _InstitutionFact(
                             icon: Icons.source_outlined,
@@ -185,7 +186,11 @@ class _InstitutionSheetState extends State<InstitutionSheet> {
                         ],
                       ],
                     ),
-                    if (institution.isExample)
+                    if (_shared)
+                      SharedReviews(
+                        code: institution.id.substring('kindergarten:'.length),
+                      )
+                    else
                       FutureBuilder<List<Review>?>(
                         future: _reviews,
                         builder: (context, snapshot) {
@@ -211,7 +216,10 @@ class _InstitutionSheetState extends State<InstitutionSheet> {
                           }
                           final reviews = snapshot.data;
                           if (reviews == null) {
-                            return _LockedReviews(onWrite: _write);
+                            return _LockedReviews(
+                              onWrite: _write,
+                              isExample: institution.isExample,
+                            );
                           }
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -309,7 +317,9 @@ class _InstitutionSheetState extends State<InstitutionSheet> {
 }
 
 class _LockedReviews extends StatelessWidget {
-  const _LockedReviews({required this.onWrite});
+  const _LockedReviews({required this.onWrite, required this.isExample});
+
+  final bool isExample;
 
   final VoidCallback onWrite;
 
@@ -339,7 +349,9 @@ class _LockedReviews extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '후기 1건을 등록하면 다른 보호자의 후기를 읽을 수 있어요.',
+              isExample
+                  ? '후기 1건을 등록하면 다른 보호자의 후기를 읽을 수 있어요.'
+                  : '작성한 후기는 이 기기에 유치원별로 저장돼요.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.onSurfaceVariant,

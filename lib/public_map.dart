@@ -2,12 +2,21 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import 'package:flutter_naver_map/flutter_naver_map.dart';
+
 import 'catalog.dart';
 import 'example_map.dart';
 
 class PublicMapData {
-  PublicMapData._(this.anchor, this.layers, this.institutions);
+  PublicMapData._(
+    this.anchor,
+    this.layers,
+    this.institutions,
+    this.coordinates,
+  );
 
+  static const center = NLatLng(37.393959493, 126.9364993987);
+  final Map<String, NLatLng> coordinates;
   final Offset anchor;
   final Map<String, List<Path>> layers;
   final List<Institution> institutions;
@@ -42,22 +51,29 @@ class PublicMapData {
       for (final record in records)
         Institution.publicRecord(
           name: record['name'] as String,
-          type: InstitutionType.values.byName(record['type'] as String),
+          code: record['kindercode'] as String,
+          hours: record['hours'] as String,
+          timing: record['timing'] as String,
           address: record['address'] as String,
-          position: project(
-            record['longitude'] as num,
-            record['latitude'] as num,
-          ),
+          position: record['longitude'] == null || record['latitude'] == null
+              ? null
+              : project(record['longitude'] as num, record['latitude'] as num),
           operator: record['operator'] as String,
-          status: record['status'] as String,
-          transport: record['transport'] as String,
         ),
     ];
     // Anyang City's welfare directory lists the complex at this address in Anyang 7-dong.
     return PublicMapData._(
-      project(126.9364993987, 37.393959493),
+      project(center.longitude, center.latitude),
       layers,
       institutions,
+      {
+        for (final (i, row) in records.indexed)
+          if (row['latitude'] is num && row['longitude'] is num)
+            institutions[i].id: NLatLng(
+              (row['latitude'] as num).toDouble(),
+              (row['longitude'] as num).toDouble(),
+            ),
+      },
     );
   }
 }

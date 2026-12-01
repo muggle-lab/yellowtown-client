@@ -1,95 +1,62 @@
-"""Prepare the app's public-data preview from local official source downloads."""
+"""Refresh the Manan-gu kindergarten catalog from the Ministry of Education API."""
 import argparse
-from collections import Counter
-from html.parser import HTMLParser
 import json
+import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from urllib.error import URLError
+from urllib.parse import urlencode
+from urllib.request import urlopen
 from xml.etree import ElementTree
 
-# This viewport covers the address in Anyang 7-dong and reaches Anyang 6-dong.
-WEST, SOUTH, EAST, NORTH = 126.925, 37.383, 126.945, 37.405
+ROOT = Path(__file__).resolve().parents[1]
+WEST, SOUTH, EAST, NORTH = 126.893, 37.371, 126.948, 37.435
 
 
-class ChildcareTable(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.rows = []
-        self.row = None
-        self.cell = None
-
-    def handle_starttag(self, tag, attrs):
-        if tag == "tr":
-            self.row = []
-        elif tag in ("td", "th") and self.row is not None:
-            self.cell = []
-
-    def handle_data(self, data):
-        if self.cell is not None:
-            self.cell.append(data)
-
-    def handle_endtag(self, tag):
-        if tag in ("td", "th") and self.cell is not None:
-            self.row.append(" ".join("".join(self.cell).split()))
-            self.cell = None
-        elif tag == "tr" and self.row is not None:
-            self.rows.append(self.row)
-            self.row = None
-
-
-def source_rows(path, daycare):
-    if daycare:
-        table = ChildcareTable()
-        table.feed(path.read_text(encoding="utf-8"))
-        header = next(row for row in table.rows if "어린이집명" in row)
-        return [dict(zip(header, row)) for row in table.rows
-                if len(row) == len(header) and row[0].isdigit()]
-    data = json.loads(path.read_text(encoding="utf-8-sig"))
-    return [dict(zip(data["header"], row)) for row in data["body"]]
-
-
-def nearby_records(rows, daycare):
-    counts = Counter()
-    result = []
-    seen = set()
-    for row in rows:
-        address = " ".join(row["주소"].split())
-        if "안양시 만안구" not in address:
-            continue
-        counts["district"] += 1
+def collect(timing):
+    key = os.getenv("KINDER_API_KEY")
+    if not key:
+        config = ROOT / ".env.local"
+        if config.exists():
+            key = next((line.partition("=")[2].strip().strip(chr(34) + chr(39))
+                        for line in config.read_text().splitlines()
+                        if line.startswith("KINDER_API_KEY=")), "")
+    if not key:
+        raise SystemExit("KINDER_API_KEY 설정이 필요합니다.")
+    records = {}
+    page = 1
+    while True:
+        query = urlencode(dict(key=key, sidoCode=41, sggCode=41171, timing=timing,
+                               currentPage=page, pageCnt=100))
         try:
-            lat, lon = float(row["위도"]), float(row["경도"])
-        except (TypeError, ValueError):
-            continue
-        if not (33 <= lat <= 39 and 124 <= lon <= 132):
-            continue
-        counts["valid_coordinates"] += 1
-        if not (SOUTH < lat < NORTH and WEST < lon < EAST):
-            continue
-        counts["in_viewport"] += 1
-        status = row.get("운영현황", "")
-        if daycare and status not in {"정상", "재개"}:
-            counts["not_operating"] += 1
-            continue
-        name = row["어린이집명" if daycare else "유치원명"].strip()
-        key = name, address
-        if key in seen:
-            counts["duplicates"] += 1
-            continue
-        seen.add(key)
-        result.append({
-            "name": name,
-            "address": address,
-            "type": "daycare" if daycare else "kindergarten",
-            "latitude": lat,
-            "longitude": lon,
-            "operator": row["어린이집유형구분" if daycare else "설립유형"].strip(),
-            "status": status,
-            "transport": row.get("통학차량운영여부", ""),
-        })
-    counts["included"] = len(result)
-    if not counts["district"]:
-        raise ValueError("The source contains no Manan-gu records")
-    return sorted(result, key=lambda record: (record["name"], record["address"])), counts
+            with urlopen("https://e-childschoolinfo.moe.go.kr/api/notice/basicInfo2.do?" + query,
+                         timeout=30) as response:
+                data = json.load(response)
+        except (URLError, TimeoutError, ValueError):
+            raise SystemExit("유치원알리미 응답을 읽을 수 없습니다.") from None
+        rows = data.get("kinderInfo")
+        if data.get("status") != "SUCCESS" or not isinstance(rows, list):
+            raise SystemExit("유치원알리미 조회 실패")
+        if not rows:
+            break
+        for row in rows:
+            code = str(row.get("kindercode") or "").strip()
+            if not code or code in records or str(row["pbnttmng"]) != timing:
+                raise ValueError("기관코드 또는 공시차수 검증 실패")
+            try:
+                lat, lon = float(row["lttdcdnt"]), float(row["lngtcdnt"])
+                if not (33 <= lat <= 39 and 124 <= lon <= 132):
+                    lat = lon = None
+            except (TypeError, ValueError, KeyError):
+                lat = lon = None
+            records[code] = dict(kindercode=code, name=row["kindername"].strip(),
+                                 address=row["addr"].strip(), operator=row["establish"],
+                                 hours=row.get("opertime") or "", timing=timing,
+                                 latitude=lat, longitude=lon)
+        page += 1
+    if not records:
+        raise ValueError("빈 응답으로 기존 목록을 교체할 수 없습니다.")
+    return sorted(records.values(), key=lambda record: record["name"])
 
 
 def map_geometry(path):
@@ -124,23 +91,21 @@ def map_geometry(path):
     return {"bounds": [WEST, SOUTH, EAST, NORTH], "layers": layers}
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kindergarten", type=Path)
-    parser.add_argument("daycare", type=Path)
-    parser.add_argument("osm", type=Path)
-    parser.add_argument("--output", type=Path, default=Path("assets"))
-    args = parser.parse_args()
-    records = []
-    for path, daycare in ((args.kindergarten, False), (args.daycare, True)):
-        nearby, counts = nearby_records(source_rows(path, daycare), daycare)
-        records.extend(nearby)
-        print(("daycare" if daycare else "kindergarten"), dict(counts))
-    geometry = map_geometry(args.osm)
-    args.output.mkdir(parents=True, exist_ok=True)
-    for name, data in (("anyang_institutions.json", records), ("anyang_osm.json", geometry)):
-        (args.output / name).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n")
+def write_asset(name, data):
+    target = ROOT / "assets" / name
+    with NamedTemporaryFile("w", encoding="utf-8", dir=target.parent, delete=False) as output:
+        json.dump(data, output, ensure_ascii=False, separators=(",", ":"))
+        output.write("\n")
+    Path(output.name).replace(target)
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--timing", default="20262")
+    parser.add_argument("--osm", type=Path, help="선택적으로 배경 지도 XML도 갱신")
+    args = parser.parse_args()
+    records = collect(args.timing)
+    if args.osm:
+        write_asset("anyang_osm.json", map_geometry(args.osm))
+    write_asset("anyang_institutions.json", records)
+    print(f"유치원 {len(records)}곳 저장")

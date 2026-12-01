@@ -12,32 +12,27 @@ flutter devices
 flutter run -d <기기-ID>
 ```
 
-- 키 없이 **공공데이터 미리보기**가 열린다. 안양시 공개 시설 목록에서 안양천서로 177은 행정동 안양7동으로 표시된다. 주소를 기준으로 안양6·7동 일대를 보여 준다. [안양시 복지시설찾기](https://www.anyang.go.kr/main/selectWlfareCmmrlctWebList.do?key=1775)
-- 지도에서 두 기관 유형을 필터링하거나 이름·주소를 검색한다. 지도 검색바를 누르면 최근 검색과 기관 결과를 보여주는 전체 화면 검색이 열린다. 결과를 고르면 지도로 돌아와 해당 기관 상세가 열린다. 우측 하단 버튼은 기준 주소로 이동하며, 기기의 라이트·다크 설정을 따른다.
-- **예시 지도 보기**에서 **학부모 후기 → 후기 작성하기 → 후기 등록**으로 후기 흐름을 체험한다. 직접 작성한 후기는 예시 기관별로 기기에 저장한다. 이 기기에 작성한 후기가 1건 이상 있으면 예시 지도 내 다른 보호자의 후기 본문을 열람할 수 있다. 앱 데이터를 삭제하면 등록 기록도 지워진다.
+- 기본 지도에서 안양시 만안구 유치원을 탐색한다. 이름이나 주소를 검색하거나 지도 마커를 눌러 같은 기관 상세를 연다. 운영 시간과 출처를 확인하고 학부모 후기 탭에서 후기를 작성할 수 있다.
+- 실제 기관의 후기는 Supabase 계정과 유치원코드로 저장한다. 예시 지도는 기기 저장소를 사용한다.
 
-### 공공데이터 미리보기 범위
+### 유치원 데이터 갱신
 
-| 원천 | 확인한 만안구 행 | 유효한 위경도 | 화면 범위 |
-|---|---:|---:|---:|
-| 유치원알리미 2026년 2차 일반현황 경기도 공개 JSON | 17 | 17 | 4 |
-| 어린이집정보공개포털 만안구 수시 조회(2026-11-29) | 10 | 10 | 1 |
+유치원알리미 일반현황 API의 2026년 2차 자료를 앱에 포함했다. 2026-12-01 조회 결과 만안구 15곳 모두 기관코드와 좌표가 있었다. 좌표가 누락된 기관도 검색과 상세에서 조회할 수 있다. 앱은 저장된 스냅샷을 읽으며 수집할 때만 인증키를 사용한다.
 
-유치원 공개 JSON에서 운영 상태·운영 시간·기관코드는 확인되지 않았다. 어린이집 화면에 운영 상태와 통학차량 여부가 있었으며, 기관코드는 내려오지 않았다. 위경도는 숫자 범위를 검사했고, 개별 출입구 위치는 확인하지 않았다. 어린이집 포털에는 전체 106건으로 표시됐고 공개 화면 HTML에는 첫 10행이 들어 있었다. 엑셀 다운로드는 포털 오류 페이지를 반환했다. 따라서 이번 미리보기의 어린이집 목록은 일부다. 지도 범위는 `126.925–126.945°E, 37.383–37.405°N`이다. [유치원 공시자료](https://e-childschoolinfo.moe.go.kr/openData.do) · [어린이집 공시 목록](https://info.childcare.go.kr/info/oais/openapi/OpenApiSlL.jsp)
-
-공개 자료의 기관명과 주소는 미리보기 화면 식별에만 쓴다. 후기 연결은 원천 기관코드를 확보한 뒤 검증한다. 어린이집 화면 자료는 출처 표시를 조건으로 비영리 이용이 허용되므로 상용 배포 전 허용 범위를 다시 확인한다. 기본 지도는 2026-11-29에 받은 안양 일대 OpenStreetMap 도로·하천·녹지 형상이다. 형상은 OpenStreetMap 기여자 제공, ODbL 1.0이며 기관 데이터는 별도 파일에 있다. [OpenStreetMap 저작권](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
-
-공시 원본은 저장소 밖에 보관한다. 유치원알리미에서 경기도·2026년 2차·일반 현황·JSON을 선택하고, 어린이집정보공개포털에서 어린이집 기본정보·비정기(수시)·경기도·안양시만안구를 선택해 결과 HTML을 저장한다. 같은 경계의 OpenStreetMap XML을 준비해 아래 명령으로 스냅샷을 재생성한다. 스크립트는 앱에 필요한 공개 필드만 읽어 저장한다. [OpenStreetMap XML 조회 범위](https://api.openstreetmap.org/api/0.6/map?bbox=126.923,37.383,126.945,37.405)
+프로젝트의 로컬 파일 `.env.local` 또는 환경변수 `KINDER_API_KEY`에 발급된 키를 설정하고 아래 명령을 실행한다.
 
 ```sh
-python3 tool/build_anyang_snapshot.py <유치원.json> <어린이집.html> <지도.osm>
+python3 tool/build_anyang_snapshot.py --timing 20262
 ```
 
-### 다음 연동에 필요한 정보
+같은 차수의 경기도 공개 JSON에서 주소가 만안구인 17곳과 API 결과를 기관명·주소로 대조했다. 15곳이 일치했고 공개 파일에만 만안초등학교병설유치원과 삼성초등학교병설유치원이 있었다. 두 기관이 API 응답에서 빠진 사유는 확인되지 않았다. [공시자료 다운로드](https://e-childschoolinfo.moe.go.kr/openData.do) · [일반현황 API](https://e-childschoolinfo.moe.go.kr/openApi/history/basicInfo2.do)
 
-- 최신 공시 자동 갱신과 기관별 후기 연결에는 유치원알리미와 어린이집정보공개포털의 운영 API 접근 및 원천 기관코드 검증이 필요하다.
+배경 지도는 OpenStreetMap 기여자의 ODbL 자료를 사용한다. 범위는 126.893–126.948°E, 37.371–37.435°N이다. 해당 범위의 OSM XML을 준비하고 수집 명령에 `--osm 파일경로`를 추가하면 배경도 갱신한다. [OpenStreetMap 저작권](https://www.openstreetmap.org/copyright)
+
+### 후속 연동
+
 - 네이버 모바일 지도 SDK를 서비스에 적용하려면 네이버 클라우드 애플리케이션에 Android `com.mugglelab.yellowtown`, iOS `com.mugglelab.yellowtown`을 등록하고 Client ID를 발급받는다. [네이버 클라우드 Maps 애플리케이션 등록](https://guide.ncloud-docs.com/docs/en/maps-app)
-- 로그인·후기 공유는 인증 프로젝트와 서버 데이터베이스를 연결한 뒤 검증한다. 기존 예시 후기는 실제 기관으로 자동 이전하지 않는다.
+- 실제 기관은 서울 리전의 Supabase 프로젝트 yellowtown을 기본 사용한다. [후기 서버 안내](server/README.md)
 
 ### 검증 명령
 
@@ -110,7 +105,7 @@ flutter drive -d "$device" --keep-app-running \
 | 지도 | 네이버 지도 SDK와 커뮤니티 플러그인 flutter_naver_map. 기본 야간 옵션은 내비게이션 지도 유형에 제약이 있어 커스텀 스타일로 다크 지도를 검증한다. |
 | API·운영 | Next.js와 TypeScript. 지도 경계·기관 유형 조회, 상세, 후기 등록·수정·삭제, 신고 처리를 담당한다. |
 | 저장 | 관리형 PostgreSQL과 PostGIS. 카메라 이동 종료 시 보이는 범위의 기관만 공간 인덱스로 조회한다. 사용자 이동 이력 저장은 필요하지 않다. |
-| 인증 | Firebase Authentication. 기관 정보는 비로그인 상태에서도 열람할 수 있다. 후기 작성과 다른 사용자의 후기 열람은 로그인 후 서버에서 권한을 확인하는 구성이다. |
+| 인증 | Supabase Auth. 기관 정보는 비로그인 상태에서도 열람할 수 있다. 후기 작성과 다른 사용자의 후기 열람은 로그인 후 서버에서 권한을 확인하는 구성이다. |
 | 동기화 | TypeScript 예약 작업. 공공데이터 기준일과 운영 상태를 보존하고 기관 목록을 주기적으로 갱신한다. |
 
 [Flutter 지도 플러그인](https://pub.dev/packages/flutter_naver_map) · [스타일 옵션](https://pub.dev/documentation/flutter_naver_map/latest/flutter_naver_map/NaverMapViewOptions-class.html) · [Flutter 네이티브 뷰 성능 고려사항](https://docs.flutter.dev/platform-integration/android/platform-views) · [KMP 공유 범위](https://kotlinlang.org/docs/multiplatform/faq.html)

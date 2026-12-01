@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yellow_town/catalog.dart';
 import 'package:yellow_town/main.dart';
 import 'package:yellow_town/public_map.dart';
+
+class MissingCoordinatesBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) => rootBundle.load(key);
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async {
+    final text = await rootBundle.loadString(key);
+    if (!key.endsWith('anyang_institutions.json')) return text;
+    final rows = jsonDecode(text) as List;
+    rows.first['latitude'] = null;
+    return jsonEncode(rows);
+  }
+}
 
 class MemoryReviewStore implements ReviewStore {
   final Map<String, List<Review>> entries = {};
@@ -139,34 +155,57 @@ void main() {
     expect(await store.read('sun'), isEmpty);
     expect((await store.read('star')).single.body, '아이가 산책을 좋아했어요.');
   });
-  testWidgets('공공데이터 주소 검색과 상세를 열고 예시 후기 화면으로 전환한다', (tester) async {
-    final data = await tester.runAsync(() => PublicMapData.load(rootBundle));
-    expect(
-      data!.institutions.map((row) => row.type).toSet(),
-      InstitutionType.values.toSet(),
+  testWidgets('실제 유치원을 검색하고 등록한 후기를 같은 기관의 지도 마커에서 읽는다', (tester) async {
+    final data = (await tester.runAsync(() => PublicMapData.load(rootBundle)))!;
+    expect(data.institutions.map((row) => row.type).toSet(), {
+      InstitutionType.kindergarten,
+    });
+    final school = data.institutions.singleWhere(
+      (row) => row.name == '덕천초등학교병설유치원',
     );
-    expect(data.layers['main'], isNotEmpty);
+    final store = MemoryReviewStore();
+    await tester.pumpWidget(YellowTown(store: store, publicMap: data));
+    await tester.tap(find.byKey(const Key('open-institution-search')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(search), '전파로 27');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, school.name));
+    await tester.pumpAndSettle();
+    expect(find.text(school.hours), findsOneWidget);
+    await tester.tap(find.text('학부모 후기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('후기 작성하기'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(body), '공개 기관 후기 테스트');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('후기 등록'));
+    await tester.pumpAndSettle();
+    expect(store.entries.keys, [school.id]);
+    await tester.tap(find.byTooltip('기관 상세 닫기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('marker-${school.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('학부모 후기'));
+    await tester.pumpAndSettle();
+    expect(find.text('공개 기관 후기 테스트'), findsOneWidget);
+  });
+  testWidgets('좌표가 없는 유치원도 이름 검색으로 상세를 열 수 있다', (tester) async {
+    final data = (await tester.runAsync(
+      () => PublicMapData.load(MissingCoordinatesBundle()),
+    ))!;
+    final school = data.institutions.first;
+    expect(school.position, isNull);
     await tester.pumpWidget(
       YellowTown(store: MemoryReviewStore(), publicMap: data),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('공공데이터 미리보기'), findsOneWidget);
+    expect(find.byKey(ValueKey('marker-${school.id}')), findsNothing);
     await tester.tap(find.byKey(const Key('open-institution-search')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(search), '안양천서로 177');
+    await tester.enterText(find.byKey(search), school.name);
     await tester.pumpAndSettle();
-    final result = find.widgetWithText(ListTile, '꼬망꼬망어린이집');
-    expect(result, findsOneWidget);
-    expect(find.widgetWithText(ListTile, '덕천초등학교병설유치원'), findsNothing);
-    await tester.tap(result);
+    await tester.tap(find.byKey(ValueKey('result-${school.id}')));
     await tester.pumpAndSettle();
-    expect(find.text('운영 상태'), findsOneWidget);
-    expect(find.text('정상'), findsOneWidget);
-    expect(find.text('학부모 후기'), findsNothing);
-    await tester.tap(find.byTooltip('기관 상세 닫기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('예시 지도 보기'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('marker-sun')), findsOneWidget);
+    expect(find.text(school.fullAddress), findsOneWidget);
   });
 }

@@ -9,7 +9,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_naver_map: ^1.4.4
   shared_preferences: ^2.5.4
+  supabase_flutter: 2.18.3
 
 dev_dependencies:
   flutter_test:

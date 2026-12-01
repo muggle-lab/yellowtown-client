@@ -28,37 +28,37 @@ class Institution {
     this.hours,
     this.transport,
   ) : isExample = true,
-      status = '';
+      timing = '';
 
   Institution.publicRecord({
     required this.name,
-    required this.type,
+    required String code,
+    required this.timing,
+    required this.hours,
     required this.address,
     required this.position,
     required this.operator,
-    required this.status,
-    required this.transport,
-  }) : id = '${type.name}:$name:$address',
-       hours = '',
+  }) : id = 'kindergarten:$code',
+       type = InstitutionType.kindergarten,
+       transport = '',
        isExample = false;
 
   final String id;
   final String name;
   final InstitutionType type;
   final String address;
-  final Offset position;
+  final Offset? position;
   final String operator;
   final String hours;
   final String transport;
 
   final bool isExample;
-  final String status;
+  final String timing;
 
   String get fullAddress => isExample ? '안양시 만안구 $address' : address;
 
-  String get source => type == InstitutionType.kindergarten
-      ? '교육부 · 유치원알리미 (2026년 2차)'
-      : '한국사회보장정보원 · 어린이집정보공개포털 (2026-11-29 조회)';
+  String get source =>
+      '교육부 · 유치원알리미 (${timing.substring(0, 4)}년 ${timing.substring(4)}차)';
 }
 
 const institutions = [
