@@ -43,7 +43,7 @@ void main() {
 
       Future<void> write(String text) async {
         await tester.enterText(find.byKey(const Key('review-body')), text);
-        await tap('후기 등록');
+        await tap('작성 완료');
       }
 
       await login(

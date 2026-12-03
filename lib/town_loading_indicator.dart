@@ -1,4 +1,82 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+final _loading = ValueNotifier(false);
+int _requests = 0;
+
+VoidCallback beginLoading() {
+  _requests++;
+  // A request can start while a route is being built.
+  void refresh() => _loading.value = _requests > 0;
+  scheduleMicrotask(refresh);
+  var finished = false;
+  return () {
+    if (finished) return;
+    finished = true;
+    _requests--;
+    scheduleMicrotask(refresh);
+  };
+}
+
+Future<T> trackLoading<T>(Future<T> Function() action) async {
+  final finish = beginLoading();
+  try {
+    return await action();
+  } finally {
+    finish();
+  }
+}
+
+class LoadingHttpClient extends http.BaseClient {
+  final _client = http.Client();
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final finish = beginLoading();
+    try {
+      final response = await _client.send(request);
+      Stream<List<int>> body() async* {
+        try {
+          yield* response.stream;
+        } finally {
+          finish();
+        }
+      }
+
+      return http.StreamedResponse(
+        body(),
+        response.statusCode,
+        headers: response.headers,
+        contentLength: response.contentLength,
+        request: response.request,
+        isRedirect: response.isRedirect,
+        persistentConnection: response.persistentConnection,
+        reasonPhrase: response.reasonPhrase,
+      );
+    } catch (_) {
+      finish();
+      rethrow;
+    }
+  }
+
+  @override
+  void close() => _client.close();
+}
+
+Widget buildLoadingOverlay(BuildContext context, Widget? navigator) => Stack(
+  fit: StackFit.expand,
+  children: [
+    if (navigator != null) navigator,
+    ValueListenableBuilder<bool>(
+      valueListenable: _loading,
+      builder: (_, active, _) => active
+          ? const IgnorePointer(child: Center(child: TownLoadingIndicator()))
+          : const SizedBox.shrink(),
+    ),
+  ],
+);
 
 class TownLoadingIndicator extends StatefulWidget {
   const TownLoadingIndicator({super.key});
@@ -33,8 +111,21 @@ class _TownLoadingIndicatorState extends State<TownLoadingIndicator>
   @override
   Widget build(BuildContext context) => Semantics(
     label: '불러오는 중',
-    child: SizedBox.square(
-      dimension: 64,
+    child: Container(
+      width: 76,
+      height: 76,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: const Color(0xfffff6d6),
+        border: Border.all(color: const Color(0xffeddfaa)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x2858441f),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
       child: Center(
         child: AnimatedBuilder(
           animation: _motion,
@@ -42,6 +133,8 @@ class _TownLoadingIndicatorState extends State<TownLoadingIndicator>
             borderRadius: BorderRadius.circular(11),
             child: Image.asset(
               'assets/loading-icon.png',
+              color: const Color(0xfffff6d6),
+              colorBlendMode: BlendMode.modulate,
               width: 48,
               height: 48,
               excludeFromSemantics: true,

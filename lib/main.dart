@@ -21,6 +21,7 @@ final _mapAuthFailed = ValueNotifier(false);
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(
+    httpClient: LoadingHttpClient(),
     url: reviewApi,
     publishableKey: reviewPublishableKey,
   );
@@ -96,6 +97,7 @@ class YellowTown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    builder: buildLoadingOverlay,
     title: '노란동네',
     debugShowCheckedModeBanner: false,
     theme: _theme(Brightness.light),
@@ -127,21 +129,57 @@ class MapHome extends StatefulWidget {
 }
 
 class _MapHomeState extends State<MapHome> {
-  bool _mapLoaded = false;
+  VoidCallback? _finishMapLoad;
+
+  void _onMapAuthChanged() {
+    if (_mapAuthFailed.value) _finishMapLoad?.call();
+  }
+
   NaverMapController? _naver;
   final _camera = TransformationController();
   InstitutionType? _filter;
   String? _selectedInstitution;
 
   Set<String>? _areaIds;
-  final _markers = <String, NMarker>{};
+  PublicMapData? _areaData;
+  bool _searching = false;
   bool _areaChanged = false;
   int _revision = 0;
 
   @override
   void initState() {
     super.initState();
+    if (widget.useNaverMap &&
+        widget.publicMap != null &&
+        !_mapAuthFailed.value) {
+      _finishMapLoad = beginLoading();
+      _mapAuthFailed.addListener(_onMapAuthChanged);
+    }
     _camera.addListener(_onMapMoved);
+  }
+
+  Future<void> _addMarkers(
+    NaverMapController controller,
+    PublicMapData publicMap,
+  ) async {
+    final markers = <NMarker>{};
+    for (final item in publicMap.institutions) {
+      final position = publicMap.coordinates[item.id];
+      if (position == null) continue;
+      final marker = NMarker(
+        id: item.id,
+        position: position,
+        icon: const NOverlayImage.fromAssetImage(
+          'assets/kindergarten-marker.png',
+        ),
+        size: const Size(36, 39.6),
+        anchor: const NPoint(0.5, 0.97),
+        caption: NOverlayCaption(text: item.name),
+      );
+      marker.setOnTapListener((_) => _open(item));
+      markers.add(marker);
+    }
+    if (markers.isNotEmpty) await controller.addOverlayAll(markers);
   }
 
   void _onMapMoved() {
@@ -159,21 +197,57 @@ class _MapHomeState extends State<MapHome> {
     final controller = _naver;
     final ids = <String>{};
     final data = widget.publicMap;
-    if (controller != null && data != null) {
-      final bounds = await controller.getContentBounds();
-      if (!mounted || revision != _revision || controller != _naver) return;
-      for (final entry in data.coordinates.entries) {
-        if (bounds.containsPoint(entry.value)) ids.add(entry.key);
+    if (data != null) {
+      if (_searching) return;
+      setState(() => _searching = true);
+      try {
+        NLatLng sceneLocation(Offset screen) {
+          final point = _camera.toScene(screen) - origin;
+          return data.locationFor(Offset(point.dx / sx, point.dy / sy));
+        }
+
+        final bounds = controller != null
+            ? await controller.getContentBounds()
+            : NLatLngBounds(
+                southWest: sceneLocation(Offset(0, size.height)),
+                northEast: sceneLocation(Offset(size.width, 0)),
+              );
+        final rows = await Supabase.instance.client
+            .from('kindergartens')
+            .select('disclosure')
+            .gte('latitude', bounds.southLatitude)
+            .lte('latitude', bounds.northLatitude)
+            .gte('longitude', bounds.westLongitude)
+            .lte('longitude', bounds.eastLongitude);
+        if (!mounted || revision != _revision || controller != _naver) return;
+        final result = data.withRecords([
+          for (final row in rows) row['disclosure'] as Map<String, dynamic>,
+        ]);
+        if (controller != null) {
+          await controller.clearOverlays(type: NOverlayType.marker);
+          await _addMarkers(controller, result);
+        }
+        if (!mounted) return;
+        setState(() {
+          _areaData = result;
+          _areaChanged = revision != _revision;
+        });
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('기관을 조회하지 못했어요. 다시 시도해 주세요.')),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _searching = false);
       }
-      for (final entry in _markers.entries) {
-        entry.value.setIsVisible(ids.contains(entry.key));
-      }
+      return;
     } else {
       final viewport = Rect.fromPoints(
         _camera.toScene(Offset.zero),
         _camera.toScene(size.bottomRight(Offset.zero)),
       );
-      for (final item in data?.institutions ?? institutions) {
+      for (final item in institutions) {
         final point = item.position;
         if (point != null &&
             viewport.contains(origin + Offset(point.dx * sx, point.dy * sy))) {
@@ -189,6 +263,8 @@ class _MapHomeState extends State<MapHome> {
 
   @override
   void dispose() {
+    _mapAuthFailed.removeListener(_onMapAuthChanged);
+    _finishMapLoad?.call();
     _camera.dispose();
     super.dispose();
   }
@@ -205,12 +281,13 @@ class _MapHomeState extends State<MapHome> {
       builder: (context) => InstitutionSheet(
         institution: institution,
         store: widget.store,
-        catalog: widget.publicMap?.institutions ?? institutions,
+        catalog: (_areaData ?? widget.publicMap)?.institutions ?? institutions,
       ),
     ).then((showLocation) async {
       if (!mounted) return;
       setState(() => _selectedInstitution = null);
-      final target = widget.publicMap?.coordinates[institution.id];
+      final target =
+          (_areaData ?? widget.publicMap)?.coordinates[institution.id];
       if (showLocation == true && target != null) {
         await _naver?.updateCamera(
           NCameraUpdate.scrollAndZoomTo(target: target),
@@ -227,7 +304,7 @@ class _MapHomeState extends State<MapHome> {
       ),
     );
     if (!mounted || institution == null) return;
-    final target = widget.publicMap?.coordinates[institution.id];
+    final target = (_areaData ?? widget.publicMap)?.coordinates[institution.id];
     if (target != null) {
       await _naver?.updateCamera(NCameraUpdate.scrollAndZoomTo(target: target));
       if (!mounted) return;
@@ -243,9 +320,12 @@ class _MapHomeState extends State<MapHome> {
     final publicMap = widget.publicMap;
     final isPublic = publicMap != null;
     final region = isPublic ? '안양시 만안구' : '안양시 만안구 안양6동 안양천서로 177';
-    final visible = (publicMap?.institutions ?? institutions)
-        .where((institution) => _filter == null || institution.type == _filter)
-        .toList();
+    final visible =
+        (_areaData?.institutions ?? publicMap?.institutions ?? institutions)
+            .where(
+              (institution) => _filter == null || institution.type == _filter,
+            )
+            .toList();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
@@ -267,60 +347,28 @@ class _MapHomeState extends State<MapHome> {
                     valueListenable: _mapAuthFailed,
                     builder: (context, failed, _) => failed
                         ? const Center(child: Text('네이버 지도 인증을 확인해 주세요.'))
-                        : Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              NaverMap(
-                                options: const NaverMapViewOptions(
-                                  initialCameraPosition: NCameraPosition(
-                                    target: PublicMapData.center,
-                                    zoom: 14,
-                                  ),
-                                  contentPadding: EdgeInsets.only(
-                                    top: 90,
-                                    bottom: 110,
-                                  ),
-                                ),
-                                onCameraChange: (reason, _) {
-                                  if (reason == NCameraUpdateReason.gesture ||
-                                      reason == NCameraUpdateReason.control) {
-                                    _onMapMoved();
-                                  }
-                                },
-                                onMapLoaded: () {
-                                  if (mounted && !_mapLoaded) {
-                                    setState(() => _mapLoaded = true);
-                                  }
-                                },
-                                onMapReady: (controller) {
-                                  _naver = controller;
-                                  final markers = <NMarker>{};
-                                  for (final item in visible) {
-                                    final position =
-                                        publicMap.coordinates[item.id];
-                                    if (position == null) continue;
-                                    final marker = NMarker(
-                                      id: item.id,
-                                      position: position,
-                                      icon: const NOverlayImage.fromAssetImage(
-                                        'assets/kindergarten-marker.png',
-                                      ),
-                                      size: const Size(36, 39.6),
-                                      anchor: const NPoint(0.5, 0.97),
-                                      caption: NOverlayCaption(text: item.name),
-                                    );
-                                    marker.setOnTapListener((_) => _open(item));
-                                    _markers[item.id] = marker;
-                                    markers.add(marker);
-                                  }
-                                  controller.addOverlayAll(markers);
-                                },
+                        : NaverMap(
+                            options: const NaverMapViewOptions(
+                              initialCameraPosition: NCameraPosition(
+                                target: PublicMapData.center,
+                                zoom: 14,
                               ),
-                              if (!_mapLoaded)
-                                const IgnorePointer(
-                                  child: Center(child: TownLoadingIndicator()),
-                                ),
-                            ],
+                              contentPadding: EdgeInsets.only(
+                                top: 90,
+                                bottom: 110,
+                              ),
+                            ),
+                            onCameraChange: (reason, _) {
+                              if (reason == NCameraUpdateReason.gesture ||
+                                  reason == NCameraUpdateReason.control) {
+                                _onMapMoved();
+                              }
+                            },
+                            onMapLoaded: _finishMapLoad,
+                            onMapReady: (controller) {
+                              _naver = controller;
+                              _addMarkers(controller, publicMap);
+                            },
                           ),
                   )
                 else
@@ -446,8 +494,14 @@ class _MapHomeState extends State<MapHome> {
                                     right: 12,
                                   ),
                                 ),
-                                onPressed: () =>
-                                    _searchArea(bounds.biggest, origin, sx, sy),
+                                onPressed: _searching
+                                    ? null
+                                    : () => _searchArea(
+                                        bounds.biggest,
+                                        origin,
+                                        sx,
+                                        sy,
+                                      ),
                                 child: const Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [

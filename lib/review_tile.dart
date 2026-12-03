@@ -2,8 +2,14 @@ import 'package:flutter/material.dart';
 import 'catalog.dart';
 
 class ReviewTile extends StatelessWidget {
-  const ReviewTile({super.key, required this.review, this.menu});
+  const ReviewTile({
+    super.key,
+    required this.review,
+    this.menu,
+    this.showDivider = true,
+  });
 
+  final bool showDivider;
   final Review review;
   final Widget? menu;
 
@@ -55,7 +61,7 @@ class ReviewTile extends StatelessWidget {
           const SizedBox(height: 8),
           Text(review.body, style: const TextStyle(fontSize: 15, height: 1.55)),
           const SizedBox(height: 12),
-          const Divider(height: 1),
+          if (showDivider) const Divider(height: 1),
         ],
       ),
     );

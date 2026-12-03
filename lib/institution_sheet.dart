@@ -52,7 +52,7 @@ class _InstitutionSheetState extends State<InstitutionSheet> {
   }
 
   void _load() {
-    _reviews = _readReviews();
+    _reviews = trackLoading(_readReviews);
     // The review tab may be opened after the read has already failed.
     _reviews.ignore();
   }
@@ -90,7 +90,7 @@ class _InstitutionSheetState extends State<InstitutionSheet> {
             future: _reviews,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(child: TownLoadingIndicator());
+                return const SizedBox.shrink();
               }
               if (snapshot.hasError) {
                 return Center(

@@ -48,7 +48,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('review-body')), review);
     await tester.pumpAndSettle();
     await capture('light-editor');
-    await tester.tap(find.text('후기 등록'));
+    await tester.tap(find.text('작성 완료'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('review-body')), findsNothing);
     expect(find.text(review), findsOneWidget);

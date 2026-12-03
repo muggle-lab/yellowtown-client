@@ -1,5 +1,4 @@
 import 'empty_reviews.dart';
-import 'town_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
 import 'review_tile.dart';
@@ -173,7 +172,7 @@ class _SharedReviewsState extends State<SharedReviews>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    if (busy) return const Center(child: TownLoadingIndicator());
+    if (busy) return const SizedBox.shrink();
     if (rows?.isEmpty == true && error == null) {
       return EmptyReviews(onWrite: writeReview);
     }
@@ -181,9 +180,14 @@ class _SharedReviewsState extends State<SharedReviews>
       padding: const EdgeInsets.all(16),
       children: [
         if (rows == null) const Text('후기를 한 건 작성하면 다른 보호자의 후기를 읽을 수 있어요.'),
+        FilledButton(
+          onPressed: busy ? null : writeReview,
+          child: const Text('후기 등록하기'),
+        ),
         if (_client.auth.currentSession != null)
           for (final row in rows ?? [])
             ReviewTile(
+              showDivider: row != rows!.last,
               review: Review(
                 row['body'],
                 DateTime.parse(row['created_at']),
@@ -208,10 +212,6 @@ class _SharedReviewsState extends State<SharedReviews>
                 ],
               ),
             ),
-        FilledButton(
-          onPressed: busy ? null : writeReview,
-          child: const Text('후기 등록하기'),
-        ),
         if (error != null) ...[
           Text(error!),
           if (_client.auth.currentSession != null)

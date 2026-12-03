@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'catalog.dart';
-
 class EmptyReviews extends StatelessWidget {
   const EmptyReviews({super.key, required this.onWrite});
 
@@ -50,12 +48,6 @@ class EmptyReviews extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
           child: FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: brandYellow,
-              foregroundColor: Colors.black87,
-              minimumSize: const Size.fromHeight(48),
-              shape: const StadiumBorder(),
-            ),
             onPressed: onWrite,
             child: const Text('첫 후기 작성하기'),
           ),

@@ -13,10 +13,17 @@ class PublicMapData {
     this.layers,
     this.institutions,
     this.coordinates,
+    this.geoBounds,
   );
 
   static const center = NLatLng(37.393959493, 126.9364993987);
   final Map<String, NLatLng> coordinates;
+  final Rect geoBounds;
+  NLatLng locationFor(Offset point) => NLatLng(
+    geoBounds.bottom - point.dy / mapHeight * geoBounds.height,
+    geoBounds.left + point.dx / mapWidth * geoBounds.width,
+  );
+
   final Offset anchor;
   final Map<String, List<Path>> layers;
   final List<Institution> institutions;
@@ -47,6 +54,22 @@ class PublicMapData {
     }
 
     final records = (jsonDecode(files[1]) as List).cast<Map<String, dynamic>>();
+    final map = PublicMapData._(
+      project(center.longitude, center.latitude),
+      layers,
+      [],
+      {},
+      Rect.fromLTRB(
+        west.toDouble(),
+        south.toDouble(),
+        east.toDouble(),
+        north.toDouble(),
+      ),
+    );
+    return map.withRecords(records);
+  }
+
+  PublicMapData withRecords(List<Map<String, dynamic>> records) {
     final institutions = [
       for (final record in records)
         Institution.publicRecord(
@@ -57,25 +80,27 @@ class PublicMapData {
           address: record['address'] as String,
           position: record['longitude'] == null || record['latitude'] == null
               ? null
-              : project(record['longitude'] as num, record['latitude'] as num),
+              : Offset(
+                  ((record['longitude'] as num) - geoBounds.left) /
+                      geoBounds.width *
+                      mapWidth,
+                  (geoBounds.bottom - (record['latitude'] as num)) /
+                      geoBounds.height *
+                      mapHeight,
+                ),
           operator: record['operator'] as String,
           disclosure: record,
         ),
     ];
     // Anyang City's welfare directory lists the complex at this address in Anyang 7-dong.
-    return PublicMapData._(
-      project(center.longitude, center.latitude),
-      layers,
-      institutions,
-      {
-        for (final (i, row) in records.indexed)
-          if (row['latitude'] is num && row['longitude'] is num)
-            institutions[i].id: NLatLng(
-              (row['latitude'] as num).toDouble(),
-              (row['longitude'] as num).toDouble(),
-            ),
-      },
-    );
+    return PublicMapData._(anchor, layers, institutions, {
+      for (final (i, row) in records.indexed)
+        if (row['latitude'] is num && row['longitude'] is num)
+          institutions[i].id: NLatLng(
+            (row['latitude'] as num).toDouble(),
+            (row['longitude'] as num).toDouble(),
+          ),
+    }, geoBounds);
   }
 }
 

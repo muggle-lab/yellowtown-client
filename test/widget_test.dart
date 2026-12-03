@@ -52,12 +52,23 @@ class MemoryReviewStore implements ReviewStore {
 }
 
 void main() {
+  final mapRequests = <Uri>[];
+  final mapRows = <Map<String, dynamic>>[];
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
       url: 'https://test.supabase.co',
       publishableKey: 'test',
       httpClient: MockClient((request) async {
+        if (request.url.path == '/rest/v1/kindergartens') {
+          mapRequests.add(request.url);
+          return http.Response.bytes(
+            utf8.encode(jsonEncode(mapRows)),
+            200,
+            request: request,
+            headers: {'content-type': 'application/json'},
+          );
+        }
         if (request.url.path == '/auth/v1/token') {
           return http.Response(
             jsonEncode({
@@ -80,13 +91,54 @@ void main() {
           headers: {'content-type': 'application/json'},
         );
       }),
-      authOptions: const FlutterAuthClientOptions(autoRefreshToken: false),
+      authOptions: const FlutterAuthClientOptions(
+        autoRefreshToken: false,
+        detectSessionInUri: false,
+      ),
     );
   });
   setUp(() => SharedPreferences.setMockInitialValues({}));
   const search = Key('institution-search');
   const body = Key('review-body');
   const cameraKey = Key('example-map');
+
+  testWidgets('공공 지도 재검색은 이동한 영역을 서버에 보내고 새 기관을 표시한다', (tester) async {
+    final data = (await tester.runAsync(() => PublicMapData.load(rootBundle)))!;
+    final record = {
+      ...data.institutions.first.disclosure,
+      'kindercode': 'new-code',
+    };
+    mapRows.add({'disclosure': record});
+    await tester.pumpWidget(
+      YellowTown(store: MemoryReviewStore(), publicMap: data),
+    );
+    await tester.pumpAndSettle();
+    final camera = tester
+        .widget<InteractiveViewer>(find.byKey(cameraKey))
+        .transformationController!;
+    final button = find.text('현 지도에서 검색');
+    camera.value = Matrix4.translationValues(-10, 0, 0);
+    await tester.pumpAndSettle();
+    expect(mapRequests, isEmpty);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    final first = mapRequests.single.queryParametersAll;
+    expect(first['latitude'], hasLength(2));
+    expect(first['longitude'], hasLength(2));
+    final marker = find.byKey(const ValueKey('marker-kindergarten:new-code'));
+    expect(marker, findsOneWidget);
+    mapRows.clear();
+    camera.value = Matrix4.translationValues(-40, 0, 0);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(mapRequests, hasLength(2));
+    expect(
+      mapRequests.last.queryParametersAll['longitude'],
+      isNot(first['longitude']),
+    );
+    expect(marker, findsNothing);
+  });
 
   testWidgets('현 지도에서 검색하면 현재 영역의 마커만 표시한다', (tester) async {
     await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
@@ -190,7 +242,7 @@ void main() {
     expect(find.text('첫 후기를 남겨주세요'), findsOneWidget);
     await tester.tap(find.text('후기 작성하기'));
     await tester.pumpAndSettle();
-    final submit = find.widgetWithText(FilledButton, '후기 등록');
+    final submit = find.widgetWithText(FilledButton, '작성 완료');
     await tester.enterText(find.byKey(body), '   ');
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(submit).onPressed, isNull);
@@ -261,7 +313,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(body), '공개 기관 후기 테스트');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('후기 등록'));
+    await tester.tap(find.text('작성 완료'));
     await tester.pumpAndSettle();
     expect(store.entries.keys, [school.id]);
     await tester.binding.handlePopRoute();

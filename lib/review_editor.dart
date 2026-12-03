@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'catalog.dart';
-import 'institution_badge.dart';
+import 'package:flutter/services.dart';
 
 class ReviewEditor extends StatefulWidget {
   const ReviewEditor({
@@ -20,7 +20,6 @@ class ReviewEditor extends StatefulWidget {
 
 class _ReviewEditorState extends State<ReviewEditor> {
   final _body = TextEditingController();
-  String _nickname = '';
   int? _rating;
   bool _saving = false;
   String? _error;
@@ -38,11 +37,7 @@ class _ReviewEditorState extends State<ReviewEditor> {
       _error = null;
     });
     try {
-      await widget.save(
-        _body.text.trim(),
-        _nickname.trim().isEmpty ? '익명 보호자' : _nickname.trim(),
-        _rating,
-      );
+      await widget.save(_body.text.trim(), '익명 보호자', _rating);
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
       if (!mounted) return;
@@ -55,141 +50,216 @@ class _ReviewEditorState extends State<ReviewEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return PopScope(
-      canPop: !_saving,
-      child: Scaffold(
-        backgroundColor: theme.colorScheme.surface,
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          centerTitle: false,
-          title: const Text(
-            '후기 작성',
-            style: TextStyle(fontWeight: FontWeight.w800),
-          ),
-          actions: [
-            IconButton(
+    const background = Colors.white;
+    const muted = Color(0xff646b75);
+    final institution = widget.institution;
+    final district = RegExp(
+      r'[가-힣0-9]+(?:동|구)(?=\s|\)|,|$)',
+    ).firstMatch(institution.fullAddress)?.group(0);
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final theme = ThemeData(
+      brightness: Brightness.light,
+      fontFamily: 'WantedSans',
+      colorScheme: const ColorScheme.light(
+        primary: onBrandYellow,
+        surface: background,
+      ),
+    );
+    return Theme(
+      data: theme,
+      child: PopScope(
+        canPop: !_saving,
+        child: Scaffold(
+          backgroundColor: background,
+          appBar: AppBar(
+            backgroundColor: background,
+            surfaceTintColor: Colors.transparent,
+            systemOverlayStyle: SystemUiOverlayStyle.dark,
+            centerTitle: true,
+            title: const Text(
+              '후기 작성',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            ),
+            leading: IconButton(
               tooltip: '후기 작성 닫기',
               onPressed: _saving ? null : () => Navigator.pop(context),
-              icon: const Icon(Icons.close),
+              icon: const Icon(Icons.arrow_back_ios_new_rounded),
             ),
-          ],
-        ),
-        body: SafeArea(
-          top: false,
-          minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.only(top: 10, bottom: 8),
+          ),
+          body: SafeArea(
+            top: false,
+            bottom: false,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: ListTile(
-                        leading: InstitutionBadge(
-                          widget.institution.type,
-                          size: 36,
-                        ),
-                        title: Text(
-                          widget.institution.name,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        subtitle: Text(widget.institution.type.label),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    TextField(
-                      decoration: const InputDecoration(
-                        labelText: '닉네임',
-                        hintText: '익명 보호자',
-                      ),
-                      maxLength: 24,
-                      enabled: !_saving,
-                      onChanged: (value) => _nickname = value,
-                    ),
-                    Wrap(
-                      children: [
-                        for (var score = 1; score <= 5; score++)
-                          IconButton(
-                            tooltip: '$score점',
-                            onPressed: _saving
-                                ? null
-                                : () => setState(() => _rating = score),
-                            icon: Icon(
-                              score <= (_rating ?? 0)
-                                  ? Icons.star_rounded
-                                  : Icons.star_outline_rounded,
-                              color: Colors.orange,
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                        children: [
+                          Center(
+                            child: CircleAvatar(
+                              radius: 42,
+                              backgroundColor: const Color(0xfffff6ce),
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Image.asset(
+                                  'assets/kindergarten-marker.png',
+                                ),
+                              ),
                             ),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      '후기 내용',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                          const SizedBox(height: 12),
+                          Text(
+                            institution.name,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            [
+                              if (district != null) district,
+                              institution.type.label,
+                            ].join(' · '),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: muted),
+                          ),
+                          const SizedBox(height: 14),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            children: [
+                              for (var score = 1; score <= 5; score++)
+                                IconButton(
+                                  tooltip: '$score점',
+                                  onPressed: _saving
+                                      ? null
+                                      : () => setState(() => _rating = score),
+                                  padding: EdgeInsets.zero,
+                                  iconSize: 48,
+                                  icon: Icon(
+                                    Icons.star_rounded,
+                                    color: score <= (_rating ?? 0)
+                                        ? brandYellow
+                                        : const Color(0xffd4d8de),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 34),
+                          const Text.rich(
+                            TextSpan(
+                              text: '내용 입력 ',
+                              children: [
+                                TextSpan(
+                                  text: '*',
+                                  style: TextStyle(color: Color(0xff846500)),
+                                ),
+                              ],
+                            ),
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            height: keyboardOpen
+                                ? 150
+                                : (constraints.maxHeight * .32).clamp(
+                                    180.0,
+                                    320.0,
+                                  ),
+                            child: TextField(
+                              key: const Key('review-body'),
+                              controller: _body,
+                              readOnly: _saving,
+                              expands: true,
+                              minLines: null,
+                              maxLines: null,
+                              textAlignVertical: TextAlignVertical.top,
+                              maxLength: widget.maxLength,
+                              onChanged: (_) => setState(() => _error = null),
+                              decoration: InputDecoration(
+                                counterText: '',
+                                hintText: '기관에서의 경험을 들려주세요.',
+                                hintStyle: const TextStyle(color: muted),
+                                contentPadding: const EdgeInsets.all(16),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xffb7bec7),
+                                  ),
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                errorText: _error,
+                                errorMaxLines: 2,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      key: const Key('review-body'),
-                      controller: _body,
-                      readOnly: _saving,
-                      minLines: MediaQuery.viewInsetsOf(context).bottom > 0
-                          ? 3
-                          : 7,
-                      maxLines: 10,
-                      keyboardType: TextInputType.multiline,
-                      maxLength: widget.maxLength,
-                      onChanged: (_) => setState(() => _error = null),
-                      decoration: InputDecoration(
-                        hintText: '기관에서의 경험을 들려주세요.',
-                        filled: true,
-                        fillColor: theme.colorScheme.surfaceContainerLow,
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(
-                            color: theme.colorScheme.outlineVariant,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 22),
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                          backgroundColor: brandYellow,
+                          foregroundColor: onBrandYellow,
+                          disabledBackgroundColor: const Color(0xffe6e8eb),
+                          disabledForegroundColor: const Color(0xff696f78),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                        onPressed: _saving || _body.text.trim().isEmpty
+                            ? null
+                            : _submit,
+                        child: Text(
+                          _saving ? '저장 중…' : '작성 완료',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                        errorText: _error,
-                        errorMaxLines: 2,
-                        alignLabelWithHint: true,
                       ),
                     ),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          size: 16,
-                          color: theme.colorScheme.onSurfaceVariant,
+                    if (!keyboardOpen)
+                      ColoredBox(
+                        color: const Color(0xfff5f6f8),
+                        child: SafeArea(
+                          top: false,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  '후기 유의사항',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '아이와 선생님의 실명은 빼주세요.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        const SizedBox(width: 7),
-                        const Expanded(child: Text('아이와 선생님의 실명은 빼주세요.')),
-                      ],
-                    ),
+                      ),
                   ],
-                ),
-              ),
-              FilledButton(
-                onPressed: _saving || _body.text.trim().isEmpty
-                    ? null
-                    : _submit,
-                child: Text(_saving ? '저장 중…' : '후기 등록'),
-              ),
-            ],
+                );
+              },
+            ),
           ),
         ),
       ),
