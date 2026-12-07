@@ -1,3 +1,4 @@
+import 'blocked_users_screen.dart';
 import 'confirmation_sheet.dart';
 import 'favorites.dart';
 import 'package:flutter/material.dart';
@@ -130,6 +131,18 @@ class _AccountScreenState extends State<AccountScreen> {
                         if (user?.email?.isNotEmpty == true) user!.email!,
                       ].join(' · '),
                     ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    title: const Text('차단한 사용자'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: busy || user == null
+                        ? null
+                        : () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => const BlockedUsersScreen(),
+                            ),
+                          ),
                   ),
                   const Divider(height: 1),
                   ListTile(

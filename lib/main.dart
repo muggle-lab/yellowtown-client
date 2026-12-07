@@ -1,5 +1,7 @@
+import 'app_sheet.dart';
 import 'dart:async';
 
+import 'admission_notice.dart';
 import 'profile_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -379,11 +381,9 @@ class _MapHomeState extends State<MapHome> with SingleTickerProviderStateMixin {
     setState(() {
       _selectedInstitution = institution.id;
     });
-    showModalBottomSheet<bool>(
+    showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
       builder: (context) => InstitutionSheet(
         institution: institution,
         store: widget.store,
@@ -619,6 +619,8 @@ class _MapHomeState extends State<MapHome> with SingleTickerProviderStateMixin {
                               ),
                             ],
                           ),
+                          const SizedBox(height: 5),
+                          const AdmissionNotice(),
                           const SizedBox(height: 5),
                           if (_areaChanged)
                             Center(

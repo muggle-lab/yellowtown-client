@@ -1,4 +1,4 @@
-import 'confirmation_sheet.dart';
+import 'app_sheet.dart';
 import 'profile_name.dart';
 import 'dart:ui' show ImageFilter;
 import 'empty_reviews.dart';
@@ -40,7 +40,7 @@ class _SharedReviewsState extends State<SharedReviews>
       return;
     }
     final items = await _client
-        .from('reviews')
+        .from('visible_reviews')
         .select('id,body,author_id,created_at,nickname,rating')
         .eq('kindergarten_code', widget.code)
         .order('created_at', ascending: false);
@@ -118,11 +118,10 @@ class _SharedReviewsState extends State<SharedReviews>
     required String action,
     required Color background,
     required Color foreground,
+    String cancelLabel = '취소',
   }) {
-    return showModalBottomSheet<bool>(
+    return showAppSheet<bool>(
       context: context,
-      showDragHandle: true,
-      useSafeArea: true,
       builder: (ctx) {
         final theme = Theme.of(ctx);
         return SafeArea(
@@ -140,14 +139,14 @@ class _SharedReviewsState extends State<SharedReviews>
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
-                        style: ButtonStyle(
-                          minimumSize:
-                              theme.filledButtonTheme.style?.minimumSize,
-                          shape: theme.filledButtonTheme.style?.shape,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFF0F1F3),
+                          foregroundColor: theme.colorScheme.onSurface,
+                          side: BorderSide.none,
                         ),
                         onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text('취소'),
+                        child: Text(cancelLabel),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -171,12 +170,41 @@ class _SharedReviewsState extends State<SharedReviews>
     );
   }
 
+  Future<void> blockAuthor(Map<String, dynamic> row) async {
+    final confirmed = await showReviewConfirmation(
+      title: '이 작성자를 차단할까요?',
+      message: '이 작성자가 남긴 후기와 앞으로 작성할 후기가 내 목록에서 숨겨져요.',
+      action: '차단하기',
+      background: brandYellow,
+      foreground: onBrandYellow,
+    );
+    if (confirmed != true || !mounted) return;
+    await run(() async {
+      try {
+        await _client.from('user_blocks').insert({
+          'blocked_id': row['author_id'],
+          'nickname': row['nickname'] ?? '익명 보호자',
+        });
+      } on PostgrestException catch (e) {
+        if (e.code != '23505') rethrow;
+      }
+      rows?.removeWhere((review) => review['author_id'] == row['author_id']);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('작성자를 차단했어요. 계정 관리에서 해제할 수 있어요.')),
+        );
+      }
+    });
+  }
+
   Future<void> deleteReview(String id) async {
-    final confirmed = await showConfirmationSheet(
-      context: context,
+    final confirmed = await showReviewConfirmation(
       title: '후기를 삭제할까요?',
       message: '삭제한 후기는 복구할 수 없어요.',
       action: '삭제',
+      cancelLabel: '괜찮아요',
+      background: brandYellow,
+      foreground: onBrandYellow,
     );
     if (confirmed != true || !mounted) return;
     await run(() async {
@@ -215,7 +243,8 @@ class _SharedReviewsState extends State<SharedReviews>
                 for (final row in rows ?? [])
                   ReviewTile(
                     isMine: row['author_id'] == _client.auth.currentUser?.id,
-                    profileUser: row['author_id'] == _client.auth.currentUser?.id
+                    profileUser:
+                        row['author_id'] == _client.auth.currentUser?.id
                         ? _client.auth.currentUser
                         : null,
                     showDivider: row != rows!.last,
@@ -237,13 +266,52 @@ class _SharedReviewsState extends State<SharedReviews>
                           case '삭제':
                             await deleteReview(row['id']);
                             break;
+                          case '작성자 차단':
+                            await blockAuthor(row);
+                            break;
                           case '신고하기':
-                            await showReviewConfirmation(
+                            final confirmed = await showReviewConfirmation(
                               title: '이 후기를 신고할까요?',
                               message: '욕설이나 비방, 개인정보가 담긴 후기는 신고 대상이에요.',
                               action: '신고하기',
                               background: brandYellow,
                               foreground: onBrandYellow,
+                            );
+                            if (confirmed != true || !context.mounted) return;
+                            await showAppSheet<void>(
+                              context: context,
+                              builder: (ctx) => SafeArea(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    0,
+                                    20,
+                                    20,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text(
+                                        '신고가 완료되었어요',
+                                        style: Theme.of(
+                                          ctx,
+                                        ).textTheme.titleLarge,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      const Text(
+                                        '운영팀이 신고 내용을 검토한 후, 해당 후기를 삭제하거나 그대로 유지할 예정이에요.',
+                                      ),
+                                      const SizedBox(height: 24),
+                                      FilledButton(
+                                        onPressed: () => Navigator.pop(ctx),
+                                        child: const Text('확인'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             );
                             break;
                         }
@@ -266,6 +334,10 @@ class _SharedReviewsState extends State<SharedReviews>
                               ),
                             ]
                           : const [
+                              PopupMenuItem<String>(
+                                value: '작성자 차단',
+                                child: Text('작성자 차단'),
+                              ),
                               PopupMenuItem<String>(
                                 value: '신고하기',
                                 child: Text('신고하기'),

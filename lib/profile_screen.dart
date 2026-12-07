@@ -1,3 +1,5 @@
+import 'profile_app_bar.dart';
+import 'app_sheet.dart';
 import 'nickname_sheet.dart';
 import 'profile_avatar.dart';
 import 'profile_name.dart';
@@ -18,26 +20,6 @@ TextStyle _favoritesHeading(BuildContext context, double size) => TextStyle(
   fontWeight: FontWeight.w800,
 );
 
-AppBar _profileAppBar(
-  BuildContext context,
-  String title, {
-  TextStyle? titleStyle,
-}) {
-  return AppBar(
-    backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-    elevation: 0,
-    scrolledUnderElevation: 0,
-    surfaceTintColor: Colors.transparent,
-    centerTitle: false,
-    title: Text(
-      title,
-      style:
-          titleStyle ??
-          const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-    ),
-  );
-}
-
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key, required this.store, required this.map});
   final ReviewStore store;
@@ -52,7 +34,7 @@ class ProfileScreen extends StatelessWidget {
         final user = auth.currentUser;
         return Scaffold(
           backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-          appBar: _profileAppBar(context, '내 프로필'),
+          appBar: profileAppBar(context, '내 프로필'),
           body: user == null
               ? Center(
                   child: TextButton(
@@ -146,11 +128,9 @@ class _MyReviewsState extends State<_MyReviews> {
   }
 
   Future<void> open(Institution school, {bool reviews = true}) async {
-    await showModalBottomSheet<bool>(
+    await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
       builder: (_) => InstitutionSheet(
         institution: school,
         store: widget.store,
@@ -320,7 +300,7 @@ class _MyReviewsState extends State<_MyReviews> {
       MaterialPageRoute(
         builder: (context) => Scaffold(
           backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-          appBar: _profileAppBar(context, '나의 후기'),
+          appBar: profileAppBar(context, '나의 후기'),
           body: StreamBuilder<AuthState>(
             stream: auth.onAuthStateChange,
             builder: (_, _) => auth.currentUser?.id == profile.user.id
@@ -490,7 +470,7 @@ class _FavoritesScreen extends StatelessWidget {
     final auth = Supabase.instance.client.auth;
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-      appBar: _profileAppBar(
+      appBar: profileAppBar(
         context,
         '찜한 유치원',
         titleStyle: _favoritesHeading(context, 28),
@@ -515,11 +495,9 @@ class _FavoritesScreen extends StatelessWidget {
                         for (final school in items)
                           _FavoriteSchoolRow(
                             school: school,
-                            onTap: () => showModalBottomSheet<bool>(
+                            onTap: () => showAppSheet<bool>(
                               context: context,
                               isScrollControlled: true,
-                              useSafeArea: true,
-                              showDragHandle: true,
                               builder: (_) => InstitutionSheet(
                                 institution: school,
                                 store: store,

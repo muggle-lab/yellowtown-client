@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' as kakao;
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
@@ -154,6 +155,18 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> openEmailLogin() async {
+    if (launching || auth.currentSession != null) return;
+    await Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => const _EmailLoginScreen()));
+    if (mounted &&
+        auth.currentSession != null &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -183,21 +196,40 @@ class _LoginScreenState extends State<LoginScreen> {
                       children: [
                         const Spacer(),
                         Center(
-                          child: Image.asset(
-                            'assets/login-house.png',
-                            width: 96,
-                            height: 96,
-                            excludeFromSemantics: true,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          '노란동네',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 32,
-                            letterSpacing: -1,
-                            fontWeight: FontWeight.w800,
+                          child: RawGestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            gestures: {
+                              LongPressGestureRecognizer:
+                                  GestureRecognizerFactoryWithHandlers<
+                                    LongPressGestureRecognizer
+                                  >(
+                                    () => LongPressGestureRecognizer(
+                                      duration: const Duration(seconds: 3),
+                                    ),
+                                    (recognizer) =>
+                                        recognizer.onLongPress = openEmailLogin,
+                                  ),
+                            },
+                            child: Column(
+                              children: [
+                                Image.asset(
+                                  'assets/login-house.png',
+                                  width: 96,
+                                  height: 96,
+                                  excludeFromSemantics: true,
+                                ),
+                                const SizedBox(height: 16),
+                                const Text(
+                                  '노란동네',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 32,
+                                    letterSpacing: -1,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                         const SizedBox(height: 40),
@@ -239,6 +271,102 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmailLoginScreen extends StatefulWidget {
+  const _EmailLoginScreen();
+
+  @override
+  State<_EmailLoginScreen> createState() => _EmailLoginScreenState();
+}
+
+class _EmailLoginScreenState extends State<_EmailLoginScreen> {
+  final email = TextEditingController();
+  final password = TextEditingController();
+  bool submitting = false;
+  String? error;
+
+  @override
+  void dispose() {
+    email.dispose();
+    password.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    if (submitting) return;
+    if (email.text.trim().isEmpty || password.text.isEmpty) {
+      setState(() => error = '이메일과 비밀번호를 입력해 주세요.');
+      return;
+    }
+    setState(() {
+      submitting = true;
+      error = null;
+    });
+    try {
+      await Supabase.instance.client.auth.signInWithPassword(
+        email: email.text.trim(),
+        password: password.text,
+      );
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
+    } on AuthException catch (e) {
+      if (mounted) {
+        setState(
+          () => error = switch (e.code) {
+            'invalid_credentials' => '이메일 또는 비밀번호를 확인해 주세요.',
+            'email_not_confirmed' => '이메일 인증이 필요해요. 인증을 완료한 후 로그인해 주세요.',
+            'over_request_rate_limit' => '로그인 요청이 너무 많아요. 잠시 후 다시 시도해 주세요.',
+            'email_provider_disabled' => '서버에서 이메일 로그인이 비활성화되어 있어요.',
+            _ when e is AuthRetryableFetchException =>
+              '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
+            _ => '로그인을 완료하지 못했어요. (오류 코드: ${e.code ?? e.statusCode ?? 'auth'})',
+          },
+        );
+      }
+    } catch (_) {
+      if (mounted) setState(() => error = '연결을 확인하고 다시 시도해 주세요.');
+    } finally {
+      if (mounted) setState(() => submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('이메일 로그인')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            TextField(
+              controller: email,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: '이메일'),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: password,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              onSubmitted: (_) => submit(),
+              decoration: const InputDecoration(labelText: '비밀번호'),
+            ),
+            if (error != null) Text(error!),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: submitting ? null : submit,
+              child: Text(submitting ? '로그인 중…' : '로그인'),
+            ),
+          ],
         ),
       ),
     );

@@ -1,14 +1,13 @@
+import 'app_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'profile_name.dart';
 
 Future<void> showNicknameSheet(BuildContext context, User user) =>
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
       isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
       builder: (_) => _NicknameSheet(user: user),
     );
 

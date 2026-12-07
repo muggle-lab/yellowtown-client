@@ -1,3 +1,4 @@
+import 'app_sheet.dart';
 import 'package:flutter/material.dart';
 
 Future<bool?> showConfirmationSheet({
@@ -5,10 +6,8 @@ Future<bool?> showConfirmationSheet({
   required String title,
   required String action,
   String? message,
-}) => showModalBottomSheet<bool>(
+}) => showAppSheet<bool>(
   context: context,
-  showDragHandle: true,
-  useSafeArea: true,
   builder: (ctx) => SafeArea(
     top: false,
     child: SingleChildScrollView(
