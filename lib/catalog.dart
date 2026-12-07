@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const brandYellow = Color(0xffffed46);
+const brandYellow = Color(0xffffda64);
 const onBrandYellow = Color(0xff272b32);
 
 enum InstitutionType {

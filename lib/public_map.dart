@@ -28,10 +28,13 @@ class PublicMapData {
   final Map<String, List<Path>> layers;
   final List<Institution> institutions;
 
-  static Future<PublicMapData> load(AssetBundle bundle) async {
+  static Future<PublicMapData> load(
+    AssetBundle bundle, {
+    bool includeCatalog = true,
+  }) async {
     final files = await Future.wait([
       bundle.loadString('assets/anyang_osm.json'),
-      bundle.loadString('assets/anyang_institutions.json'),
+      if (includeCatalog) bundle.loadString('assets/anyang_institutions.json'),
     ]);
     final geometry = jsonDecode(files[0]) as Map<String, dynamic>;
     final bounds = (geometry['bounds'] as List).cast<num>();
@@ -53,7 +56,6 @@ class PublicMapData {
       ];
     }
 
-    final records = (jsonDecode(files[1]) as List).cast<Map<String, dynamic>>();
     final map = PublicMapData._(
       project(center.longitude, center.latitude),
       layers,
@@ -66,7 +68,11 @@ class PublicMapData {
         north.toDouble(),
       ),
     );
-    return map.withRecords(records);
+    return includeCatalog
+        ? map.withRecords(
+            (jsonDecode(files[1]) as List).cast<Map<String, dynamic>>(),
+          )
+        : map;
   }
 
   PublicMapData withRecords(List<Map<String, dynamic>> records) {

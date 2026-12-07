@@ -7,11 +7,15 @@ class ReviewEditor extends StatefulWidget {
     super.key,
     required this.institution,
     required this.save,
+    this.initialBody,
+    this.initialRating,
     this.maxLength = 1000,
   });
 
+  final String? initialBody;
+  final int? initialRating;
   final Institution institution;
-  final Future<void> Function(String, String, int?) save;
+  final Future<void> Function(String, int?) save;
   final int maxLength;
 
   @override
@@ -19,8 +23,8 @@ class ReviewEditor extends StatefulWidget {
 }
 
 class _ReviewEditorState extends State<ReviewEditor> {
-  final _body = TextEditingController();
-  int? _rating;
+  late final _body = TextEditingController(text: widget.initialBody);
+  late int? _rating = widget.initialRating;
   bool _saving = false;
   String? _error;
 
@@ -37,7 +41,7 @@ class _ReviewEditorState extends State<ReviewEditor> {
       _error = null;
     });
     try {
-      await widget.save(_body.text.trim(), '익명 보호자', _rating);
+      await widget.save(_body.text.trim(), _rating);
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
       if (!mounted) return;
@@ -76,12 +80,12 @@ class _ReviewEditorState extends State<ReviewEditor> {
             surfaceTintColor: Colors.transparent,
             systemOverlayStyle: SystemUiOverlayStyle.dark,
             centerTitle: true,
-            title: const Text(
-              '후기 작성',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            title: Text(
+              widget.initialBody == null ? '후기 작성' : '후기 수정',
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
             ),
             leading: IconButton(
-              tooltip: '후기 작성 닫기',
+              tooltip: widget.initialBody == null ? '후기 작성 닫기' : '후기 수정 닫기',
               onPressed: _saving ? null : () => Navigator.pop(context),
               icon: const Icon(Icons.arrow_back_ios_new_rounded),
             ),
@@ -222,7 +226,11 @@ class _ReviewEditorState extends State<ReviewEditor> {
                             ? null
                             : _submit,
                         child: Text(
-                          _saving ? '저장 중…' : '작성 완료',
+                          _saving
+                              ? '저장 중…'
+                              : widget.initialBody == null
+                              ? '작성 완료'
+                              : '수정 완료',
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,

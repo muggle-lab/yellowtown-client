@@ -1,7 +1,7 @@
 name: yellow_town
 description: "안양6동 예시 지역에서 기관을 탐색하고 후기를 남기는 앱"
 publish_to: none
-version: 1.0.0+1
+version: 1.0.0+3
 
 environment:
   sdk: ^3.10.4
@@ -12,9 +12,13 @@ dependencies:
   flutter_naver_map: ^1.4.4
   url_launcher: ^6.3.3
   shared_preferences: ^2.5.4
+  crypto: ^3.0.8
+  sign_in_with_apple: 7.0.1
+  kakao_flutter_sdk_user: ^2.1.0
   supabase_flutter: 2.18.3
 
   http: ^1.6.0
+  package_info_plus: ^8.3.1
 
 dev_dependencies:
   flutter_test:

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'town_loading_indicator.dart';
+
 class StartupSplash extends StatefulWidget {
   const StartupSplash({super.key, required this.child});
   final Widget child;
@@ -43,7 +45,10 @@ class _StartupSplashState extends State<StartupSplash>
       return Stack(
         fit: StackFit.expand,
         children: [
-          ExcludeSemantics(excluding: playing, child: child!),
+          ExcludeSemantics(
+            excluding: playing,
+            child: buildLoadingOverlay(child!, visible: !playing),
+          ),
           if (playing)
             AbsorbPointer(
               child: Opacity(

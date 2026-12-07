@@ -2,22 +2,35 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'public_map.dart';
 import 'catalog.dart';
 import 'institution_badge.dart';
+import 'town_loading_indicator.dart';
 
 class InstitutionSearch extends StatefulWidget {
   const InstitutionSearch({
     super.key,
     required this.institutions,
     required this.region,
+    this.databaseMap,
   });
 
   final List<Institution> institutions;
   final String region;
+  final PublicMapData? databaseMap;
 
   @override
   State<InstitutionSearch> createState() => _InstitutionSearchState();
 }
+
+typedef _Entry = ({
+  String id,
+  String name,
+  String address,
+  InstitutionType type,
+});
 
 class _InstitutionSearchState extends State<InstitutionSearch> {
   static const _historyKey = 'institution-search-history.v1';
@@ -26,11 +39,114 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
   late final Future<SharedPreferences> _preferences;
   List<String> _recent = [];
 
+  List<_Entry> _entries = [];
+  bool _indexReady = false;
+  bool _loading = false;
+  bool _failed = false;
+  bool _opening = false;
+
+  static Future<List<_Entry>>? _cachedIndex;
+  static DateTime? _indexTime;
+
+  static Future<List<_Entry>> _fetchIndex() async {
+    final entries = <_Entry>[];
+    String? after;
+    while (true) {
+      var request = Supabase.instance.client
+          .from('kindergartens')
+          .select('code,name:disclosure->>name,address:disclosure->>address')
+          .not('disclosure', 'is', null);
+      if (after != null) request = request.gt('code', after);
+      final rows = await request.order('code', ascending: true).limit(1000);
+      if (rows.isEmpty) break;
+      for (final row in rows) {
+        entries.add((
+          id: row['code'] as String,
+          name: row['name'] as String,
+          address: row['address'] as String,
+          type: InstitutionType.kindergarten,
+        ));
+      }
+      if (rows.length < 1000) break;
+      after = entries.last.id;
+    }
+    entries.sort((a, b) => a.name.compareTo(b.name));
+    return entries;
+  }
+
+  Future<void> _loadIndex() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    if (_cachedIndex == null ||
+        DateTime.now().difference(_indexTime!) > const Duration(minutes: 5)) {
+      _indexTime = DateTime.now();
+      _cachedIndex = withoutLoadingOverlay(_fetchIndex);
+    }
+    final pending = _cachedIndex!;
+    try {
+      final entries = await pending;
+      if (mounted)
+        setState(() {
+          _entries = entries;
+          _indexReady = true;
+        });
+    } catch (_) {
+      if (identical(_cachedIndex, pending)) _cachedIndex = null;
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _select(_Entry entry) async {
+    if (_opening) return;
+    final text = _search.text;
+    setState(() => _opening = true);
+    try {
+      final map = widget.databaseMap;
+      final Institution institution;
+      if (map == null) {
+        institution = widget.institutions.firstWhere(
+          (item) => item.id == entry.id,
+        );
+      } else {
+        final row = await Supabase.instance.client
+            .from('kindergartens')
+            .select('disclosure')
+            .eq('code', entry.id)
+            .single();
+        institution = map
+            .withRecords([row['disclosure'] as Map<String, dynamic>])
+            .institutions
+            .single;
+      }
+      if (!mounted) return;
+      _remember(text);
+      Navigator.pop(context, institution);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('기관 정보를 불러오지 못했어요. 다시 시도해 주세요.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _preferences = SharedPreferences.getInstance();
     _loadHistory();
+    if (widget.databaseMap == null) {
+      _entries = [
+        for (final i in widget.institutions)
+          (id: i.id, name: i.name, address: i.fullAddress, type: i.type),
+      ];
+    }
   }
 
   Future<void> _loadHistory() async {
@@ -65,13 +181,24 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
     );
   }
 
+  void _queryChanged(String text) {
+    if (widget.databaseMap != null &&
+        text.trim().isNotEmpty &&
+        !_indexReady &&
+        !_loading &&
+        !_failed) {
+      _loadIndex();
+    } else {
+      setState(() {});
+    }
+  }
+
   void _useQuery(String text) {
-    setState(() {
-      _search.value = TextEditingValue(
-        text: text,
-        selection: TextSelection.collapsed(offset: text.length),
-      );
-    });
+    _search.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _queryChanged(text);
   }
 
   String _normalize(String value) =>
@@ -89,10 +216,11 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
     final colors = theme.colorScheme;
     final query = _normalize(_search.text);
     final results = [
-      for (final institution in widget.institutions)
-        if (_normalize(widget.region).contains(query) ||
+      for (final institution in _entries)
+        if ((widget.databaseMap == null &&
+                _normalize(widget.region).contains(query)) ||
             _normalize(
-              '${institution.name} ${institution.fullAddress} ${institution.type.label}',
+              '${institution.name} ${institution.address} ${institution.type.label}',
             ).contains(query))
           institution,
     ];
@@ -112,7 +240,7 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                   controller: _search,
                   autofocus: true,
                   textInputAction: TextInputAction.search,
-                  onChanged: (_) => setState(() {}),
+                  onChanged: _queryChanged,
                   onSubmitted: _remember,
                   decoration: InputDecoration(
                     filled: true,
@@ -122,7 +250,7 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                       borderSide: BorderSide.none,
                     ),
                     contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                    hintText: '기관 이름이나 주소 검색',
+                    hintText: '유치원 검색',
                     prefixIcon: IconButton(
                       tooltip: '지도로 돌아가기',
                       onPressed: () => Navigator.pop(context),
@@ -195,6 +323,15 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                             ),
                         ],
                       )
+                    : _loading
+                    ? const Center(child: Text('기관을 찾고 있어요…'))
+                    : _failed
+                    ? Center(
+                        child: TextButton(
+                          onPressed: _loadIndex,
+                          child: const Text('기관 목록을 불러오지 못했어요. 다시 시도'),
+                        ),
+                      )
                     : results.isEmpty
                     ? const Center(child: Text('검색 결과가 없어요.'))
                     : ListView.separated(
@@ -222,16 +359,13 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                               ),
                             ),
                             subtitle: Text(
-                              '${institution.fullAddress}\n${institution.type.label}',
+                              '${institution.address}\n${institution.type.label}',
                             ),
                             trailing: const Icon(
                               Icons.chevron_right_rounded,
                               size: 20,
                             ),
-                            onTap: () {
-                              _remember(_search.text);
-                              Navigator.pop(context, institution);
-                            },
+                            onTap: _opening ? null : () => _select(institution),
                           );
                         },
                       ),

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'profile_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -12,9 +15,12 @@ import 'institution_search.dart';
 import 'institution_sheet.dart';
 import 'public_map.dart';
 import 'login_screen.dart';
+import 'profile_screen.dart';
 import 'splash.dart';
 import 'town_loading_indicator.dart';
 
+// Display size of the logo in flutter_naver_map 1.4.4.
+const _naverLogoSize = Size(48, 17);
 const _mapClientId = 'yqx6240uk1';
 final _mapAuthFailed = ValueNotifier(false);
 
@@ -31,7 +37,7 @@ Future<void> main() async {
       _mapAuthFailed.value = true;
     },
   );
-  final publicMap = await PublicMapData.load(rootBundle);
+  final publicMap = await PublicMapData.load(rootBundle, includeCatalog: false);
   runApp(YellowTown(publicMap: publicMap, useNaverMap: true));
 }
 
@@ -97,18 +103,12 @@ class YellowTown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    builder: buildLoadingOverlay,
+    builder: (_, navigator) => StartupSplash(child: navigator!),
     title: '노란동네',
     debugShowCheckedModeBanner: false,
     theme: _theme(Brightness.light),
-    darkTheme: _theme(Brightness.dark),
-    home: StartupSplash(
-      child: MapHome(
-        store: store,
-        publicMap: publicMap,
-        useNaverMap: useNaverMap,
-      ),
-    ),
+    themeMode: ThemeMode.light,
+    home: MapHome(store: store, publicMap: publicMap, useNaverMap: useNaverMap),
   );
 }
 
@@ -128,7 +128,18 @@ class MapHome extends StatefulWidget {
   State<MapHome> createState() => _MapHomeState();
 }
 
-class _MapHomeState extends State<MapHome> {
+class _MapHomeState extends State<MapHome> with SingleTickerProviderStateMixin {
+  NLocationOverlay? _locationOverlay;
+  NOverlayImage? _locationIcon;
+  late final AnimationController _pulse;
+
+  void _animateLocation() {
+    final progress = _pulse.value;
+    _locationOverlay
+      ?..setCircleRadius(9 + 23 * progress)
+      ..setCircleColor(brandYellow.withValues(alpha: .4 * (1 - progress)));
+  }
+
   VoidCallback? _finishMapLoad;
 
   void _onMapAuthChanged() {
@@ -142,13 +153,18 @@ class _MapHomeState extends State<MapHome> {
 
   Set<String>? _areaIds;
   PublicMapData? _areaData;
-  bool _searching = false;
+  Completer<void>? _areaRequest;
+  bool get _searching => _areaRequest != null;
   bool _areaChanged = false;
   int _revision = 0;
 
   @override
   void initState() {
     super.initState();
+    _pulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    )..addListener(_animateLocation);
     if (widget.useNaverMap &&
         widget.publicMap != null &&
         !_mapAuthFailed.value) {
@@ -187,6 +203,71 @@ class _MapHomeState extends State<MapHome> {
     if (!_areaChanged) setState(() => _areaChanged = true);
   }
 
+  bool _locating = false;
+
+  Future<void> _searchMyLocation(
+    Size size,
+    Offset origin,
+    double sx,
+    double sy,
+  ) async {
+    final controller = _naver;
+    if (controller == null || _locating || _searching) return;
+    setState(() => _locating = true);
+    final revision = _revision;
+    try {
+      final tracker = NDefaultMyLocationTracker();
+      final permission = await tracker.requestLocationPermission();
+      if (!mounted || revision != _revision) return;
+      if (permission == NDefaultMyLocationTrackerPermissionStatus.granted) {
+        final position = await tracker.getCurrentPositionOnce().timeout(
+          const Duration(seconds: 12),
+        );
+        if (!mounted || revision != _revision) return;
+        const markerSize = Size.square(18);
+        final icon = _locationIcon ??= await NOverlayImage.fromWidget(
+          context: context,
+          size: markerSize,
+          widget: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: brandYellow,
+              border: Border.all(color: Colors.white, width: 2),
+            ),
+          ),
+        );
+        if (!mounted || controller != _naver) return;
+        _locationOverlay = controller.getLocationOverlay()
+          ..setPosition(position)
+          ..setIcon(icon)
+          ..setIconSize(markerSize)
+          ..setSubIcon(null)
+          ..setCircleOutlineWidth(0)
+          ..setIsVisible(true);
+        if (!_pulse.isAnimating) _pulse.repeat();
+        if (revision != _revision) return;
+        await controller.updateCamera(
+          NCameraUpdate.scrollAndZoomTo(target: position, zoom: 14),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('위치 권한이 없어 현재 지도 영역을 조회합니다.')),
+        );
+      }
+    } catch (_) {
+      if (mounted && revision == _revision) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('현재 위치를 확인하지 못해 지도 영역을 조회합니다.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+    if (mounted && revision == _revision && controller == _naver) {
+      await _searchArea(size, origin, sx, sy);
+    }
+  }
+
   Future<void> _searchArea(
     Size size,
     Offset origin,
@@ -199,7 +280,8 @@ class _MapHomeState extends State<MapHome> {
     final data = widget.publicMap;
     if (data != null) {
       if (_searching) return;
-      setState(() => _searching = true);
+      final request = Completer<void>();
+      setState(() => _areaRequest = request);
       try {
         NLatLng sceneLocation(Offset screen) {
           final point = _camera.toScene(screen) - origin;
@@ -212,17 +294,29 @@ class _MapHomeState extends State<MapHome> {
                 southWest: sceneLocation(Offset(0, size.height)),
                 northEast: sceneLocation(Offset(size.width, 0)),
               );
-        final rows = await Supabase.instance.client
-            .from('kindergartens')
-            .select('disclosure')
-            .gte('latitude', bounds.southLatitude)
-            .lte('latitude', bounds.northLatitude)
-            .gte('longitude', bounds.westLongitude)
-            .lte('longitude', bounds.eastLongitude);
-        if (!mounted || revision != _revision || controller != _naver) return;
-        final result = data.withRecords([
-          for (final row in rows) row['disclosure'] as Map<String, dynamic>,
-        ]);
+        final records = <Map<String, dynamic>>[];
+        const pageSize = 200;
+        String? lastCode;
+        while (true) {
+          var query = Supabase.instance.client
+              .from('kindergartens')
+              .select('code,disclosure')
+              .gte('latitude', bounds.southLatitude)
+              .lte('latitude', bounds.northLatitude)
+              .gte('longitude', bounds.westLongitude)
+              .lte('longitude', bounds.eastLongitude);
+          if (lastCode != null) query = query.gt('code', lastCode);
+          final rows = await query
+              .order('code', ascending: true)
+              .limit(pageSize);
+          if (!mounted || revision != _revision || controller != _naver) return;
+          records.addAll(
+            rows.map((row) => row['disclosure'] as Map<String, dynamic>),
+          );
+          if (rows.length < pageSize) break;
+          lastCode = rows.last['code'] as String;
+        }
+        final result = data.withRecords(records);
         if (controller != null) {
           await controller.clearOverlays(type: NOverlayType.marker);
           await _addMarkers(controller, result);
@@ -234,12 +328,14 @@ class _MapHomeState extends State<MapHome> {
         });
       } catch (_) {
         if (mounted) {
+          setState(() => _areaChanged = true);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('기관을 조회하지 못했어요. 다시 시도해 주세요.')),
           );
         }
       } finally {
-        if (mounted) setState(() => _searching = false);
+        request.complete();
+        if (mounted) setState(() => _areaRequest = null);
       }
       return;
     } else {
@@ -265,8 +361,18 @@ class _MapHomeState extends State<MapHome> {
   void dispose() {
     _mapAuthFailed.removeListener(_onMapAuthChanged);
     _finishMapLoad?.call();
+    _pulse.dispose();
     _camera.dispose();
     super.dispose();
+  }
+
+  NLatLng? _locationOf(Institution institution) {
+    final latitude = institution.disclosure['latitude'];
+    final longitude = institution.disclosure['longitude'];
+    if (latitude is num && longitude is num) {
+      return NLatLng(latitude.toDouble(), longitude.toDouble());
+    }
+    return (_areaData ?? widget.publicMap)?.coordinates[institution.id];
   }
 
   void _open(Institution institution) {
@@ -286,8 +392,7 @@ class _MapHomeState extends State<MapHome> {
     ).then((showLocation) async {
       if (!mounted) return;
       setState(() => _selectedInstitution = null);
-      final target =
-          (_areaData ?? widget.publicMap)?.coordinates[institution.id];
+      final target = _locationOf(institution);
       if (showLocation == true && target != null) {
         await _naver?.updateCamera(
           NCameraUpdate.scrollAndZoomTo(target: target),
@@ -296,20 +401,43 @@ class _MapHomeState extends State<MapHome> {
     });
   }
 
-  Future<void> _openSearch(List<Institution> candidates, String region) async {
+  Future<void> _openSearch(
+    List<Institution> candidates,
+    String region,
+    Future<void> Function() refreshArea,
+  ) async {
     final institution = await Navigator.of(context).push<Institution>(
       MaterialPageRoute(
-        builder: (context) =>
-            InstitutionSearch(institutions: candidates, region: region),
+        builder: (context) => InstitutionSearch(
+          institutions: candidates,
+          region: region,
+          databaseMap: widget.useNaverMap ? widget.publicMap : null,
+        ),
       ),
     );
     if (!mounted || institution == null) return;
-    final target = (_areaData ?? widget.publicMap)?.coordinates[institution.id];
-    if (target != null) {
-      await _naver?.updateCamera(NCameraUpdate.scrollAndZoomTo(target: target));
-      if (!mounted) return;
+    final target = _locationOf(institution);
+    final controller = _naver;
+    if (target != null && controller != null) {
+      final revision = ++_revision;
+      try {
+        final canceled = await controller.updateCamera(
+          NCameraUpdate.scrollAndZoomTo(target: target, zoom: 14),
+        );
+        await _areaRequest?.future;
+        if (!mounted) return;
+        if (!canceled && revision == _revision && controller == _naver) {
+          await refreshArea();
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('지도 위치를 이동하지 못했어요.')));
+        }
+      }
     }
-    _open(institution);
+    if (mounted) _open(institution);
   }
 
   @override
@@ -319,7 +447,7 @@ class _MapHomeState extends State<MapHome> {
     final dark = theme.brightness == Brightness.dark;
     final publicMap = widget.publicMap;
     final isPublic = publicMap != null;
-    final region = isPublic ? '안양시 만안구' : '안양시 만안구 안양6동 안양천서로 177';
+    final region = isPublic ? '현재 지도 영역' : '안양시 만안구 안양6동 안양천서로 177';
     final visible =
         (_areaData?.institutions ?? publicMap?.institutions ?? institutions)
             .where(
@@ -348,15 +476,22 @@ class _MapHomeState extends State<MapHome> {
                     builder: (context, failed, _) => failed
                         ? const Center(child: Text('네이버 지도 인증을 확인해 주세요.'))
                         : NaverMap(
-                            options: const NaverMapViewOptions(
-                              initialCameraPosition: NCameraPosition(
+                            options: NaverMapViewOptions(
+                              logoAlign: NLogoAlign.rightBottom,
+                              scaleBarEnable: false,
+                              logoMargin: EdgeInsets.only(
+                                right: MediaQuery.paddingOf(
+                                  context,
+                                ).right.clamp(14.0, double.infinity),
+                                bottom: MediaQuery.paddingOf(
+                                  context,
+                                ).bottom.clamp(12.0, double.infinity),
+                              ),
+                              initialCameraPosition: const NCameraPosition(
                                 target: PublicMapData.center,
                                 zoom: 14,
                               ),
-                              contentPadding: EdgeInsets.only(
-                                top: 90,
-                                bottom: 110,
-                              ),
+                              contentPadding: const EdgeInsets.only(top: 90),
                             ),
                             onCameraChange: (reason, _) {
                               if (reason == NCameraUpdateReason.gesture ||
@@ -366,8 +501,8 @@ class _MapHomeState extends State<MapHome> {
                             },
                             onMapLoaded: _finishMapLoad,
                             onMapReady: (controller) {
-                              _naver = controller;
-                              _addMarkers(controller, publicMap);
+                              setState(() => _naver = controller);
+                              _searchMyLocation(bounds.biggest, origin, sx, sy);
                             },
                           ),
                   )
@@ -438,7 +573,16 @@ class _MapHomeState extends State<MapHome> {
                                   clipBehavior: Clip.antiAlias,
                                   child: InkWell(
                                     key: const Key('open-institution-search'),
-                                    onTap: () => _openSearch(visible, region),
+                                    onTap: () => _openSearch(
+                                      visible,
+                                      region,
+                                      () => _searchArea(
+                                        bounds.biggest,
+                                        origin,
+                                        sx,
+                                        sy,
+                                      ),
+                                    ),
                                     child: Padding(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 14,
@@ -454,11 +598,11 @@ class _MapHomeState extends State<MapHome> {
                                           const SizedBox(width: 12),
                                           Expanded(
                                             child: Text(
-                                              '기관 이름이나 주소 검색',
-                                              style: theme.textTheme.bodyLarge
+                                              '유치원 검색',
+                                              style: theme.textTheme.titleMedium
                                                   ?.copyWith(
-                                                    color:
-                                                        colors.onSurfaceVariant,
+                                                    color: colors.onSurface,
+                                                    fontWeight: FontWeight.w600,
                                                   ),
                                             ),
                                           ),
@@ -469,7 +613,10 @@ class _MapHomeState extends State<MapHome> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              const _ProfileButton(),
+                              _ProfileButton(
+                                store: widget.store,
+                                map: _areaData ?? widget.publicMap,
+                              ),
                             ],
                           ),
                           const SizedBox(height: 5),
@@ -559,19 +706,14 @@ class _MapHomeState extends State<MapHome> {
                       children: [
                         FloatingActionButton.small(
                           tooltip: isPublic
-                              ? '안양천서로 177 기준 위치로 이동'
+                              ? '현재 위치에서 조회'
                               : '안양천서로 177 예시 위치로 이동',
                           backgroundColor: colors.surface,
                           foregroundColor: colors.onSurface,
                           shape: const CircleBorder(),
                           onPressed: () {
                             if (isPublic && widget.useNaverMap) {
-                              _naver?.updateCamera(
-                                NCameraUpdate.scrollAndZoomTo(
-                                  target: PublicMapData.center,
-                                  zoom: 14,
-                                ),
-                              );
+                              _searchMyLocation(bounds.biggest, origin, sx, sy);
                               return;
                             }
                             _camera.value = publicMap == null
@@ -589,41 +731,57 @@ class _MapHomeState extends State<MapHome> {
                           child: const Icon(Icons.my_location_rounded),
                         ),
                         const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: colors.surface.withValues(
-                                      alpha: .95,
-                                    ),
-                                    borderRadius: BorderRadius.circular(6),
+                        if (isPublic && widget.useNaverMap)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              right: _naverLogoSize.width + 8,
+                            ),
+                            child: SizedBox(
+                              height: _naverLogoSize.height,
+                              child: Center(
+                                widthFactor: 1,
+                                child: IgnorePointer(
+                                  child: NMapScaleBarWidget(
+                                    naverMapController: _naver,
                                   ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 4,
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: colors.surface.withValues(
+                                        alpha: .95,
+                                      ),
+                                      borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: Text(
-                                      isPublic
-                                          ? widget.useNaverMap
-                                                ? '만안구 유치원 · 공공데이터 지도'
-                                                : '만안구 유치원 · 공공데이터 지도\n© OpenStreetMap contributors · ODbL'
-                                          : '안양6동 · 예시 지도',
-                                      textAlign: TextAlign.right,
-                                      style: const TextStyle(
-                                        fontSize: 10,
-                                        height: 1.3,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 4,
+                                      ),
+                                      child: Text(
+                                        isPublic
+                                            ? '© OpenStreetMap contributors · ODbL'
+                                            : '안양6동 · 예시 지도',
+                                        textAlign: TextAlign.right,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          height: 1.3,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          ),
                       ],
                     ),
                   ),
@@ -735,7 +893,9 @@ class _Marker extends StatelessWidget {
 }
 
 class _ProfileButton extends StatelessWidget {
-  const _ProfileButton();
+  const _ProfileButton({required this.store, required this.map});
+  final ReviewStore store;
+  final PublicMapData? map;
 
   @override
   Widget build(BuildContext context) {
@@ -745,13 +905,6 @@ class _ProfileButton extends StatelessWidget {
       stream: auth.onAuthStateChange,
       builder: (context, snapshot) {
         final user = auth.currentUser;
-        final metadata = user?.userMetadata;
-        final raw = metadata?['avatar_url'] ?? metadata?['picture'];
-        final uri = raw is String ? Uri.tryParse(raw) : null;
-        final placeholder = Icon(
-          Icons.person_outline_rounded,
-          color: colors.onSurfaceVariant,
-        );
         return Material(
           color: colors.surface,
           elevation: 5,
@@ -762,21 +915,21 @@ class _ProfileButton extends StatelessWidget {
             tooltip: user == null ? '로그인' : '내 프로필',
             constraints: const BoxConstraints.tightFor(width: 52, height: 52),
             padding: const EdgeInsets.all(5),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-            ),
-            icon: uri != null && uri.isScheme('https') && uri.host.isNotEmpty
-                ? ClipOval(
-                    child: Image.network(
-                      uri.toString(),
-                      width: 42,
-                      height: 42,
-                      fit: BoxFit.cover,
-                      excludeFromSemantics: true,
-                      errorBuilder: (_, error, stack) => placeholder,
-                    ),
-                  )
-                : placeholder,
+            onPressed: () async {
+              final navigator = Navigator.of(context);
+              if (auth.currentUser == null) {
+                await navigator.push<void>(
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                );
+              }
+              if (!context.mounted || auth.currentUser == null) return;
+              await navigator.push<void>(
+                MaterialPageRoute(
+                  builder: (_) => ProfileScreen(store: store, map: map),
+                ),
+              );
+            },
+            icon: ProfileAvatar(user: user, size: 42),
           ),
         );
       },

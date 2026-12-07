@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:convert';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:yellow_town/shared_reviews.dart';
@@ -9,7 +10,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yellow_town/catalog.dart';
+import 'package:yellow_town/favorites.dart';
 import 'package:yellow_town/main.dart';
+import 'package:yellow_town/institution_search.dart';
 import 'package:yellow_town/public_map.dart';
 
 class MissingCoordinatesBundle extends CachingAssetBundle {
@@ -25,6 +28,8 @@ class MissingCoordinatesBundle extends CachingAssetBundle {
     return jsonEncode(rows);
   }
 }
+
+class TestDeviceStore extends Fake implements DeviceReviewStore {}
 
 class MemoryReviewStore implements ReviewStore {
   final Map<String, List<Review>> entries = {};
@@ -52,6 +57,9 @@ class MemoryReviewStore implements ReviewStore {
 }
 
 void main() {
+  final profileRows = <Map<String, dynamic>>[];
+  final profileRequests = <Uri>[];
+  var deletionStatus = 502;
   final mapRequests = <Uri>[];
   final mapRows = <Map<String, dynamic>>[];
   setUpAll(() async {
@@ -60,6 +68,16 @@ void main() {
       url: 'https://test.supabase.co',
       publishableKey: 'test',
       httpClient: MockClient((request) async {
+        if (request.url.path == '/rest/v1/reviews' &&
+            request.url.queryParameters.containsKey('author_id')) {
+          profileRequests.add(request.url);
+          return http.Response.bytes(
+            utf8.encode(jsonEncode(profileRows)),
+            200,
+            request: request,
+            headers: {'content-type': 'application/json'},
+          );
+        }
         if (request.url.path == '/rest/v1/kindergartens') {
           mapRequests.add(request.url);
           return http.Response.bytes(
@@ -69,6 +87,30 @@ void main() {
             headers: {'content-type': 'application/json'},
           );
         }
+        if (request.url.path == '/functions/v1/delete-account') {
+          expect(request.method, 'POST');
+          expect(request.headers['Authorization'], 'Bearer test-session');
+          return http.Response('', deletionStatus, request: request);
+        }
+        if (request.url.path == '/auth/v1/user' && request.method == 'PUT') {
+          final data = jsonDecode(request.body)['data'];
+          expect(data['nickname'], '햇살맘');
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'id': 'user-a',
+                'aud': 'authenticated',
+                'created_at': '2026-01-01T00:00:00Z',
+                'user_metadata': data,
+              }),
+            ),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/auth/v1/logout') {
+          return http.Response('', 204, request: request);
+        }
         if (request.url.path == '/auth/v1/token') {
           return http.Response(
             jsonEncode({
@@ -77,6 +119,7 @@ void main() {
               'refresh_token': 'test-refresh',
               'user': {
                 'id': 'user-a',
+                'email': 'qa@example.test',
                 'aud': 'authenticated',
                 'created_at': '2026-01-01T00:00:00Z',
               },
@@ -88,6 +131,7 @@ void main() {
         return http.Response(
           'false',
           200,
+          request: request,
           headers: {'content-type': 'application/json'},
         );
       }),
@@ -101,6 +145,31 @@ void main() {
   const search = Key('institution-search');
   const body = Key('review-body');
   const cameraKey = Key('example-map');
+
+  testWidgets('검색 화면은 입력 전까지 기관 목록을 요청하지 않는다', (tester) async {
+    final data = (await tester.runAsync(() => PublicMapData.load(rootBundle)))!;
+    final before = mapRequests.length;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: InstitutionSearch(
+          institutions: const [],
+          region: '',
+          databaseMap: data,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(mapRequests.length, before);
+    expect(find.text('최근 검색'), findsOneWidget);
+    await tester.enterText(find.byKey(search), '양산');
+    await tester.pumpAndSettle();
+    expect(mapRequests.length, before + 1);
+    expect(find.text('검색 결과가 없어요.'), findsOneWidget);
+    expect(
+      mapRequests.removeLast().queryParameters['order'],
+      startsWith('code.asc'),
+    );
+  });
 
   testWidgets('공공 지도 재검색은 이동한 영역을 서버에 보내고 새 기관을 표시한다', (tester) async {
     final data = (await tester.runAsync(() => PublicMapData.load(rootBundle)))!;
@@ -171,10 +240,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('노란동네'), findsOneWidget);
     expect(find.text('카카오 로그인'), findsOneWidget);
-    for (final label in ['애플 로그인']) {
-      await tester.tap(find.text(label));
-      await tester.pumpAndSettle();
-      expect(find.text('$label 연동을 준비하고 있어요.'), findsOneWidget);
+    await tester.tap(find.text('애플 로그인'));
+    await tester.pump();
+    for (final label in ['애플 로그인', '카카오 로그인']) {
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, label),
+      );
+      expect(button.onPressed, isNull);
     }
     await tester.tap(find.byType(CloseButton));
     await tester.pumpAndSettle();
@@ -350,7 +422,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(school.fullAddress), findsOneWidget);
   });
-  testWidgets('후기 등록은 로그인 성공 후 작성 화면을 열고 기존 세션에서는 바로 연다', (tester) async {
+  testWidgets('후기 잠금 화면은 로그인 후 후기 등록을 안내한다', (tester) async {
     final school = Institution.publicRecord(
       name: '테스트 유치원',
       code: 'school-a',
@@ -365,29 +437,258 @@ void main() {
         home: Scaffold(body: SharedReviews(institution: school)),
       ),
     );
+    final login = find.text('로그인하기');
+    expect(find.text('로그인하고 후기를 한 건 남기면'), findsOneWidget);
     final register = find.text('후기 등록하기');
     expect(find.byType(TextField), findsNothing);
-    await tester.tap(register);
+    await tester.tap(login);
     await tester.pumpAndSettle();
     expect(find.text('카카오 로그인'), findsOneWidget);
     await tester.tap(find.byType(CloseButton));
     await tester.pumpAndSettle();
-    expect(register, findsOneWidget);
+    expect(login, findsOneWidget);
     expect(find.text('후기 작성'), findsNothing);
-    await tester.tap(register);
+    await tester.tap(login);
     await tester.pumpAndSettle();
     await Supabase.instance.client.auth.signInWithPassword(
       email: 'qa@example.test',
       password: 'fixture',
     );
     await tester.pumpAndSettle();
-    expect(find.text('후기 작성'), findsOneWidget);
-    expect(find.text(school.name), findsOneWidget);
-    await tester.tap(find.byTooltip('후기 작성 닫기'));
-    await tester.pumpAndSettle();
+    expect(find.text('내 후기 한 건으로'), findsOneWidget);
     await tester.tap(register);
     await tester.pumpAndSettle();
     expect(find.text('후기 작성'), findsOneWidget);
     expect(find.text('카카오 로그인'), findsNothing);
+  });
+  testWidgets('내 후기에서 지도 영역 밖 유치원의 학부모 후기 탭을 연다', (tester) async {
+    await Supabase.instance.client.auth.signInWithPassword(
+      email: 'qa@example.test',
+      password: 'fixture',
+    );
+    final data = (await tester.runAsync(() => PublicMapData.load(rootBundle)))!;
+    final school = data.institutions.first;
+    for (final body in ['첫 번째 후기', '두 번째 후기']) {
+      profileRows.add({
+        'body': body,
+        'rating': 4,
+        'created_at': '2026-12-01T00:00:00Z',
+        'kindergartens': {
+          'disclosure': {
+            for (final key in [
+              'kindercode',
+              'name',
+              'hours',
+              'timing',
+              'address',
+              'operator',
+            ])
+              key: school.disclosure[key],
+          },
+        },
+      });
+    }
+    await tester.pumpWidget(
+      YellowTown(store: TestDeviceStore(), publicMap: data.withRecords([])),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('내 프로필'));
+    await tester.pumpAndSettle();
+    expect(profileRequests.single.queryParameters['author_id'], 'eq.user-a');
+    expect(find.text('첫 번째 후기'), findsOneWidget);
+    await tester.tap(find.text('두 번째 후기'));
+    await tester.pumpAndSettle();
+    expect(find.text(school.name).hitTestable(), findsOneWidget);
+    expect(
+      DefaultTabController.of(tester.element(find.text('학부모 후기'))).index,
+      1,
+    );
+    final sheet = tester.getRect(find.byType(BottomSheet));
+    await tester.dragFrom(
+      sheet.topCenter + const Offset(0, 16),
+      Offset(0, sheet.height),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(tester.takeException(), isNull);
+    expect(profileRequests.length, 2);
+  });
+  testWidgets('계정 관리에서 메뉴 순서와 앱버전을 확인하고 탈퇴와 로그아웃을 취소한다', (tester) async {
+    PackageInfo.setMockInitialValues(
+      appName: '노란동네',
+      packageName: 'yellowtown',
+      version: '1.2.3',
+      buildNumber: '4',
+      buildSignature: '',
+    );
+    final auth = Supabase.instance.client.auth;
+    await auth.signInWithPassword(
+      email: 'qa@example.test',
+      password: 'fixture',
+    );
+    await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('내 프로필'));
+    await tester.pumpAndSettle();
+    expect(find.text('계정 관리'), findsNothing);
+    expect(find.byIcon(Icons.chevron_right), findsWidgets);
+    await tester.tap(find.text('qa@example.test'));
+    await tester.pumpAndSettle();
+    final rows = tester.widgetList<ListTile>(find.byType(ListTile));
+    expect(rows.map((row) => (row.title as Text).data), [
+      '로그인정보',
+      '앱버전',
+      '로그아웃',
+    ]);
+    expect(find.text('1.2.3'), findsOneWidget);
+    for (final action in ['회원탈퇴', '로그아웃']) {
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(BottomSheet, '${action}할까요?'), findsOneWidget);
+      final dismiss = find.widgetWithText(FilledButton, '괜찮아요');
+      expect(
+        tester.getSize(dismiss),
+        tester.getSize(find.widgetWithText(FilledButton, action)),
+      );
+      await tester.tap(dismiss);
+      await tester.pumpAndSettle();
+      expect(auth.currentUser, isNotNull);
+    }
+    await tester.tap(find.text('로그아웃'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '로그아웃'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(auth.currentUser, isNull);
+    expect(find.byTooltip('로그인'), findsOneWidget);
+    expect(
+      ModalRoute.of(tester.element(find.byTooltip('로그인')))!.isFirst,
+      isTrue,
+    );
+  });
+  testWidgets('탈퇴 실패 후 재시도하면 현재 계정의 찜과 세션을 정리한다', (tester) async {
+    final auth = Supabase.instance.client.auth;
+    await auth.signInWithPassword(
+      email: 'qa@example.test',
+      password: 'fixture',
+    );
+    final favorites = SchoolFavorites.instance;
+    final user = auth.currentUser!.id;
+    await favorites.toggle(user, institutions.first);
+    await favorites.toggle('other', institutions.first);
+    await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('내 프로필'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('qa@example.test'));
+    await tester.pumpAndSettle();
+    for (final status in [502, 204]) {
+      deletionStatus = status;
+      await tester.tap(find.text('회원탈퇴'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, '회원탈퇴'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      expect(auth.currentUser?.id, status == 502 ? user : null);
+      expect(
+        favorites.contains(await favorites.ready, user, institutions.first),
+        status == 502,
+      );
+    }
+    expect(
+      favorites.contains(await favorites.ready, 'other', institutions.first),
+      isTrue,
+    );
+    expect(find.byTooltip('로그인'), findsOneWidget);
+  });
+  testWidgets('프로필에서 닉네임을 설정하고 새 후기 표시를 미리 본다', (tester) async {
+    await Supabase.instance.client.auth.signInWithPassword(
+      email: 'qa@example.test',
+      password: 'fixture',
+    );
+    await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('내 프로필'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('닉네임 편집'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '저장하기'))
+          .onPressed,
+      isNull,
+    );
+    await tester.enterText(find.byType(TextFormField), ' 햇살맘 ');
+    await tester.pump();
+    expect(find.textContaining('햇**'), findsOneWidget);
+    await tester.tap(find.text('저장하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('햇살맘'), findsOneWidget);
+    expect(find.byTooltip('닉네임 편집'), findsOneWidget);
+    expect(find.text('닉네임 변경'), findsNothing);
+  });
+  testWidgets('프로필은 각 목록의 네 번째 항목부터 더보기를 제공한다', (tester) async {
+    final auth = Supabase.instance.client.auth;
+    final session = await auth.signInWithPassword(
+      email: 'qa@example.test',
+      password: 'fixture',
+    );
+    final store = MemoryReviewStore();
+    for (final school in institutions.take(4)) {
+      await SchoolFavorites.instance.toggle(session.user!.id, school);
+      await store.add(school.id, '${school.name} 방문 후기');
+    }
+    await tester.pumpWidget(YellowTown(store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('내 프로필'));
+    await tester.pumpAndSettle();
+    final buttons = find.widgetWithText(TextButton, '더보기');
+    expect(buttons, findsNWidgets(2));
+    await tester.ensureVisible(buttons.first);
+    await tester.tap(buttons.first);
+    await tester.pumpAndSettle();
+    expect(find.text('전체 4곳'), findsOneWidget);
+    await tester.tap(find.byTooltip('찜 해제').first);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(buttons, findsOneWidget);
+    await tester.ensureVisible(buttons);
+    await tester.tap(buttons);
+    await tester.pumpAndSettle();
+    for (final school in institutions.take(4)) {
+      expect(find.text('${school.name} 방문 후기'), findsOneWidget);
+    }
+    expect(buttons, findsNothing);
+  });
+  testWidgets('상세에서 찜한 유치원을 프로필에서 다시 열고 해제한다', (tester) async {
+    await Supabase.instance.client.auth.signInWithPassword(
+      email: 'qa@example.test',
+      password: 'fixture',
+    );
+    await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('marker-sun')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('찜하기'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('찜 해제'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('내 프로필'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('찜한 유치원'));
+    await tester.pumpAndSettle();
+    expect(find.text('찜한 유치원'), findsOneWidget);
+    await tester.tap(find.text('햇살유치원').hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('한눈에 보기'), findsOneWidget);
+    await tester.tap(find.byTooltip('찜 해제'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('아직 찜한 유치원이 없어요.'), findsOneWidget);
   });
 }

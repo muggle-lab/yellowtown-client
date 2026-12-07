@@ -29,11 +29,17 @@ Future<T> trackLoading<T>(Future<T> Function() action) async {
   }
 }
 
+final _backgroundRequest = Object();
+
+Future<T> withoutLoadingOverlay<T>(Future<T> Function() action) =>
+    runZoned(action, zoneValues: {_backgroundRequest: true});
+
 class LoadingHttpClient extends http.BaseClient {
   final _client = http.Client();
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (Zone.current[_backgroundRequest] == true) return _client.send(request);
     final finish = beginLoading();
     try {
       final response = await _client.send(request);
@@ -65,16 +71,17 @@ class LoadingHttpClient extends http.BaseClient {
   void close() => _client.close();
 }
 
-Widget buildLoadingOverlay(BuildContext context, Widget? navigator) => Stack(
+Widget buildLoadingOverlay(Widget navigator, {required bool visible}) => Stack(
   fit: StackFit.expand,
   children: [
-    if (navigator != null) navigator,
-    ValueListenableBuilder<bool>(
-      valueListenable: _loading,
-      builder: (_, active, _) => active
-          ? const IgnorePointer(child: Center(child: TownLoadingIndicator()))
-          : const SizedBox.shrink(),
-    ),
+    navigator,
+    if (visible)
+      ValueListenableBuilder<bool>(
+        valueListenable: _loading,
+        builder: (_, active, _) => active
+            ? const IgnorePointer(child: Center(child: TownLoadingIndicator()))
+            : const SizedBox.shrink(),
+      ),
   ],
 );
 

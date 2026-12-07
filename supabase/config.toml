@@ -1,0 +1,5 @@
+project_id = "yellowtown"
+
+[functions.delete-account]
+# The handler verifies the bearer token with Auth before deleting its owner.
+verify_jwt = false

@@ -1,3 +1,6 @@
+import 'confirmation_sheet.dart';
+import 'profile_name.dart';
+import 'dart:ui' show ImageFilter;
 import 'empty_reviews.dart';
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
@@ -41,10 +44,7 @@ class _SharedReviewsState extends State<SharedReviews>
         .select('id,body,author_id,created_at,nickname,rating')
         .eq('kindergarten_code', widget.code)
         .order('created_at', ascending: false);
-    rows = [
-      for (final item in items)
-        {...item, 'mine': item['author_id'] == _client.auth.currentUser?.id},
-    ];
+    rows = items;
   }
 
   Future<void> run(Future<void> Function() action) async {
@@ -62,7 +62,14 @@ class _SharedReviewsState extends State<SharedReviews>
     }
   }
 
-  Future<void> writeReview() => run(() async {
+  Future<void> openLogin() async {
+    await Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => const LoginScreen()));
+    if (mounted && _client.auth.currentSession != null) await run(load);
+  }
+
+  Future<void> writeReview([Map<String, dynamic>? existing]) => run(() async {
     if (_client.auth.currentSession == null) {
       await Navigator.of(
         context,
@@ -74,11 +81,28 @@ class _SharedReviewsState extends State<SharedReviews>
         builder: (_) => ReviewEditor(
           institution: widget.institution,
           maxLength: 4000,
-          save: (body, nickname, rating) async {
+          initialBody: existing?['body'],
+          initialRating: existing?['rating'],
+          save: (body, rating) async {
+            if (existing != null) {
+              await _client
+                  .from('reviews')
+                  .update({
+                    'body': body,
+                    if (rating != existing['rating']) 'rating': rating,
+                  })
+                  .eq('id', existing['id'])
+                  .eq('kindergarten_code', widget.code)
+                  .select('id')
+                  .single();
+              return;
+            }
             await _client.from('reviews').insert({
               'kindergarten_code': widget.code,
               'body': body,
-              'nickname': nickname,
+              'nickname': reviewAuthorName(
+                profileName(_client.auth.currentUser?.userMetadata),
+              ),
               'rating': rating,
             });
           },
@@ -88,139 +112,294 @@ class _SharedReviewsState extends State<SharedReviews>
     if (mounted && _client.auth.currentSession != null) await load();
   });
 
-  Future<void> change(
-    String method, {
-    required String id,
-    String initial = '',
-    bool report = false,
-  }) async {
-    final deleting = method == 'DELETE';
-    final title = deleting
-        ? '후기 삭제'
-        : report
-        ? '신고 사유'
-        : '후기 수정';
-    var value = initial;
-    final confirmed = await showDialog<bool>(
+  Future<bool?> showReviewConfirmation({
+    required String title,
+    required String message,
+    required String action,
+    required Color background,
+    required Color foreground,
+  }) {
+    return showModalBottomSheet<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: deleting
-            ? const Text('이 후기를 삭제할까요?')
-            : TextFormField(
-                initialValue: initial,
-                autofocus: true,
-                maxLines: 4,
-                maxLength: 4000,
-                onChanged: (text) => value = text,
-              ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              deleting
-                  ? '삭제'
-                  : report
-                  ? '신고'
-                  : '저장',
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title, style: theme.textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Text(message),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: ButtonStyle(
+                          minimumSize:
+                              theme.filledButtonTheme.style?.minimumSize,
+                          shape: theme.filledButtonTheme.style?.shape,
+                        ),
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('취소'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: background,
+                          foregroundColor: foreground,
+                        ),
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: Text(action),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        );
+      },
+    );
+  }
+
+  Future<void> deleteReview(String id) async {
+    final confirmed = await showConfirmationSheet(
+      context: context,
+      title: '후기를 삭제할까요?',
+      message: '삭제한 후기는 복구할 수 없어요.',
+      action: '삭제',
     );
     if (confirmed != true || !mounted) return;
-    if (!deleting && value.trim().isEmpty) {
-      setState(() => error = '내용을 입력해 주세요.');
-      return;
-    }
     await run(() async {
-      if (report) {
-        await _client.from('review_reports').insert({
-          'review_id': id,
-          'reason': value.trim(),
-        });
-      } else if (deleting) {
-        await _client
-            .from('reviews')
-            .delete()
-            .eq('id', id)
-            .eq('kindergarten_code', widget.code)
-            .select('id')
-            .single();
-      } else {
-        await _client
-            .from('reviews')
-            .update({'body': value.trim()})
-            .eq('id', id)
-            .eq('kindergarten_code', widget.code)
-            .select('id')
-            .single();
-      }
+      await _client
+          .from('reviews')
+          .delete()
+          .eq('id', id)
+          .eq('kindergarten_code', widget.code)
+          .select('id')
+          .single();
       await load();
-      if (report && mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('신고를 접수했어요.')));
-      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (_client.auth.currentSession == null) {
+      return _ReviewGate(needsLogin: true, onPressed: openLogin);
+    }
     if (busy) return const SizedBox.shrink();
+    if (rows == null && error == null) {
+      return _ReviewGate(needsLogin: false, onPressed: writeReview);
+    }
     if (rows?.isEmpty == true && error == null) {
       return EmptyReviews(onWrite: writeReview);
     }
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (rows == null) const Text('후기를 한 건 작성하면 다른 보호자의 후기를 읽을 수 있어요.'),
-        FilledButton(
-          onPressed: busy ? null : writeReview,
-          child: const Text('후기 등록하기'),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (_client.auth.currentSession != null)
+                for (final row in rows ?? [])
+                  ReviewTile(
+                    isMine: row['author_id'] == _client.auth.currentUser?.id,
+                    profileUser: row['author_id'] == _client.auth.currentUser?.id
+                        ? _client.auth.currentUser
+                        : null,
+                    showDivider: row != rows!.last,
+                    review: Review(
+                      row['body'],
+                      DateTime.parse(row['created_at']),
+                      author: row['nickname'] as String? ?? '익명 보호자',
+                      rating: row['rating'],
+                    ),
+                    menu: PopupMenuButton<String>(
+                      enabled: !busy,
+                      icon: const Icon(Icons.more_horiz),
+                      tooltip: '후기 더보기',
+                      onSelected: (action) async {
+                        switch (action) {
+                          case '수정':
+                            await writeReview(row);
+                            break;
+                          case '삭제':
+                            await deleteReview(row['id']);
+                            break;
+                          case '신고하기':
+                            await showReviewConfirmation(
+                              title: '이 후기를 신고할까요?',
+                              message: '욕설이나 비방, 개인정보가 담긴 후기는 신고 대상이에요.',
+                              action: '신고하기',
+                              background: brandYellow,
+                              foreground: onBrandYellow,
+                            );
+                            break;
+                        }
+                      },
+                      itemBuilder: (_) =>
+                          row['author_id'] == _client.auth.currentUser?.id
+                          ? [
+                              const PopupMenuItem(
+                                value: '수정',
+                                child: Text('수정'),
+                              ),
+                              PopupMenuItem(
+                                value: '삭제',
+                                child: Text(
+                                  '삭제',
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                              ),
+                            ]
+                          : const [
+                              PopupMenuItem<String>(
+                                value: '신고하기',
+                                child: Text('신고하기'),
+                              ),
+                            ],
+                    ),
+                  ),
+              if (error != null) ...[
+                Text(error!),
+                if (_client.auth.currentSession != null)
+                  TextButton(
+                    onPressed: busy ? null : () => run(load),
+                    child: const Text('다시 불러오기'),
+                  ),
+              ],
+            ],
+          ),
         ),
-        if (_client.auth.currentSession != null)
-          for (final row in rows ?? [])
-            ReviewTile(
-              showDivider: row != rows!.last,
-              review: Review(
-                row['body'],
-                DateTime.parse(row['created_at']),
-                author: row['nickname'] ?? '익명 보호자',
-                rating: row['rating'],
-              ),
-              menu: PopupMenuButton<String>(
-                enabled: !busy,
-                onSelected: (action) => change(
-                  action == '삭제'
-                      ? 'DELETE'
-                      : action == '수정'
-                      ? 'PATCH'
-                      : 'POST',
-                  id: row['id'],
-                  initial: action == '수정' ? row['body'] : '',
-                  report: action == '신고',
-                ),
-                itemBuilder: (_) => [
-                  for (final action in row['mine'] ? ['수정', '삭제'] : ['신고'])
-                    PopupMenuItem(value: action, child: Text(action)),
-                ],
-              ),
-            ),
-        if (error != null) ...[
-          Text(error!),
-          if (_client.auth.currentSession != null)
-            TextButton(
-              onPressed: busy ? null : () => run(load),
-              child: const Text('다시 불러오기'),
-            ),
-        ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: FilledButton(
+            onPressed: writeReview,
+            child: const Text('후기 등록하기'),
+          ),
+        ),
       ],
     );
   }
+}
+
+class _ReviewGate extends StatelessWidget {
+  const _ReviewGate({required this.needsLogin, required this.onPressed});
+
+  final bool needsLogin;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.titleLarge?.copyWith(
+      fontWeight: FontWeight.w800,
+      height: 1.4,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Only synthetic preview rows are rendered before access is granted.
+              ExcludeSemantics(
+                child: ClipRect(
+                  child: ImageFiltered(
+                    imageFilter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                    child: Opacity(
+                      opacity: 0.25,
+                      child: ListView.builder(
+                        primary: false,
+                        physics: const NeverScrollableScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        itemBuilder: (_, index) => ReviewTile(
+                          review: Review(
+                            '아이와 함께한 유치원 생활에 대한 이야기예요.',
+                            DateTime(2026, 1, 1),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CustomPaint(
+                        foregroundPainter: const _YellowUnderline(),
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            needsLogin ? '로그인하고 후기를 한 건 남기면' : '내 후기 한 건으로',
+                            textAlign: TextAlign.center,
+                            style: style,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        '다른 보호자의 후기를 읽을 수 있어요.',
+                        textAlign: TextAlign.center,
+                        style: style,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: FilledButton(
+            onPressed: onPressed,
+            child: Text(needsLogin ? '로그인하기' : '후기 등록하기'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _YellowUnderline extends CustomPainter {
+  const _YellowUnderline();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height - 3;
+    final width = size.width;
+    final line = Path()
+      ..moveTo(2, y)
+      ..cubicTo(width * .34, y - 5, width * .67, y + 4, width - 2, y);
+    canvas.drawPath(
+      line,
+      Paint()
+        ..color = brandYellow
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_YellowUnderline oldDelegate) => false;
 }

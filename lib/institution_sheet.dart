@@ -1,3 +1,4 @@
+import 'favorites.dart';
 import 'empty_reviews.dart';
 import 'town_loading_indicator.dart';
 import 'review_tile.dart';
@@ -15,9 +16,11 @@ class InstitutionSheet extends StatefulWidget {
     required this.institution,
     required this.store,
     required this.catalog,
+    this.openReviews = false,
   });
 
   final Institution institution;
+  final bool openReviews;
   final ReviewStore store;
   final List<Institution> catalog;
 
@@ -64,11 +67,10 @@ class _InstitutionSheetState extends State<InstitutionSheet> {
       MaterialPageRoute(
         builder: (context) => ReviewEditor(
           institution: widget.institution,
-          save: (body, nickname, rating) async {
+          save: (body, rating) async {
             await widget.store.add(
               widget.institution.id,
               body,
-              nickname: nickname,
               rating: rating,
             );
           },
@@ -191,6 +193,7 @@ class _InstitutionSheetState extends State<InstitutionSheet> {
         top: false,
         child: DefaultTabController(
           length: 6,
+          initialIndex: widget.openReviews ? 1 : 0,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -224,6 +227,15 @@ class _InstitutionSheetState extends State<InstitutionSheet> {
                         ],
                       ),
                     ),
+                    if (institution.type == InstitutionType.kindergarten)
+                      FavoriteButton(institution, detail: true),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Row(
+                  children: [
                     if ((institution.disclosure['phone'] as String? ?? '')
                         .isNotEmpty) ...[
                       OutlinedButton.icon(
@@ -249,13 +261,16 @@ class _InstitutionSheetState extends State<InstitutionSheet> {
                 ),
               ),
               const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20),
+                padding: EdgeInsets.symmetric(horizontal: 12),
                 child: TabBar(
                   isScrollable: true,
                   tabAlignment: TabAlignment.start,
                   labelPadding: EdgeInsets.symmetric(horizontal: 9),
                   dividerHeight: 0,
-                  indicatorColor: brandYellow,
+                  indicator: UnderlineTabIndicator(
+                    borderSide: BorderSide(color: brandYellow, width: 3),
+                    borderRadius: BorderRadius.all(Radius.circular(1.5)),
+                  ),
                   tabs: [
                     Tab(text: '한눈에 보기'),
                     Tab(text: '학부모 후기'),
