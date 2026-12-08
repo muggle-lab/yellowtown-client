@@ -114,21 +114,26 @@ class InstitutionInfo extends StatelessWidget {
     bool outlined = false,
   }) {
     final colors = Theme.of(context).colorScheme;
-    return Ink(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: outlined ? colors.surface : colors.surfaceContainerLow,
+    return Material(
+      color: outlined ? colors.surface : colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        border: outlined ? Border.all(color: colors.outlineVariant) : null,
+        side: outlined
+            ? BorderSide(color: colors.outlineVariant)
+            : BorderSide.none,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (index, row) in rows.indexed) ...[
-            if (index > 0) Divider(height: 1, color: colors.outlineVariant),
-            row,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, row) in rows.indexed) ...[
+              if (index > 0) Divider(height: 1, color: colors.outlineVariant),
+              row,
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
