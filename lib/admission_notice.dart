@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'app_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -68,27 +67,6 @@ class _AdmissionNoticeState extends State<AdmissionNotice>
     }
   }
 
-  Future<void> _openGuide(BuildContext context, String link) async {
-    try {
-      // The official link serves a PDF attachment. Use an HTML viewer so
-      // Android WebView can display the document inline as well.
-      final viewer = link.contains('sse.icees.kr/boardCnts/fileDown.do')
-          ? Uri.https('docs.google.com', '/gview', {
-              'embedded': '1',
-              'url': link,
-            })
-          : Uri.parse(link);
-      if (await launchUrl(viewer, mode: LaunchMode.inAppWebView)) return;
-    } on PlatformException {
-      // Show the same recovery message when the platform rejects the URL.
-    }
-    if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('관련 링크를 열 수 없어요.')));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final row = notice;
@@ -103,63 +81,8 @@ class _AdmissionNoticeState extends State<AdmissionNotice>
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => showAppSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          builder: (context) {
-            final theme = Theme.of(context);
-            return SafeArea(
-              top: false,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '공지사항',
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: '닫기',
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      row['title'] as String,
-                      style: theme.textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 20),
-                    Text(row['body'] as String),
-                    if (row['link'] case final String link) ...[
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: () => _openGuide(context, link),
-                        child: Text(
-                          row['button_label'] as String? ?? '관련 링크 열기',
-                        ),
-                      ),
-                    ],
-                    if (row['source_url'] case final String source) ...[
-                      const SizedBox(height: 12),
-                      TextButton(
-                        onPressed: () => _openGuide(context, source),
-                        child: Text('공식 출처 · ${row['source_name']}'),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            );
-          },
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => _NoticeDetail(row: row)),
         ),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -205,8 +128,110 @@ class _AdmissionNoticeState extends State<AdmissionNotice>
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, size: 20, color: accent),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NoticeDetail extends StatelessWidget {
+  const _NoticeDetail({required this.row});
+  final Map<String, dynamic> row;
+
+  Future<void> _openGuide(BuildContext context, String link) async {
+    try {
+      // The official link serves a PDF attachment. Use an HTML viewer so
+      // Android WebView can display the document inline as well.
+      final viewer = link.contains('sse.icees.kr/boardCnts/fileDown.do')
+          ? Uri.https('docs.google.com', '/gview', {
+              'embedded': '1',
+              'url': link,
+            })
+          : Uri.parse(link);
+      if (await launchUrl(viewer, mode: LaunchMode.inAppWebView)) return;
+    } on PlatformException {
+      // Show the same recovery message when the platform rejects the URL.
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('관련 링크를 열 수 없어요.')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final link = row['link'] as String?;
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black87,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
+        centerTitle: false,
+        titleSpacing: 8,
+        title: Text(
+          row['title'] as String,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 17,
+            height: 1.2,
+            fontWeight: FontWeight.w600,
+            color: Colors.black87,
+          ),
+        ),
+      ),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+                    children: [
+                      SelectableText(
+                        row['body'] as String,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          height: 1.65,
+                        ),
+                      ),
+                      if (row['source_url'] case final String source)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              onPressed: () => _openGuide(context, source),
+                              child: Text('공식 출처 · ${row['source_name']}'),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (link != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                      ),
+                      onPressed: () => _openGuide(context, link),
+                      child: Text(row['button_label'] as String? ?? '관련 링크 열기'),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

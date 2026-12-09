@@ -222,18 +222,39 @@ class _MapHomeState extends State<MapHome>
     if (!_areaChanged) setState(() => _areaChanged = true);
   }
 
-  bool _locating = false;
+  bool _mapLoaded = false;
+  bool _initialSearchStarted = false;
 
-  Future<void> _searchMyLocation(
+  Future<void> _loadInitialArea(
     Size size,
     Offset origin,
     double sx,
     double sy,
   ) async {
     final controller = _naver;
+    if (controller == null || !_mapLoaded || _initialSearchStarted) return;
+    _initialSearchStarted = true;
+    final revision = _revision;
+    await _searchArea(size, origin, sx, sy);
+    if (mounted && controller == _naver && revision == _revision) {
+      await _searchMyLocation(size, origin, sx, sy, initial: true);
+    }
+  }
+
+  bool _locating = false;
+
+  Future<void> _searchMyLocation(
+    Size size,
+    Offset origin,
+    double sx,
+    double sy, {
+    bool initial = false,
+  }) async {
+    final controller = _naver;
     if (controller == null || _locating || _searching) return;
     setState(() => _locating = true);
     final revision = _revision;
+    var moved = false;
     try {
       final tracker = NDefaultMyLocationTracker();
       final permission = await tracker.requestLocationPermission();
@@ -268,13 +289,14 @@ class _MapHomeState extends State<MapHome>
         await controller.updateCamera(
           NCameraUpdate.scrollAndZoomTo(target: position, zoom: 14),
         );
-      } else {
+        moved = true;
+      } else if (!initial) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('위치 권한이 없어 현재 지도 영역을 조회합니다.')),
         );
       }
     } catch (_) {
-      if (mounted && revision == _revision) {
+      if (!initial && mounted && revision == _revision) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('현재 위치를 확인하지 못해 지도 영역을 조회합니다.')),
         );
@@ -282,7 +304,10 @@ class _MapHomeState extends State<MapHome>
     } finally {
       if (mounted) setState(() => _locating = false);
     }
-    if (mounted && revision == _revision && controller == _naver) {
+    if ((!initial || moved || _areaData == null) &&
+        mounted &&
+        revision == _revision &&
+        controller == _naver) {
       await _searchArea(size, origin, sx, sy);
     }
   }
@@ -514,10 +539,14 @@ class _MapHomeState extends State<MapHome>
                                 _onMapMoved();
                               }
                             },
-                            onMapLoaded: _finishMapLoad,
+                            onMapLoaded: () {
+                              _mapLoaded = true;
+                              _finishMapLoad?.call();
+                              _loadInitialArea(bounds.biggest, origin, sx, sy);
+                            },
                             onMapReady: (controller) {
                               setState(() => _naver = controller);
-                              _searchMyLocation(bounds.biggest, origin, sx, sy);
+                              _loadInitialArea(bounds.biggest, origin, sx, sy);
                             },
                           ),
                   )
