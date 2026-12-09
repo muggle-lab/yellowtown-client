@@ -324,7 +324,7 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                         ],
                       )
                     : _loading
-                    ? const Center(child: Text('기관을 찾고 있어요…'))
+                    ? const Center(child: TownLoadingIndicator())
                     : _failed
                     ? Center(
                         child: TextButton(
