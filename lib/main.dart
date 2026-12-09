@@ -1,5 +1,6 @@
 import 'app_sheet.dart';
 import 'dart:async';
+import 'recruitment_dates.dart';
 
 import 'admission_notice.dart';
 import 'profile_avatar.dart';
@@ -130,7 +131,11 @@ class MapHome extends StatefulWidget {
   State<MapHome> createState() => _MapHomeState();
 }
 
-class _MapHomeState extends State<MapHome> with SingleTickerProviderStateMixin {
+class _MapHomeState extends State<MapHome>
+    with
+        SingleTickerProviderStateMixin,
+        WidgetsBindingObserver,
+        SeoulDateObserver<MapHome> {
   NLocationOverlay? _locationOverlay;
   NOverlayImage? _locationIcon;
   late final AnimationController _pulse;
@@ -187,17 +192,29 @@ class _MapHomeState extends State<MapHome> with SingleTickerProviderStateMixin {
       final marker = NMarker(
         id: item.id,
         position: position,
-        icon: const NOverlayImage.fromAssetImage(
-          'assets/kindergarten-marker.png',
+        icon: NOverlayImage.fromAssetImage(
+          item.showRecruitmentLabel
+              ? 'assets/recruiting-kindergarten-marker.png'
+              : 'assets/kindergarten-marker.png',
         ),
-        size: const Size(36, 39.6),
-        anchor: const NPoint(0.5, 0.97),
+        size: item.showRecruitmentLabel
+            ? const Size(72, 64)
+            : const Size(36, 39.6),
+        anchor: NPoint(0.5, item.showRecruitmentLabel ? 0.9815 : 0.97),
         caption: NOverlayCaption(text: item.name),
       );
       marker.setOnTapListener((_) => _open(item));
       markers.add(marker);
     }
     if (markers.isNotEmpty) await controller.addOverlayAll(markers);
+  }
+
+  @override
+  void onSeoulDateChanged() {
+    super.onSeoulDateChanged();
+    final controller = _naver;
+    final data = _areaData;
+    if (controller != null && data != null) _addMarkers(controller, data);
   }
 
   void _onMapMoved() {
@@ -302,7 +319,7 @@ class _MapHomeState extends State<MapHome> with SingleTickerProviderStateMixin {
         while (true) {
           var query = Supabase.instance.client
               .from('kindergartens')
-              .select('code,disclosure')
+              .select('code,${PublicMapData.recordColumns}')
               .gte('latitude', bounds.southLatitude)
               .lte('latitude', bounds.northLatitude)
               .gte('longitude', bounds.westLongitude)
@@ -312,9 +329,7 @@ class _MapHomeState extends State<MapHome> with SingleTickerProviderStateMixin {
               .order('code', ascending: true)
               .limit(pageSize);
           if (!mounted || revision != _revision || controller != _naver) return;
-          records.addAll(
-            rows.map((row) => row['disclosure'] as Map<String, dynamic>),
-          );
+          records.addAll(rows.map(PublicMapData.disclosureFromRow));
           if (rows.length < pageSize) break;
           lastCode = rows.last['code'] as String;
         }
@@ -534,12 +549,19 @@ class _MapHomeState extends State<MapHome> with SingleTickerProviderStateMixin {
                               left:
                                   origin.dx +
                                   institution.position!.dx * sx -
-                                  markerWidth / 2,
+                                  (institution.showRecruitmentLabel && isPublic
+                                          ? 72
+                                          : markerWidth) /
+                                      2,
                               top:
                                   origin.dy +
                                   institution.position!.dy * sy -
-                                  (isPublic ? 22 : 20),
-                              width: markerWidth,
+                                  (isPublic ? 22 : 20) -
+                                  (institution.showRecruitmentLabel ? 24 : 0),
+                              width:
+                                  institution.showRecruitmentLabel && isPublic
+                                  ? 72
+                                  : markerWidth,
                               child: _Marker(
                                 institution: institution,
                                 selected:
@@ -830,6 +852,12 @@ class _Marker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final label = Image.asset(
+      'assets/recruitment-label.png',
+      width: 72,
+      height: 22,
+      semanticLabel: '추가모집중',
+    );
     if (!institution.isExample) {
       return Tooltip(
         message: institution.name,
@@ -839,15 +867,23 @@ class _Marker extends StatelessWidget {
             key: ValueKey('marker-${institution.id}'),
             onTap: onTap,
             behavior: HitTestBehavior.opaque,
-            child: SizedBox.square(
-              dimension: 44,
-              child: Center(
-                child: InstitutionBadge(
-                  institution.type,
-                  size: selected ? 40 : 30,
-                  pin: true,
+            child: Column(
+              children: [
+                if (institution.showRecruitmentLabel) ...[
+                  label,
+                  const SizedBox(height: 2),
+                ],
+                SizedBox.square(
+                  dimension: 44,
+                  child: Center(
+                    child: InstitutionBadge(
+                      institution.type,
+                      size: selected ? 40 : 30,
+                      pin: true,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),
@@ -862,6 +898,10 @@ class _Marker extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: Column(
           children: [
+            if (institution.showRecruitmentLabel) ...[
+              label,
+              const SizedBox(height: 2),
+            ],
             InstitutionBadge(
               institution.type,
               size: selected ? 38 : 32,

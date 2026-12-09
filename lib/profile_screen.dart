@@ -93,7 +93,9 @@ class _MyReviewsState extends State<_MyReviews> {
       for (var offset = 0; ; offset += limit) {
         final rows = await Supabase.instance.client
             .from('reviews')
-            .select('body,rating,created_at,kindergartens(disclosure)')
+            .select(
+              'body,rating,created_at,kindergartens(${PublicMapData.recordColumns})',
+            )
             .eq('author_id', widget.user.id)
             .order('created_at', ascending: false)
             .order('id')
@@ -101,7 +103,9 @@ class _MyReviewsState extends State<_MyReviews> {
         for (final row in rows) {
           final school = map
               .withRecords([
-                row['kindergartens']['disclosure'] as Map<String, dynamic>,
+                PublicMapData.disclosureFromRow(
+                  row['kindergartens'] as Map<String, dynamic>,
+                ),
               ])
               .institutions
               .single;

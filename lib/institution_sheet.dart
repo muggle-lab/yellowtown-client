@@ -1,4 +1,5 @@
 import 'favorites.dart';
+import 'recruitment_dates.dart';
 import 'empty_reviews.dart';
 import 'town_loading_indicator.dart';
 import 'review_tile.dart';
@@ -28,7 +29,8 @@ class InstitutionSheet extends StatefulWidget {
   State<InstitutionSheet> createState() => _InstitutionSheetState();
 }
 
-class _InstitutionSheetState extends State<InstitutionSheet> {
+class _InstitutionSheetState extends State<InstitutionSheet>
+    with WidgetsBindingObserver, SeoulDateObserver<InstitutionSheet> {
   late Future<List<Review>?> _reviews;
   bool _registered = false;
 
@@ -68,11 +70,7 @@ class _InstitutionSheetState extends State<InstitutionSheet> {
         builder: (context) => ReviewEditor(
           institution: widget.institution,
           save: (body, rating) async {
-            await widget.store.add(
-              widget.institution.id,
-              body,
-              rating: rating,
-            );
+            await widget.store.add(widget.institution.id, body, rating: rating);
           },
         ),
       ),
@@ -174,6 +172,7 @@ class _InstitutionSheetState extends State<InstitutionSheet> {
   @override
   Widget build(BuildContext context) {
     final institution = widget.institution;
+    final phone = (institution.disclosure['phone'] as String? ?? '').trim();
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final actionStyle = OutlinedButton.styleFrom(
@@ -232,19 +231,65 @@ class _InstitutionSheetState extends State<InstitutionSheet> {
                   ],
                 ),
               ),
+              if (institution.showRecruitmentLabel)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                  child: OutlinedButton(
+                    style: actionStyle.copyWith(
+                      minimumSize: const WidgetStatePropertyAll(
+                        Size.fromHeight(48),
+                      ),
+                      padding: const WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(horizontal: 16),
+                      ),
+                      side: const WidgetStatePropertyAll(
+                        BorderSide(color: brandYellow),
+                      ),
+                    ),
+                    onPressed: phone.isEmpty
+                        ? null
+                        : () {
+                            if (institution.showRecruitmentLabel) {
+                              _call(context, phone);
+                            }
+                          },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('추가모집 전화 문의'),
+                                const SizedBox(height: 4),
+                                Text(
+                                  phone.isEmpty
+                                      ? '등록된 전화번호가 없어요.'
+                                      : '남은 자리와 접수 방법을 유치원에 문의하세요.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.phone_outlined),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: Row(
                   children: [
-                    if ((institution.disclosure['phone'] as String? ?? '')
-                        .isNotEmpty) ...[
+                    if (phone.isNotEmpty) ...[
                       OutlinedButton.icon(
                         style: actionStyle,
                         icon: const Icon(Icons.phone_outlined, size: 18),
-                        onPressed: () => _call(
-                          context,
-                          institution.disclosure['phone'] as String,
-                        ),
+                        onPressed: () => _call(context, phone),
                         label: const Text('전화'),
                       ),
                       if (institution.position != null)

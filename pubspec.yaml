@@ -30,6 +30,8 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/recruitment-label.png
+    - assets/recruiting-kindergarten-marker.png
     - assets/kindergarten-marker.png
     - assets/review-diary.png
     - assets/loading-icon.png

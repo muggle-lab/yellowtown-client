@@ -114,11 +114,11 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
       } else {
         final row = await Supabase.instance.client
             .from('kindergartens')
-            .select('disclosure')
+            .select(PublicMapData.recordColumns)
             .eq('code', entry.id)
             .single();
         institution = map
-            .withRecords([row['disclosure'] as Map<String, dynamic>])
+            .withRecords([PublicMapData.disclosureFromRow(row)])
             .institutions
             .single;
       }

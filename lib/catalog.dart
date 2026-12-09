@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'recruitment_dates.dart';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -26,10 +27,12 @@ class Institution {
     this.position,
     this.operator,
     this.hours,
-    this.transport,
-  ) : isExample = true,
-      timing = '',
-      disclosure = const {};
+    this.transport, {
+    bool isRecruiting = false,
+  }) : _exampleRecruiting = isRecruiting,
+       isExample = true,
+       timing = '',
+       disclosure = const {};
 
   Institution.publicRecord({
     required this.name,
@@ -39,8 +42,10 @@ class Institution {
     required this.address,
     required this.position,
     required this.operator,
+
     this.disclosure = const {},
-  }) : id = 'kindergarten:$code',
+  }) : _exampleRecruiting = false,
+       id = 'kindergarten:$code',
        type = InstitutionType.kindergarten,
        transport = '',
        isExample = false;
@@ -53,6 +58,13 @@ class Institution {
   final String operator;
   final String hours;
   final String transport;
+
+  final bool _exampleRecruiting;
+  Map<String, dynamic>? get recruitment =>
+      activeRecruitment(disclosure['recruitments'], DateTime.now());
+  bool get isRecruiting => isExample ? _exampleRecruiting : recruitment != null;
+  bool get showRecruitmentLabel =>
+      isRecruiting && type == InstitutionType.kindergarten;
 
   final bool isExample;
   final String timing;
@@ -74,6 +86,7 @@ const institutions = [
     '사립',
     '09:00–17:00',
     '통학차량 운영',
+    isRecruiting: true,
   ),
   Institution(
     'sprout',

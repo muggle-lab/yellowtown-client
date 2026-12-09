@@ -16,6 +16,14 @@ class PublicMapData {
     this.geoBounds,
   );
 
+  static const recordColumns =
+      'disclosure,recruitments:kindergarten_recruitments(starts_on,ends_on,notice_url)';
+
+  static Map<String, dynamic> disclosureFromRow(Map<String, dynamic> row) => {
+    ...row['disclosure'] as Map<String, dynamic>,
+    'recruitments': row['recruitments'],
+  };
+
   static const center = NLatLng(37.393959493, 126.9364993987);
   final Map<String, NLatLng> coordinates;
   final Rect geoBounds;
