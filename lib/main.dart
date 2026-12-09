@@ -181,28 +181,54 @@ class _MapHomeState extends State<MapHome>
     _camera.addListener(_onMapMoved);
   }
 
+  static const _markerAsset = 'assets/kindergarten-marker.png';
+  static const _recruitingMarkerAsset =
+      'assets/recruiting-kindergarten-marker.png';
+  final _markerIcons = <String, Future<NOverlayImage?>>{};
+
+  // NOverlayImage.fromAssetImage force-unwraps the image on the iOS side, so a
+  // missing asset terminates the app. Loading the bytes in Dart keeps the
+  // failure catchable; the marker then falls back to the default icon.
+  Future<NOverlayImage?> _markerIcon(String asset) =>
+      _markerIcons[asset] ??= () async {
+        try {
+          final data = await rootBundle.load(asset);
+          return await NOverlayImage.fromByteArray(
+            data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+            cacheKey: asset,
+          );
+        } catch (error) {
+          debugPrint('Marker icon $asset unavailable: $error');
+          return null;
+        }
+      }();
+
   Future<void> _addMarkers(
     NaverMapController controller,
     PublicMapData publicMap,
   ) async {
+    final [icon, recruitingIcon] = await Future.wait([
+      _markerIcon(_markerAsset),
+      _markerIcon(_recruitingMarkerAsset),
+    ]);
     final markers = <NMarker>{};
     for (final item in publicMap.institutions) {
       final position = publicMap.coordinates[item.id];
       if (position == null) continue;
-      final marker = NMarker(
-        id: item.id,
-        position: position,
-        icon: NOverlayImage.fromAssetImage(
-          item.showRecruitmentLabel
-              ? 'assets/recruiting-kindergarten-marker.png'
-              : 'assets/kindergarten-marker.png',
-        ),
-        size: item.showRecruitmentLabel
-            ? const Size(72, 64)
-            : const Size(36, 39.6),
-        anchor: NPoint(0.5, item.showRecruitmentLabel ? 0.9815 : 0.97),
-        caption: NOverlayCaption(text: item.name),
-      );
+      final markerIcon = item.showRecruitmentLabel ? recruitingIcon : icon;
+      final caption = NOverlayCaption(text: item.name);
+      final marker = markerIcon == null
+          ? NMarker(id: item.id, position: position, caption: caption)
+          : NMarker(
+              id: item.id,
+              position: position,
+              icon: markerIcon,
+              size: item.showRecruitmentLabel
+                  ? const Size(72, 64)
+                  : const Size(36, 39.6),
+              anchor: NPoint(0.5, item.showRecruitmentLabel ? 0.9815 : 0.97),
+              caption: caption,
+            );
       marker.setOnTapListener((_) => _open(item));
       markers.add(marker);
     }
