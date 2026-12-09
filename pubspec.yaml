@@ -1,7 +1,7 @@
 name: yellow_town
 description: "안양6동 예시 지역에서 기관을 탐색하고 후기를 남기는 앱"
 publish_to: none
-version: 1.0.0+7
+version: 1.0.0+8
 
 environment:
   sdk: ^3.10.4
