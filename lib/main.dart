@@ -184,51 +184,35 @@ class _MapHomeState extends State<MapHome>
   static const _markerAsset = 'assets/kindergarten-marker.png';
   static const _recruitingMarkerAsset =
       'assets/recruiting-kindergarten-marker.png';
-  final _markerIcons = <String, Future<NOverlayImage?>>{};
-
-  // NOverlayImage.fromAssetImage force-unwraps the image on the iOS side, so a
-  // missing asset terminates the app. Loading the bytes in Dart keeps the
-  // failure catchable; the marker then falls back to the default icon.
-  Future<NOverlayImage?> _markerIcon(String asset) =>
-      _markerIcons[asset] ??= () async {
-        try {
-          final data = await rootBundle.load(asset);
-          return await NOverlayImage.fromByteArray(
-            data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-            cacheKey: asset,
-          );
-        } catch (error) {
-          debugPrint('Marker icon $asset unavailable: $error');
-          return null;
-        }
-      }();
+  // Markers must use bundle assets. fromByteArray/fromWidget write a PNG into
+  // flutter_naver_map's temp folder, and the plugin's first-use setup deletes
+  // other folders there without awaiting, so two images saved at once can
+  // lose their files. iOS then force-unwraps the missing image and the app
+  // terminates (TestFlight build 8 crash in makeOverlayImageWithPath).
+  // Bundle assets cannot disappear; test/asset_references_test.dart checks
+  // that they are declared and present.
+  static const _markerIcon = NOverlayImage.fromAssetImage(_markerAsset);
+  static const _recruitingMarkerIcon = NOverlayImage.fromAssetImage(
+    _recruitingMarkerAsset,
+  );
 
   Future<void> _addMarkers(
     NaverMapController controller,
     PublicMapData publicMap,
   ) async {
-    final [icon, recruitingIcon] = await Future.wait([
-      _markerIcon(_markerAsset),
-      _markerIcon(_recruitingMarkerAsset),
-    ]);
     final markers = <NMarker>{};
     for (final item in publicMap.institutions) {
       final position = publicMap.coordinates[item.id];
       if (position == null) continue;
-      final markerIcon = item.showRecruitmentLabel ? recruitingIcon : icon;
-      final caption = NOverlayCaption(text: item.name);
-      final marker = markerIcon == null
-          ? NMarker(id: item.id, position: position, caption: caption)
-          : NMarker(
-              id: item.id,
-              position: position,
-              icon: markerIcon,
-              size: item.showRecruitmentLabel
-                  ? const Size(72, 64)
-                  : const Size(36, 39.6),
-              anchor: NPoint(0.5, item.showRecruitmentLabel ? 0.9815 : 0.97),
-              caption: caption,
-            );
+      final recruiting = item.showRecruitmentLabel;
+      final marker = NMarker(
+        id: item.id,
+        position: position,
+        icon: recruiting ? _recruitingMarkerIcon : _markerIcon,
+        size: recruiting ? const Size(72, 64) : const Size(36, 39.6),
+        anchor: NPoint(0.5, recruiting ? 0.9815 : 0.97),
+        caption: NOverlayCaption(text: item.name),
+      );
       marker.setOnTapListener((_) => _open(item));
       markers.add(marker);
     }
