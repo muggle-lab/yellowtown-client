@@ -161,12 +161,20 @@ class _ProfileSheetState extends State<_ProfileSheet> {
           extension: file.name.split('.').last.toLowerCase(),
         );
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('프로필 사진 선택 실패: $e');
       if (!mounted) return;
+      final code = e is PlatformException ? e.code : null;
       setState(
-        () => error = from == ImageSource.camera
-            ? '카메라를 열지 못했어요. 설정에서 카메라 접근을 허용해 주세요.'
-            : '사진을 불러오지 못했어요. 설정에서 사진 접근을 허용해 주세요.',
+        () => error = switch (code) {
+          'camera_access_denied' => '카메라 권한이 꺼져 있어요. 설정에서 카메라 접근을 허용해 주세요.',
+          'photo_access_denied' => '사진 권한이 꺼져 있어요. 설정에서 사진 접근을 허용해 주세요.',
+          'no_available_camera' => '이 기기에서는 카메라를 사용할 수 없어요.',
+          'invalid_image' => '이 사진은 사용할 수 없어요. 다른 사진을 골라 주세요.',
+          _ => from == ImageSource.camera
+              ? '카메라를 열지 못했어요. 다시 시도해 주세요.'
+              : '사진을 불러오지 못했어요. 다시 시도해 주세요.',
+        },
       );
     }
   }
