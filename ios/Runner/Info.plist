@@ -6,6 +6,10 @@
     <string>Light</string>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>현재 위치 주변의 유치원을 지도에 표시합니다.</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>프로필 사진으로 사용할 사진을 선택합니다.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>프로필 사진을 촬영합니다.</string>
     <key>FlutterDeepLinkingEnabled</key><false/>
     <key>CFBundleURLTypes</key>
     <array><dict><key>CFBundleURLSchemes</key><array><string>com.mugglelab.yellowtown</string><string>kakaobc3410f6268f375db2d0faf6603340ce</string></array></dict></array>

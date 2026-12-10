@@ -532,7 +532,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('계정 관리'), findsNothing);
     expect(find.byIcon(Icons.chevron_right), findsWidgets);
-    await tester.tap(find.text('qa@example.test'));
+    await tester.tap(find.byTooltip('계정 관리'));
     await tester.pumpAndSettle();
     final rows = tester.widgetList<ListTile>(find.byType(ListTile));
     expect(rows.map((row) => (row.title as Text).data), [
@@ -581,7 +581,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('내 프로필'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('qa@example.test'));
+    await tester.tap(find.byTooltip('계정 관리'));
     await tester.pumpAndSettle();
     for (final status in [502, 204]) {
       deletionStatus = status;
@@ -603,7 +603,7 @@ void main() {
     );
     expect(find.byTooltip('로그인'), findsOneWidget);
   });
-  testWidgets('프로필에서 닉네임을 설정하고 새 후기 표시를 미리 본다', (tester) async {
+  testWidgets('프로필 행을 눌러 닉네임을 바꾸고 새 후기 표시를 미리 본다', (tester) async {
     await Supabase.instance.client.auth.signInWithPassword(
       email: 'qa@example.test',
       password: 'fixture',
@@ -612,22 +612,46 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('내 프로필'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('닉네임 편집'));
+    expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    await tester.tap(find.text('qa@example.test'));
+    await tester.pumpAndSettle();
+    expect(find.text('프로필 수정'), findsOneWidget);
+    FilledButton save() =>
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, '저장하기'));
+    expect(save().onPressed, isNull);
+
+    await tester.tap(find.byIcon(Icons.photo_camera_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('앨범에서 선택'), findsOneWidget);
+    expect(find.text('사진 찍기'), findsOneWidget);
+    expect(find.text('카카오톡 프로필 사진 사용'), findsNothing);
+    expect(find.text('기본 이미지로 변경'), findsNothing);
+    await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, '저장하기'))
-          .onPressed,
-      isNull,
+          .widget<AnimatedOpacity>(
+            find.ancestor(
+              of: find.text('변경됨'),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .opacity,
+      0,
     );
-    await tester.enterText(find.byType(TextFormField), ' 햇살맘 ');
+
+    await tester.enterText(find.byType(TextField), '햇살맘!');
     await tester.pump();
-    expect(find.textContaining('햇**'), findsOneWidget);
+    expect(save().onPressed, isNull);
+    await tester.enterText(find.byType(TextField), ' 햇살맘 ');
+    await tester.pump();
+    expect(find.text('햇**'), findsOneWidget);
+    expect(find.text('3/10'), findsOneWidget);
     await tester.tap(find.text('저장하기'));
     await tester.pumpAndSettle();
     expect(find.text('햇살맘'), findsOneWidget);
-    expect(find.byTooltip('닉네임 편집'), findsOneWidget);
-    expect(find.text('닉네임 변경'), findsNothing);
+    expect(find.text('프로필을 저장했어요'), findsOneWidget);
+    expect(find.text('프로필 수정'), findsNothing);
   });
   testWidgets('프로필은 각 목록의 네 번째 항목부터 더보기를 제공한다', (tester) async {
     final auth = Supabase.instance.client.auth;

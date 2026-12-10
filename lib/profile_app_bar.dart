@@ -4,6 +4,7 @@ AppBar profileAppBar(
   BuildContext context,
   String title, {
   TextStyle? titleStyle,
+  List<Widget>? actions,
 }) {
   return AppBar(
     backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -11,6 +12,7 @@ AppBar profileAppBar(
     scrolledUnderElevation: 0,
     surfaceTintColor: Colors.transparent,
     centerTitle: false,
+    actions: actions,
     title: Text(
       title,
       style:

@@ -12,9 +12,29 @@ Deno.serve(async (request) => {
   const { id } = await caller.json();
   if (typeof id !== "string" || !id) return new Response(null, { status: 401 });
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  await removeAvatars(id, key).catch(() => {});
   const result = await fetch(authUrl + "/admin/users/" + encodeURIComponent(id), {
     method: "DELETE",
     headers: { Authorization: "Bearer " + key, apikey: key },
   });
   return new Response(null, { status: result.ok ? 204 : 502 });
 });
+
+// 프로필 사진(avatars/<id>/*)을 지운다. 실패해도 탈퇴는 진행한다.
+async function removeAvatars(id: string, key: string) {
+  const storage = Deno.env.get("SUPABASE_URL") + "/storage/v1";
+  const headers = { Authorization: "Bearer " + key, apikey: key, "Content-Type": "application/json" };
+  const list = await fetch(storage + "/object/list/avatars", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ prefix: id, limit: 1000 }),
+  });
+  if (!list.ok) return;
+  const files: { name: string }[] = await list.json();
+  if (files.length === 0) return;
+  await fetch(storage + "/object/avatars", {
+    method: "DELETE",
+    headers,
+    body: JSON.stringify({ prefixes: files.map((file) => `${id}/${file.name}`) }),
+  });
+}

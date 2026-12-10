@@ -1,8 +1,8 @@
 import 'profile_app_bar.dart';
 import 'app_sheet.dart';
-import 'nickname_sheet.dart';
 import 'profile_avatar.dart';
 import 'profile_name.dart';
+import 'profile_sheet.dart';
 import 'favorites.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
@@ -34,7 +34,23 @@ class ProfileScreen extends StatelessWidget {
         final user = auth.currentUser;
         return Scaffold(
           backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-          appBar: profileAppBar(context, '내 프로필'),
+          appBar: profileAppBar(
+            context,
+            '내 프로필',
+            actions: [
+              if (user != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: IconButton(
+                    tooltip: '계정 관리',
+                    icon: const Icon(Icons.settings_outlined),
+                    onPressed: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(builder: (_) => const AccountScreen()),
+                    ),
+                  ),
+                ),
+            ],
+          ),
           body: user == null
               ? Center(
                   child: TextButton(
@@ -188,32 +204,14 @@ class _MyReviewsState extends State<_MyReviews> {
                     vertical: 8,
                   ),
                   leading: ProfileAvatar(user: widget.user, size: 44),
-                  title: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          nickname,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: '닉네임 편집',
-                        style: IconButton.styleFrom(
-                          fixedSize: const Size.square(48),
-                          alignment: AlignmentDirectional.centerStart,
-                          padding: const EdgeInsetsDirectional.only(start: 8),
-                        ),
-                        icon: const Icon(Icons.edit_outlined, size: 18),
-                        color: theme.colorScheme.onSurfaceVariant,
-                        onPressed: () =>
-                            showNicknameSheet(context, widget.user),
-                      ),
-                    ],
+                  title: Text(
+                    nickname,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   subtitle: email.isEmpty
                       ? null
@@ -224,11 +222,9 @@ class _MyReviewsState extends State<_MyReviews> {
                         ),
                   trailing: const Icon(
                     Icons.chevron_right,
-                    semanticLabel: '계정 관리',
+                    semanticLabel: '프로필 수정',
                   ),
-                  onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(builder: (_) => const AccountScreen()),
-                  ),
+                  onTap: () => showProfileSheet(context, widget.user),
                 ),
               ),
               const SizedBox(height: 12),

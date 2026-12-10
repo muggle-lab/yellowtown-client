@@ -50,3 +50,6 @@ server/node_modules/
 server/*-debug.log
 server/.firebase/
 server/.local/
+
+# Supabase CLI
+supabase/.temp/
