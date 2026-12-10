@@ -2,6 +2,7 @@ import 'app_sheet.dart';
 import 'profile_name.dart';
 import 'dart:ui' show ImageFilter;
 import 'empty_reviews.dart';
+import 'highlight_message.dart';
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
 import 'review_tile.dart';
@@ -376,11 +377,6 @@ class _ReviewGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final style = theme.textTheme.titleLarge?.copyWith(
-      fontWeight: FontWeight.w800,
-      height: 1.4,
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -413,27 +409,9 @@ class _ReviewGate extends StatelessWidget {
               Center(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CustomPaint(
-                        foregroundPainter: const _YellowUnderline(),
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Text(
-                            needsLogin ? '로그인하고 후기를 한 건 남기면' : '내 후기 한 건으로',
-                            textAlign: TextAlign.center,
-                            style: style,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        '다른 보호자의 후기를 읽을 수 있어요.',
-                        textAlign: TextAlign.center,
-                        style: style,
-                      ),
-                    ],
+                  child: HighlightMessage(
+                    highlight: needsLogin ? '로그인하고 후기를 한 건 남기면' : '내 후기 한 건으로',
+                    message: '다른 보호자의 후기를 읽을 수 있어요.',
                   ),
                 ),
               ),
@@ -450,28 +428,4 @@ class _ReviewGate extends StatelessWidget {
       ],
     );
   }
-}
-
-class _YellowUnderline extends CustomPainter {
-  const _YellowUnderline();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final y = size.height - 3;
-    final width = size.width;
-    final line = Path()
-      ..moveTo(2, y)
-      ..cubicTo(width * .34, y - 5, width * .67, y + 4, width - 2, y);
-    canvas.drawPath(
-      line,
-      Paint()
-        ..color = brandYellow
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_YellowUnderline oldDelegate) => false;
 }

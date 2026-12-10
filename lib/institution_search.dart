@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'public_map.dart';
 import 'catalog.dart';
+import 'highlight_message.dart';
 import 'institution_badge.dart';
 import 'town_loading_indicator.dart';
 
@@ -293,13 +294,11 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                             ],
                           ),
                           if (_recent.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 14),
-                              child: Text(
-                                '최근 검색어가 없어요.',
-                                style: TextStyle(
-                                  color: colors.onSurfaceVariant,
-                                ),
+                            const Padding(
+                              padding: EdgeInsets.only(top: 120),
+                              child: HighlightMessage(
+                                highlight: '최근 검색어가 없어요.',
+                                message: '유치원 이름이나 동네로\n검색해 보세요.',
                               ),
                             ),
                           for (final entry in _recent)
@@ -333,7 +332,17 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                         ),
                       )
                     : results.isEmpty
-                    ? const Center(child: Text('검색 결과가 없어요.'))
+                    ? const Center(
+                        child: SingleChildScrollView(
+                          padding: EdgeInsets.all(16),
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          child: HighlightMessage(
+                            highlight: '검색 결과가 없어요.',
+                            message: '다른 이름이나 동네로\n검색해 보세요.',
+                          ),
+                        ),
+                      )
                     : ListView.separated(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                         keyboardDismissBehavior:
