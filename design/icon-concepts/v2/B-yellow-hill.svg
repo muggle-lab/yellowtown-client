@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<defs><linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD54A"/><stop offset="1" stop-color="#F8BC1A"/></linearGradient>
+<filter id="s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#B07A00" flood-opacity=".28"/></filter></defs>
+<rect width="1024" height="1024" fill="#FFF4CC"/>
+<path d="M-40 640 Q512 380 1064 640 V1064 H-40Z" fill="url(#h)"/>
+<line x1="512" y1="270" x2="512" y2="150" stroke="#232B38" stroke-width="16" stroke-linecap="round"/>
+<path d="M512 152 L630 186 L512 220Z" fill="#FCC422" stroke="#232B38" stroke-width="12" stroke-linejoin="round"/>
+<g filter="url(#s)"><path d="M512 270 L756 468 L756 790 L268 790 L268 468Z" fill="#fff" stroke="#fff" stroke-width="64" stroke-linejoin="round"/></g>
+<path d="M460 822 V690 a52 52 0 0 1 104 0 V822Z" fill="#232B38"/>
+<rect x="352" y="520" width="90" height="90" rx="20" fill="#FCC422"/><rect x="582" y="520" width="90" height="90" rx="20" fill="#FCC422"/>
+</svg>
