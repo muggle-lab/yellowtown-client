@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#FFF4CC</color>
+    <!-- Same cream as the app icon so launch, splash and icon read as one. -->
+    <color name="splash_background">#FFF4CC</color>
+</resources>

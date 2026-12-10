@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'town_loading_indicator.dart';
 
+/// Matches the app icon and native launch screen background (#FFF4CC).
+const splashBackground = Color(0xfffff4cc);
+
 class StartupSplash extends StatefulWidget {
   const StartupSplash({super.key, required this.child});
   final Widget child;
@@ -54,27 +57,39 @@ class _StartupSplashState extends State<StartupSplash>
               child: Opacity(
                 opacity: 1 - progress(.83, 1),
                 child: ColoredBox(
-                  color: Colors.white,
+                  // Same cream as the app icon and the native launch screen.
+                  color: splashBackground,
                   child: Center(
                     child: Semantics(
                       label: '노란동네',
                       excludeSemantics: true,
+                      // The house is laid out alone so it sits exactly where
+                      // the native launch screen draws it; it then rises by
+                      // half the name's height so house and name end centered.
                       child: Transform.translate(
-                        offset: Offset(0, 78 * (1 - progress(0, .32))),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
+                        offset: Offset(0, -24 * progress(0, .32)),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          alignment: Alignment.center,
                           children: [
                             Image.asset(
                               'assets/login-house.png',
                               width: 96,
                               height: 96,
                             ),
-                            const SizedBox(height: 12),
-                            for (var i = 0; i < 4; i++)
-                              _letter(
-                                '노란동네'[i],
-                                progress(.12 + i * .12, .30 + i * .12),
+                            Positioned(
+                              top: 96 + 12,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (var i = 0; i < 4; i++)
+                                    _letter(
+                                      '노란동네'[i],
+                                      progress(.12 + i * .12, .30 + i * .12),
+                                    ),
+                                ],
                               ),
+                            ),
                           ],
                         ),
                       ),
@@ -88,24 +103,20 @@ class _StartupSplashState extends State<StartupSplash>
     },
   );
 
-  Widget _letter(String letter, double progress) => SizedBox(
-    height: 36,
-    child: Opacity(
-      opacity: progress,
-      child: Transform.translate(
-        offset: Offset(0, 8 * (1 - progress)),
-        child: FittedBox(
-          child: Text(
-            letter,
-            style: const TextStyle(
-              fontFamily: 'WantedSans',
-              fontSize: 32,
-              height: 1.125,
-              fontWeight: FontWeight.w800,
-              color: Color(0xff232e3d),
-              decoration: TextDecoration.none,
-            ),
-          ),
+  Widget _letter(String letter, double progress) => Opacity(
+    opacity: progress,
+    child: Transform.translate(
+      offset: Offset(0, 8 * (1 - progress)),
+      child: Text(
+        letter,
+        textScaler: TextScaler.noScaling,
+        style: const TextStyle(
+          fontFamily: 'WantedSans',
+          fontSize: 32,
+          height: 1.125,
+          fontWeight: FontWeight.w800,
+          color: Color(0xff232e3d),
+          decoration: TextDecoration.none,
         ),
       ),
     ),
