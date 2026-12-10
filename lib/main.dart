@@ -177,8 +177,30 @@ class _MapHomeState extends State<MapHome>
         !_mapAuthFailed.value) {
       _finishMapLoad = beginLoading();
       _mapAuthFailed.addListener(_onMapAuthChanged);
+      _resolveInitialTarget();
     }
     _camera.addListener(_onMapMoved);
+  }
+
+  /// Where the map first opens. Resolved before the map is built so it
+  /// starts at the user's location instead of loading 만안구 and then
+  /// jumping; null (no permission or no fix in time) falls back to 만안구.
+  NLatLng? _initialTarget;
+  bool _initialTargetResolved = false;
+
+  Future<void> _resolveInitialTarget() async {
+    try {
+      final tracker = NDefaultMyLocationTracker();
+      final permission = await tracker.requestLocationPermission();
+      if (permission == NDefaultMyLocationTrackerPermissionStatus.granted) {
+        _initialTarget = await tracker.getCurrentPositionOnce().timeout(
+          const Duration(seconds: 5),
+        );
+      }
+    } catch (_) {
+      // Fall back to 만안구; _loadInitialArea retries the location later.
+    }
+    if (mounted) setState(() => _initialTargetResolved = true);
   }
 
   static const _markerAsset = 'assets/kindergarten-marker.png';
@@ -245,6 +267,14 @@ class _MapHomeState extends State<MapHome>
     if (controller == null || !_mapLoaded || _initialSearchStarted) return;
     _initialSearchStarted = true;
     final revision = _revision;
+    if (_initialTarget case final position?) {
+      // The camera already opened here; just mark it and search around it.
+      await _showLocation(controller, position);
+      if (mounted && controller == _naver && revision == _revision) {
+        await _searchArea(size, origin, sx, sy);
+      }
+      return;
+    }
     await _searchArea(size, origin, sx, sy);
     if (mounted && controller == _naver && revision == _revision) {
       await _searchMyLocation(size, origin, sx, sy, initial: true);
@@ -252,6 +282,36 @@ class _MapHomeState extends State<MapHome>
   }
 
   bool _locating = false;
+
+  /// Shows the pulsing current-location dot. Returns false when the map was
+  /// replaced or the widget unmounted while the icon was being built.
+  Future<bool> _showLocation(
+    NaverMapController controller,
+    NLatLng position,
+  ) async {
+    const markerSize = Size.square(18);
+    final icon = _locationIcon ??= await NOverlayImage.fromWidget(
+      context: context,
+      size: markerSize,
+      widget: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: brandYellow,
+          border: Border.all(color: Colors.white, width: 2),
+        ),
+      ),
+    );
+    if (!mounted || controller != _naver) return false;
+    _locationOverlay = controller.getLocationOverlay()
+      ..setPosition(position)
+      ..setIcon(icon)
+      ..setIconSize(markerSize)
+      ..setSubIcon(null)
+      ..setCircleOutlineWidth(0)
+      ..setIsVisible(true);
+    if (!_pulse.isAnimating) _pulse.repeat();
+    return true;
+  }
 
   Future<void> _searchMyLocation(
     Size size,
@@ -274,27 +334,7 @@ class _MapHomeState extends State<MapHome>
           const Duration(seconds: 12),
         );
         if (!mounted || revision != _revision) return;
-        const markerSize = Size.square(18);
-        final icon = _locationIcon ??= await NOverlayImage.fromWidget(
-          context: context,
-          size: markerSize,
-          widget: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: brandYellow,
-              border: Border.all(color: Colors.white, width: 2),
-            ),
-          ),
-        );
-        if (!mounted || controller != _naver) return;
-        _locationOverlay = controller.getLocationOverlay()
-          ..setPosition(position)
-          ..setIcon(icon)
-          ..setIconSize(markerSize)
-          ..setSubIcon(null)
-          ..setCircleOutlineWidth(0)
-          ..setIsVisible(true);
-        if (!_pulse.isAnimating) _pulse.repeat();
+        if (!await _showLocation(controller, position)) return;
         if (revision != _revision) return;
         await controller.updateCamera(
           NCameraUpdate.scrollAndZoomTo(target: position, zoom: 14),
@@ -525,6 +565,10 @@ class _MapHomeState extends State<MapHome>
                     valueListenable: _mapAuthFailed,
                     builder: (context, failed, _) => failed
                         ? const Center(child: Text('네이버 지도 인증을 확인해 주세요.'))
+                        // Wait for the first location so the map opens there;
+                        // the loading overlay covers this moment.
+                        : !_initialTargetResolved
+                        ? const SizedBox.shrink()
                         : NaverMap(
                             options: NaverMapViewOptions(
                               logoAlign: NLogoAlign.rightBottom,
@@ -537,8 +581,8 @@ class _MapHomeState extends State<MapHome>
                                   context,
                                 ).bottom.clamp(12.0, double.infinity),
                               ),
-                              initialCameraPosition: const NCameraPosition(
-                                target: PublicMapData.center,
+                              initialCameraPosition: NCameraPosition(
+                                target: _initialTarget ?? PublicMapData.center,
                                 zoom: 14,
                               ),
                               contentPadding: const EdgeInsets.only(top: 90),
