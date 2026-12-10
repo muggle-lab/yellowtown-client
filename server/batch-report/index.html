@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>노란동네 배치 결과</title>
+<style>
+:root{--bg:#faf9f5;--fg:#312e25;--card:#fff;--mut:#6f6857;--bd:#e4e0d4;--soft:#f1eee6;--pri:#312e25;--prifg:#fff;--c1:#2563eb;--hl:#ffdf65}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1a17;--fg:#ece8dd;--card:#24221e;--mut:#a39c8b;--bd:#3a372f;--soft:#2e2b25;--pri:#ffdf65;--prifg:#1b1a17;--c1:#60a5fa}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif}
+header{background:#ffdf65;color:#312e25;padding:12px 16px}
+header .in,main{max-width:860px;margin:0 auto}
+header .in{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header b{font-size:15px;flex:1}
+header button{font:inherit;border:1px solid #312e2533;background:#fff8;border-radius:8px;padding:3px 10px;cursor:pointer;color:#312e25}
+header button:disabled{opacity:.35;cursor:default}
+main{padding:16px}
+.mut{color:var(--mut)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tabs{margin:4px 0 16px;border-bottom:1px solid var(--bd)}
+.tabs button{font:inherit;font-weight:600;border:0;background:none;color:var(--mut);padding:8px 4px;margin-right:14px;border-bottom:2px solid transparent;cursor:pointer}
+.tabs button.on{color:var(--fg);border-color:var(--fg)}
+.status{font-size:16px;font-weight:600}
+.ok{color:#16a34a}.bad{color:#dc2626}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0 6px}
+.kpi{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px}
+.kpi b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px}
+h3{font-size:13px;margin:24px 0 8px}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;white-space:nowrap}
+.t-a,.t-added{background:#dcfce7;color:#166534}.t-u,.t-updated{background:#fef3c7;color:#92400e}.t-m,.t-removed{background:#fee2e2;color:#991b1b}
+.t-on{background:#dbeafe;color:#1e40af}.t-soon{background:#ffedd5;color:#9a3412}.t-wait,.t-end{background:var(--soft);color:var(--mut)}
+.seg button{font:inherit;font-size:12px;border:1px solid var(--bd);background:var(--card);color:var(--fg);padding:3px 10px;border-radius:999px;cursor:pointer}
+.seg button.on{background:var(--pri);color:var(--prifg);border-color:transparent}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:6px 4px;border-bottom:1px solid var(--bd);vertical-align:top}
+td.p{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+td.r{font-size:12px}
+.old{text-decoration:line-through;color:var(--mut)}
+.bars{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center}
+.stack{display:flex;height:10px;border-radius:3px;overflow:hidden;background:var(--soft)}
+.stack i{display:block}
+.c-on,.c-old{background:var(--c1)}.c-soon,.c-u{background:#f59e0b}.c-wait{background:#a3a3a3}.c-a{background:#16a34a}
+.comp{display:flex;height:12px;border-radius:4px;overflow:hidden;background:var(--soft);margin-top:4px}.comp i{display:block}
+.num{font-variant-numeric:tabular-nums;text-align:right;font-size:12px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+input{font:inherit;width:100%;padding:7px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg);margin:8px 0}
+details{border-bottom:1px solid var(--bd)}
+summary{cursor:pointer;padding:7px 2px;display:flex;gap:8px;align-items:center;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary .nm{flex:1}
+.insts{padding:2px 2px 10px;font-size:12.5px;color:var(--mut)}
+mark{background:var(--hl);color:#000}
+.more{font:inherit;font-size:12px;margin-top:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg);padding:4px 12px;border-radius:8px;cursor:pointer}
+.empty{padding:40px 0;text-align:center}
+@media (max-width:560px){td.r{display:none}}
+</style></head><body>
+<header><div class="in"><b>노란동네 배치 결과</b><button id="prev">◀</button><span id="date"></span><button id="next">▶</button></div></header>
+<main><div class="row tabs" id="tabs"></div><div id="view"><div class="empty mut">불러오는 중…</div></div></main>
+<script>
+const BASE='https://zykviymtkudfsxogtfez.supabase.co/storage/v1/object/public/batch-reports/daily/';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>Number(n||0).toLocaleString('ko-KR');
+const kstToday=()=>new Date(Date.now()+9*36e5).toISOString().slice(0,10);
+const shift=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+const md=d=>d.slice(5).replace('-','/');
+const per=p=>p?p.replace(/\d{4}-(\d{2})-(\d{2})/g,'$1/$2').replace('~',' ~ '):'';
+const P=new URLSearchParams(location.search);
+let day=/^\d{4}-\d{2}-\d{2}$/.test(P.get('d')||'')?P.get('d'):kstToday();
+let tab=P.get('tab')==='rec'?'rec':'kg',D=null;
+let S={kf:'all',kq:'',fc:'all',fs:'soon',q:'',lim:50};
+
+async function load(fallback){
+  document.getElementById('date').textContent=day;
+  document.getElementById('next').disabled=day>=kstToday();
+  try{
+    const r=await fetch(BASE+day+'.json',{cache:'no-cache'});
+    if(!r.ok) throw 0;
+    D=await r.json();
+  }catch(e){
+    if(fallback){day=shift(day,-1);return load(false)}
+    D=null;
+  }
+  history.replaceState(null,'','?d='+day+(tab==='rec'?'&tab=rec':''));
+  render();
+}
+document.getElementById('prev').onclick=()=>{day=shift(day,-1);load(false)};
+document.getElementById('next').onclick=()=>{day=shift(day,1);load(false)};
+
+function tabs(){
+  document.getElementById('tabs').innerHTML=[['kg','유치원 기본정보 배치'],['rec','추가모집 배치']].map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';history.replaceState(null,'','?d='+day+(tab==='rec'?'&tab=rec':''));render()">${l}</button>`).join('');
+}
+function render(){
+  tabs();
+  const v=document.getElementById('view');
+  if(!D){v.innerHTML=`<div class="empty mut">${day} 결과가 없습니다.</div>`;return}
+  v.innerHTML=tab==='kg'?kgView():recView();
+  if(tab==='kg')kgList();else recList();
+}
+
+/* ---------- 유치원 기본정보 ---------- */
+function kgView(){
+  const k=D.kg,fail=k.failed.length>0,nU=k.updated,nA=k.added,same=k.fetched-nA-nU;
+  const byS={};k.regions.forEach(x=>{const s=x.name.split(' ')[0];(byS[s]??={r:0,n:0});byS[s].r++;byS[s].n+=x.n||0});
+  const sidos=Object.entries(byS).sort((a,b)=>b[1].n-a[1].n),mx=Math.max(1,...sidos.map(s=>s[1].n));
+  const changes=k.regions.flatMap(x=>x.insts.filter(i=>i[1]).map(i=>[i[1],i[0],x.name])).concat(k.missing.map(m=>['m',m[0],m[1]]));
+  return `
+  <div class="status ${fail||!k.processed?'bad':'ok'}">${!k.processed?'⚠ 이날 처리된 지역이 없습니다':fail?`⚠ ${k.ok}/${k.processed}개 지역 성공 · 실패: ${esc(k.failed.join(', '))}`:`✓ ${k.ok}/${k.processed}개 지역 모두 성공`}</div>
+  <div class="mut" style="font-size:12px">${day} 06:10 KST · 실패 시도 ${k.tries}회 · DB 전체 ${fmt(k.db_total)}곳 · 수집 완료 시군구 ${k.synced_regions}/${k.all_regions}</div>
+  <div class="kpis">
+    <div class="kpi"><b>${fmt(k.fetched)}</b><span class="mut">조회 기관 (${k.processed}개 지역)</span></div>
+    <div class="kpi"><b>${fmt(k.fetched-nA)}</b><span class="mut">기존 DB 기관 (정보 변경 ${nU})</span></div>
+    <div class="kpi"><b>${nA}</b><span class="mut">신규 추가</span></div>
+    <div class="kpi"><b>${k.missing.length}</b><span class="mut">DB에 있는데 조회 안 됨</span></div>
+  </div>
+  <div class="comp"><i class="c-old" style="flex:${same}"></i><i class="c-u" style="flex:${nU}"></i><i class="c-a" style="flex:${nA}"></i></div>
+  <div class="row mut" style="font-size:12px;margin-top:6px"><span><i class="dot c-old"></i>기존·변경 없음 ${fmt(same)}</span><span><i class="dot c-u"></i>기존·정보 변경 ${nU}</span><span><i class="dot c-a"></i>신규 추가 ${nA}</span></div>
+  ${k.no_detail?`<div class="mut" style="font-size:12px">기관별 기록이 없는 지역 ${k.no_detail}곳은 신규·변경·미조회 집계에서 빠졌습니다.</div>`:''}
+  <h3>신규·변경·미조회 기관</h3>
+  <div class="box">${changes.length?changes.map(c=>`<div><span class="tag t-${c[0]}">${{a:'신규',u:'정보 변경',m:'미조회'}[c[0]]}</span> ${esc(c[1])} <span class="mut">· ${esc(c[2])}</span></div>`).join(''):'<span class="mut">없음</span>'}</div>
+  <h3>시도별 조회 기관</h3>
+  <div class="bars">${sidos.map(([s,o])=>`<span style="font-size:12px">${esc(s)}</span><div><div class="stack" style="width:${o.n/mx*100}%"><i class="c-on" style="flex:1"></i></div></div><span class="num">${o.n}곳 · ${o.r}지역</span>`).join('')}</div>
+  <h3>지역별 상세 <span class="mut" style="font-weight:400">· 눌러서 기관 목록 보기</span></h3>
+  <div class="row seg">${[['all','전체'],['u','정보 변경'],['a','신규 추가']].map(([f,l])=>`<button class="${S.kf===f?'on':''}" onclick="S.kf='${f}';render()">${l}</button>`).join('')}</div>
+  <input id="kq" placeholder="지역 또는 기관 이름 검색" value="${esc(S.kq)}" oninput="S.kq=this.value.trim();kgList()">
+  <div id="klist"></div>`;
+}
+function kgList(){
+  const q=S.kq,ok=i=>S.kf==='all'||i[1]===S.kf;
+  const rows=D.kg.regions.filter(x=>x.insts.some(ok)||(S.kf==='all'&&x.err)).filter(x=>!q||x.name.includes(q)||x.insts.some(i=>ok(i)&&i[0].includes(q))).sort((a,b)=>(b.n||0)-(a.n||0));
+  const hl=n=>q&&n.includes(q)?esc(n).split(esc(q)).join(`<mark>${esc(q)}</mark>`):esc(n);
+  document.getElementById('klist').innerHTML=rows.map(x=>{
+    const ch=x.insts.filter(i=>i[1]),nA=x.insts.filter(i=>i[1]==='a').length;
+    return `<details ${(q&&!x.name.includes(q))||S.kf!=='all'?'open':''}><summary><span class="nm">${esc(x.name)}</span>${ch.length?`<span class="tag t-${ch[0][1]}">변경 ${ch.length}</span>`:''}<span class="num mut">${x.err?'<span class="bad">수집 실패</span>':`${x.n}곳 · 신규 ${nA}`}</span></summary>
+    <div class="insts">${x.insts.filter(ok).map(i=>(i[1]?`<span class="tag t-${i[1]}">${i[1]==='a'?'신규':'정보 변경'}</span> `:'')+hl(i[0])).join(' · ')||'기관별 기록 없음'}</div></details>`}).join('')||'<div class="mut" style="padding:8px 0">해당 없음</div>';
+}
+
+/* ---------- 추가모집 ---------- */
+const ST={on:'모집 중',soon:'7일 내 마감',wait:'모집 예정',end:'종료'};
+const CH={added:'신규',updated:'기간 변경',removed:'목록 제외'};
+function recAll(){return D._all??=D.rec.all.map(([n,r,s,e,o])=>({n,r:r||'',s,e,o:o||'',st:s>0?'wait':e<0?'end':e<=7?'soon':'on'}))}
+function recView(){
+  const d=D.rec.day,ALL=recAll(),C=D.rec.changes;
+  const sc=k=>ALL.filter(x=>x.st===k).length,cnt=k=>C.filter(c=>c[1]===k).length;
+  const order={updated:0,removed:1,added:2};
+  const chg=C.filter(c=>S.fc==='all'||c[1]===S.fc).sort((a,b)=>order[a[1]]-order[b[1]]||a[0].localeCompare(b[0]));
+  const byS={};ALL.forEach(x=>{const s=x.r.split(' ')[0]||'기타';(byS[s]??={on:0,soon:0,wait:0,end:0})[x.st]++});
+  const sidos=Object.entries(byS).map(([s,v])=>[s,v,v.on+v.soon+v.wait]).sort((a,b)=>b[2]-a[2]),mx=Math.max(1,...sidos.map(x=>x[2]));
+  const head=!d?`<div class="status bad">⚠ 이날 추가모집 수집 기록이 없습니다</div><div class="mut" style="font-size:12px">아래 현황은 현재 DB 기준입니다.</div>`:
+    `<div class="status ${d.applied_at?'ok':'bad'}">${d.applied_at?`✓ ${d.max_page}/${d.max_page}페이지 수집·반영 완료`:`⚠ ${d.next_page-1}/${d.max_page??'?'}페이지까지 받음 · 오류 ${d.errors}회 · 반영 안 됨`}</div>
+    <div class="mut" style="font-size:12px">${day} · 처음학교로 추가모집 목록 ${fmt((d.rows_seen??0)+d.no_id)}곳 · ${d.school_year}학년도</div>
+    ${d.applied_at?`<div class="kpis">
+      <div class="kpi"><b>${d.added}</b><span class="mut">신규 반영</span></div>
+      <div class="kpi"><b>${d.updated}</b><span class="mut">기간 변경</span></div>
+      <div class="kpi"><b>${d.removed}</b><span class="mut">목록 제외</span></div>
+      <div class="kpi"><b>${d.no_id+d.not_in_db}</b><span class="mut">매칭 안 됨</span></div></div>
+    <div class="mut" style="font-size:12px">매칭 안 됨: 목록에 기관 코드가 없는 곳 ${d.no_id} · 우리 유치원 DB에 없는 기관 ${d.not_in_db}</div>`:''}`;
+  return head+`
+  <h3>이날 반영된 변경 ${C.length}건</h3>
+  <div class="row seg">${[['all','전체',C.length],['updated','기간 변경',cnt('updated')],['added','신규',cnt('added')],['removed','목록 제외',cnt('removed')]].map(([k,l,n])=>`<button class="${S.fc===k?'on':''}" onclick="S.fc='${k}';render()">${l} ${n}</button>`).join('')}</div>
+  <table style="margin-top:6px">${chg.map(([n,c,o,p,r])=>{const ended=p&&p.split('~')[1]<day;return `<tr><td><span class="tag t-${c}">${CH[c]}</span> ${esc(n)}${ended?' <span class="tag t-end">이미 종료</span>':''}</td><td class="r mut">${esc(r||'')}</td><td class="p">${c==='updated'?`<span class="old">${per(o)}</span><br>${per(p)}`:per(p||o)}</td></tr>`}).join('')||'<tr><td class="mut">없음</td></tr>'}</table>
+  <h3>추가모집 현황 · ${fmt(ALL.length)}곳</h3>
+  <div class="kpis" style="margin-top:0">
+    <div class="kpi"><b>${fmt(sc('on')+sc('soon'))}</b><span class="mut">이날 모집 중</span></div>
+    <div class="kpi"><b>${sc('soon')}</b><span class="mut">그중 7일 내 마감</span></div>
+    <div class="kpi"><b>${sc('wait')}</b><span class="mut">모집 예정</span></div>
+    <div class="kpi"><b>${sc('end')}</b><span class="mut">이미 종료</span></div>
+  </div>
+  <div class="row mut" style="font-size:12px;margin:4px 0 8px"><span><i class="dot c-on"></i>모집 중</span><span><i class="dot c-soon"></i>7일 내 마감</span><span><i class="dot c-wait"></i>모집 예정</span></div>
+  <div class="bars">${sidos.map(([s,v,t])=>`<span style="font-size:12px">${esc(s)}</span><div><div class="stack" style="width:${t/mx*100}%"><i class="c-on" style="flex:${v.on}"></i><i class="c-soon" style="flex:${v.soon}"></i><i class="c-wait" style="flex:${v.wait}"></i></div></div><span class="num">${t}곳</span>`).join('')}</div>
+  <h3>기관 목록 <span class="mut" style="font-weight:400">· 마감 빠른 순</span></h3>
+  <div class="row seg">${[['soon','7일 내 마감',sc('soon')],['on','모집 중(7일 이후 마감)',sc('on')],['wait','모집 예정',sc('wait')],['end','종료',sc('end')],['all','전체',ALL.length]].map(([k,l,n])=>`<button class="${S.fs===k?'on':''}" onclick="S.fs='${k}';S.lim=50;render()">${l} ${n}</button>`).join('')}</div>
+  <input id="rq" placeholder="기관 또는 지역 이름 검색" value="${esc(S.q)}" oninput="S.q=this.value.trim();S.lim=50;recList()">
+  <div id="rlist"></div>`;
+}
+function recList(){
+  const list=recAll().filter(x=>(S.fs==='all'||x.st===S.fs)&&(!S.q||x.n.includes(S.q)||x.r.includes(S.q))).sort((a,b)=>a.e-b.e||a.n.localeCompare(b.n));
+  document.getElementById('rlist').innerHTML=`<table>${list.slice(0,S.lim).map(x=>`<tr><td>${esc(x.n)} <span class="tag t-${x.st}">${x.st==='soon'?`D-${x.e}`:ST[x.st]}</span></td><td class="r mut">${esc(x.r)}${x.o?' · '+esc(x.o):''}</td><td class="p">${md(shift(day,x.s))} ~ ${md(shift(day,x.e))}</td></tr>`).join('')||'<tr><td class="mut">없음</td></tr>'}</table>
+  ${list.length>S.lim?`<button class="more" onclick="S.lim+=100;recList()">더 보기 (${list.length-S.lim}곳 남음)</button>`:''}`;
+}
+load(!P.get('d'));
+</script></body></html>
