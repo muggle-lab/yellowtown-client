@@ -25,3 +25,13 @@ select district, name, last_success, last_count, next_run, last_error
 from private.kindergarten_sync_regions
 order by last_success nulls first, district;
 ```
+
+## 새 후기 Slack 알림
+
+[018 마이그레이션](migrations/018_review_slack_notify.sql)은 후기가 등록되면 큐에 넣고, `yellowtown-review-slack` 작업이 매분 Slack으로 보냅니다. 웹훅은 배치 리포트와 같은 Vault의 `yellowtown_slack_webhook_url`을 씁니다. 실패하면 매분 재시도하고 5회 실패하면 멈춥니다.
+
+```sql
+select q.*, r.nickname from private.review_slack_queue q
+join public.reviews r on r.id = q.review_id
+where q.sent_at is null order by q.queued_at;
+```
