@@ -537,6 +537,7 @@ void main() {
     final rows = tester.widgetList<ListTile>(find.byType(ListTile));
     expect(rows.map((row) => (row.title as Text).data), [
       '로그인정보',
+      '차단한 사용자',
       '앱버전',
       '로그아웃',
     ]);
@@ -673,9 +674,17 @@ void main() {
     await tester.ensureVisible(buttons.first);
     await tester.tap(buttons.first);
     await tester.pumpAndSettle();
-    expect(find.text('전체 4곳'), findsOneWidget);
-    await tester.tap(find.byTooltip('찜 해제').first);
+    final favorites = institutions.take(4).toList();
+    for (final school in favorites) {
+      expect(find.text(school.name), findsOneWidget);
+    }
+    await tester.tap(find.text(favorites.first.name));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('찜 해제'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(favorites.first.name), findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(buttons, findsOneWidget);
@@ -705,7 +714,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('찜한 유치원'));
     await tester.pumpAndSettle();
-    expect(find.text('찜한 유치원'), findsOneWidget);
+    expect(find.text('나의 후기'), findsOneWidget);
     await tester.tap(find.text('햇살유치원').hitTestable());
     await tester.pumpAndSettle();
     expect(find.text('한눈에 보기'), findsOneWidget);
