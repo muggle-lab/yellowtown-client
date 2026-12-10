@@ -261,7 +261,6 @@ class _MyReviewsState extends State<_MyReviews> {
                     return _ProfileSection(
                       title: '찜한 유치원',
                       titleStyle: _favoritesHeading(context, 24),
-                      onTitleTap: openList,
                       onMore: schools.length > 3 ? openList : null,
                       rows: [
                         if (schools.isEmpty)
@@ -383,13 +382,12 @@ class _ProfileSection extends StatelessWidget {
     this.title,
     required this.rows,
     this.onMore,
-    this.onTitleTap,
     this.titleStyle,
   });
   final String? title;
   final List<Widget> rows;
   final TextStyle? titleStyle;
-  final VoidCallback? onMore, onTitleTap;
+  final VoidCallback? onMore;
   @override
   Widget build(BuildContext context) {
     final heading = title == null
@@ -408,12 +406,7 @@ class _ProfileSection extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (heading != null) ...[
-              onTitleTap == null
-                  ? heading
-                  : InkWell(onTap: onTitleTap, child: heading),
-              const SizedBox(height: 12),
-            ],
+            if (heading != null) ...[heading, const SizedBox(height: 12)],
             for (var i = 0; i < rows.length; i++) ...[
               if (i > 0) const Divider(height: 1),
               rows[i],
