@@ -135,7 +135,11 @@ class _AccountScreenState extends State<AccountScreen> {
                   const Divider(height: 1),
                   ListTile(
                     title: const Text('차단한 사용자'),
-                    trailing: const Icon(Icons.chevron_right),
+                    // 아이콘 안쪽 여백만큼 옮겨 앱버전 숫자와 오른쪽 끝을 맞춘다.
+                    trailing: Transform.translate(
+                      offset: const Offset(8, 0),
+                      child: const Icon(Icons.chevron_right),
+                    ),
                     onTap: busy || user == null
                         ? null
                         : () => Navigator.of(context).push<void>(
