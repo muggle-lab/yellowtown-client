@@ -732,6 +732,8 @@ class _MapHomeState extends State<MapHome>
                               child: FilledButton(
                                 style: FilledButton.styleFrom(
                                   minimumSize: const Size(0, 40),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
                                   backgroundColor: colors.surface,
                                   foregroundColor: colors.onSurface,
                                   textStyle: theme
