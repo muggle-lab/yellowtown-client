@@ -12,6 +12,8 @@ import 'package:flutter_naver_map/flutter_naver_map.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'catalog.dart';
+import 'community/neighborhood_stories.dart';
+import 'community/neighborhood_verification.dart';
 import 'example_map.dart';
 import 'institution_badge.dart';
 import 'institution_search.dart';
@@ -63,9 +65,12 @@ class YellowTown extends StatelessWidget {
     ReviewStore? store,
     this.publicMap,
     this.useNaverMap = false,
-  }) : store = store ?? DeviceReviewStore();
+    CommunityServices? community,
+  }) : store = store ?? DeviceReviewStore(),
+       community = community ?? CommunityServices();
 
   final ReviewStore store;
+  final CommunityServices community;
   final PublicMapData? publicMap;
   final bool useNaverMap;
 
@@ -124,7 +129,12 @@ class YellowTown extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: _theme(Brightness.light),
     themeMode: ThemeMode.light,
-    home: MapHome(store: store, publicMap: publicMap, useNaverMap: useNaverMap),
+    home: MapHome(
+      store: store,
+      publicMap: publicMap,
+      useNaverMap: useNaverMap,
+      community: community,
+    ),
   );
 }
 
@@ -134,9 +144,11 @@ class MapHome extends StatefulWidget {
     required this.store,
     this.publicMap,
     required this.useNaverMap,
+    required this.community,
   });
 
   final ReviewStore store;
+  final CommunityServices community;
   final PublicMapData? publicMap;
   final bool useNaverMap;
 
@@ -584,12 +596,12 @@ class _MapHomeState extends State<MapHome>
                         ? const SizedBox.shrink()
                         : NaverMap(
                             options: NaverMapViewOptions(
-                              logoAlign: NLogoAlign.rightBottom,
+                              logoAlign: NLogoAlign.leftBottom,
                               scaleBarEnable: false,
                               logoMargin: EdgeInsets.only(
-                                right: MediaQuery.paddingOf(
+                                left: MediaQuery.paddingOf(
                                   context,
-                                ).right.clamp(14.0, double.infinity),
+                                ).left.clamp(14.0, double.infinity),
                                 bottom: MediaQuery.paddingOf(
                                   context,
                                 ).bottom.clamp(12.0, double.infinity),
@@ -833,39 +845,70 @@ class _MapHomeState extends State<MapHome>
                     top: false,
                     minimum: const EdgeInsets.fromLTRB(14, 0, 14, 12),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        FloatingActionButton.small(
-                          tooltip: isPublic
-                              ? '현재 위치에서 조회'
-                              : '안양천서로 177 예시 위치로 이동',
-                          backgroundColor: colors.surface,
-                          foregroundColor: colors.onSurface,
-                          shape: const CircleBorder(),
-                          onPressed: () {
-                            if (isPublic && widget.useNaverMap) {
-                              _searchMyLocation(bounds.biggest, origin, sx, sy);
-                              return;
-                            }
-                            _camera.value = publicMap == null
-                                ? Matrix4.identity()
-                                : Matrix4.translationValues(
-                                    bounds.maxWidth / 2 -
-                                        origin.dx -
-                                        publicMap.anchor.dx * sx,
-                                    bounds.maxHeight / 2 -
-                                        origin.dy -
-                                        publicMap.anchor.dy * sy,
-                                    0,
+                        Row(
+                          children: [
+                            FloatingActionButton.small(
+                              tooltip: isPublic
+                                  ? '현재 위치에서 조회'
+                                  : '안양천서로 177 예시 위치로 이동',
+                              backgroundColor: colors.surface,
+                              foregroundColor: colors.onSurface,
+                              shape: const CircleBorder(),
+                              onPressed: () {
+                                if (isPublic && widget.useNaverMap) {
+                                  _searchMyLocation(
+                                    bounds.biggest,
+                                    origin,
+                                    sx,
+                                    sy,
                                   );
-                          },
-                          child: const Icon(Icons.my_location_rounded),
+                                  return;
+                                }
+                                _camera.value = publicMap == null
+                                    ? Matrix4.identity()
+                                    : Matrix4.translationValues(
+                                        bounds.maxWidth / 2 -
+                                            origin.dx -
+                                            publicMap.anchor.dx * sx,
+                                        bounds.maxHeight / 2 -
+                                            origin.dy -
+                                            publicMap.anchor.dy * sy,
+                                        0,
+                                      );
+                              },
+                              child: const Icon(Icons.my_location_rounded),
+                            ),
+                            const Spacer(),
+                            FloatingActionButton.extended(
+                              key: const Key('open-neighborhood-stories'),
+                              heroTag: 'neighborhood-stories',
+                              backgroundColor: brandYellow,
+                              foregroundColor: onBrandYellow,
+                              shape: const StadiumBorder(),
+                              icon: const Icon(
+                                Icons.chat_bubble_outline_rounded,
+                              ),
+                              label: const Text(
+                                '동네이야기',
+                                style: TextStyle(fontWeight: FontWeight.w800),
+                              ),
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => NeighborhoodStoriesScreen(
+                                    services: widget.community,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 10),
                         if (isPublic && widget.useNaverMap)
                           Padding(
                             padding: EdgeInsets.only(
-                              right: _naverLogoSize.width + 8,
+                              left: _naverLogoSize.width + 8,
                             ),
                             child: SizedBox(
                               height: _naverLogoSize.height,
@@ -884,7 +927,7 @@ class _MapHomeState extends State<MapHome>
                             children: [
                               Expanded(
                                 child: Align(
-                                  alignment: Alignment.centerRight,
+                                  alignment: Alignment.centerLeft,
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
                                       color: colors.surface.withValues(
@@ -901,7 +944,7 @@ class _MapHomeState extends State<MapHome>
                                         isPublic
                                             ? '© OpenStreetMap contributors · ODbL'
                                             : '안양6동 · 예시 지도',
-                                        textAlign: TextAlign.right,
+                                        textAlign: TextAlign.left,
                                         style: const TextStyle(
                                           fontSize: 10,
                                           height: 1.3,

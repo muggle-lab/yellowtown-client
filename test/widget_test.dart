@@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yellow_town/catalog.dart';
+import 'package:yellow_town/community/community_data.dart';
+import 'package:yellow_town/community/neighborhood_verification.dart';
 import 'package:yellow_town/favorites.dart';
 import 'package:yellow_town/main.dart';
 import 'package:yellow_town/institution_search.dart';
@@ -231,6 +233,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(marker, findsOneWidget);
     expect(button, findsNothing);
+  });
+
+  testWidgets('현재 위치 버튼은 왼쪽 아래, 동네이야기 버튼은 오른쪽 아래에 있다', (tester) async {
+    await tester.pumpWidget(
+      YellowTown(
+        store: MemoryReviewStore(),
+        community: CommunityServices(
+          api: DemoCommunityApi(currentUserId: () => null),
+          locate: () async => const LocationDenied(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final screen = tester.getSize(find.byType(Scaffold).first);
+    final location = tester.getCenter(
+      find.widgetWithIcon(FloatingActionButton, Icons.my_location_rounded),
+    );
+    final stories = find.byKey(const Key('open-neighborhood-stories'));
+    expect(location.dx, lessThan(screen.width / 2));
+    expect(tester.getCenter(stories).dx, greaterThan(screen.width / 2));
+    await tester.tap(stories);
+    await tester.pumpAndSettle();
+    expect(find.text('위치 권한이 꺼져 있어요'), findsOneWidget);
   });
 
   testWidgets('지도에서 로그인 화면을 열고 제공자를 선택한 뒤 돌아온다', (tester) async {
