@@ -83,6 +83,7 @@ $F run -d <기기-ID> --dart-define=APP_ENV=prod  # 운영 프로젝트에 연�
 ```
 
 - **기본 연결 대상은 dev다.** dev 빌드는 화면 왼쪽 위에 "DEV" 띠가 보인다.
+- Android Studio 실행 목록에는 `dev`, `prod` 구성이 있다(`.run/`).
 - **스토어에 올리는 빌드는 반드시 `--dart-define=APP_ENV=prod`로 만든다.**
   - `$F build ipa --dart-define=APP_ENV=prod`
   - `$F build appbundle --dart-define=APP_ENV=prod`
