@@ -59,7 +59,7 @@ void main() {
     final api = _api();
     await _open(tester, api);
 
-    expect(find.text('안양시'), findsOneWidget);
+    expect(find.text('동네 이야기 - 안양시'), findsOneWidget);
     expect(find.text('근처'), findsOneWidget);
     expect(find.text('안양7동 근처예요'), findsOneWidget);
     expect(find.text('병설유치원 2027 추첨 결과 나왔나요?'), findsOneWidget);
@@ -136,7 +136,7 @@ void main() {
     );
     await _open(tester, api);
 
-    expect(find.text('군포시'), findsOneWidget);
+    expect(find.text('동네 이야기 - 군포시'), findsOneWidget);
     await tester.tap(find.byKey(const Key('community-switcher')));
     await tester.pumpAndSettle();
     expect(find.text('내 동네 (2/2)'), findsOneWidget);
@@ -177,7 +177,7 @@ void main() {
     await tester.tap(find.byKey(const Key('confirm-verify')));
     await tester.pumpAndSettle();
 
-    expect(find.text('군포시'), findsOneWidget);
+    expect(find.text('동네 이야기 - 군포시'), findsOneWidget);
     expect(find.text('아직 글이 없어요'), findsOneWidget);
     expect(find.text('글쓰기'), findsOneWidget);
   });

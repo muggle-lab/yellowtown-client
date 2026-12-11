@@ -243,11 +243,15 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  community.name,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
+                Flexible(
+                  child: Text(
+                    '동네 이야기 - ${community.name}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
                 const Icon(Icons.keyboard_arrow_down_rounded),
