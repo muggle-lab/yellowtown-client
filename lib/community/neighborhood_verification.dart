@@ -89,7 +89,7 @@ class CommunityServices {
   final SignIn signIn;
 }
 
-enum VerifyReason { write, add, replace }
+enum VerifyReason { write, add }
 
 /// Verifies the user's current location as a neighborhood.
 ///
@@ -226,7 +226,6 @@ class _VerifySheet extends StatelessWidget {
     final title = switch (reason) {
       VerifyReason.write => '글을 쓰려면 동네 인증이 필요해요',
       VerifyReason.add => '지금 위치로 동네를 인증할까요?',
-      VerifyReason.replace => '지금 위치로 동네를 바꿀까요?',
     };
     final message = elsewhere
         ? '지금 위치는 ${josa(area.fullName, '이라', '라')} ${wanted!.name}에는 글을 쓸 수 없어요. '

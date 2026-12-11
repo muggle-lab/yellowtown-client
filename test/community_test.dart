@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yellow_town/community/community_data.dart';
 import 'package:yellow_town/community/community_widgets.dart';
 
+import 'package:yellow_town/community/neighborhood_settings_sheet.dart';
 import 'package:yellow_town/community/neighborhood_stories.dart';
 import 'package:yellow_town/community/neighborhood_verification.dart';
 
@@ -139,7 +140,9 @@ void main() {
     expect(find.text('동네 이야기 - 군포시'), findsOneWidget);
     await tester.tap(find.byKey(const Key('community-switcher')));
     await tester.pumpAndSettle();
-    expect(find.text('내 동네 (2/2)'), findsOneWidget);
+    expect(find.text('내 동네 설정'), findsOneWidget);
+    expect(find.byKey(const Key('add-neighborhood')), findsNothing);
+    expect(find.textContaining('2곳을 모두 인증했어요'), findsOneWidget);
     await tester.tap(find.byKey(const Key('browse-communities')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('community-search')), '만안');
@@ -212,24 +215,64 @@ void main() {
     expect(find.byKey(const Key('community-search')), findsOneWidget);
   });
 
-  testWidgets('내 동네 관리에서 동네를 삭제한다', (tester) async {
+  testWidgets('내 동네 설정에서 동네를 바꿔 보고, 지우고, 다시 추가한다', (tester) async {
     final api = _api();
     await api.verify(
       const LocatedArea(community: _gunpo, district: null, dong: '산본동'),
     );
+    await api.verify(DemoCommunityApi(seed: false).demoArea);
     await _open(tester, api);
+    expect(find.text('동네 이야기 - 군포시'), findsOneWidget);
+
     await tester.tap(find.byKey(const Key('community-switcher')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('manage-neighborhoods')));
+    expect(
+      find.text('군포시 · ${DateTime.now().month}월 ${DateTime.now().day}일 인증'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('안양시 만안구 ·'), findsOneWidget);
+    expect(find.text('내 동네 설정이 무엇인가요?'), findsNothing);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NeighborhoodSettingsSheet),
+        matching: find.text('안양7동'),
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(find.textContaining('군포시 ·'), findsOneWidget);
-    expect(find.byKey(const Key('add-neighborhood')), findsOneWidget);
-    await tester.tap(find.byTooltip('산본동 삭제'));
+    expect(find.text('동네 이야기 - 안양시'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('community-switcher')));
     await tester.pumpAndSettle();
-    expect(find.text('산본동을 삭제할까요?'), findsOneWidget);
+    await tester.tap(find.byTooltip('안양7동 삭제'));
+    await tester.pumpAndSettle();
+    expect(find.text('안양7동을 삭제할까요?'), findsOneWidget);
     await tester.tap(find.text('삭제'));
     await tester.pumpAndSettle();
-    expect(await api.myNeighborhoods(), isEmpty);
-    expect(find.text('지금 위치로 동네 인증하기'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(NeighborhoodSettingsSheet),
+        matching: find.text('안양7동'),
+      ),
+      findsNothing,
+    );
+    expect(find.text('내 동네 설정'), findsOneWidget);
+    expect((await api.myNeighborhoods()).map((n) => n.dong), ['산본동']);
+
+    await tester.tap(find.byKey(const Key('add-neighborhood')));
+    await tester.pumpAndSettle();
+    expect(find.text('지금 위치로 동네를 인증할까요?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirm-verify')));
+    await tester.pumpAndSettle();
+    expect((await api.myNeighborhoods()).map((n) => n.dong), ['산본동', '안양7동']);
+    expect(find.byKey(const Key('verify-banner')), findsNothing);
+  });
+
+  testWidgets('인증 전 내 동네 설정은 근처 동네를 안내한다', (tester) async {
+    await _open(tester, _api());
+    await tester.tap(find.byKey(const Key('community-switcher')));
+    await tester.pumpAndSettle();
+    expect(find.text('아직 인증한 동네가 없어요'), findsOneWidget);
+    expect(find.text('지금 안양7동 근처를 보고 있어요.'), findsOneWidget);
+    expect(find.byKey(const Key('add-neighborhood')), findsOneWidget);
   });
 }

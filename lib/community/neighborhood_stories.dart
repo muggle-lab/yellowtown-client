@@ -6,7 +6,7 @@ import '../highlight_message.dart';
 import 'community_data.dart';
 import 'community_picker.dart';
 import 'community_widgets.dart';
-import 'my_neighborhoods.dart';
+import 'neighborhood_settings_sheet.dart';
 import 'neighborhood_verification.dart';
 import 'post_detail.dart';
 import 'post_editor.dart';
@@ -176,30 +176,28 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
     if (mounted) await _loadPosts();
   }
 
-  Future<void> _manage() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => MyNeighborhoodsScreen(services: widget.services),
+  Future<void> _showSettings() async {
+    final nearby = _here != null && _here!.community == _community;
+    final choice = await showAppSheet<Object>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => NeighborhoodSettingsSheet(
+        api: _api,
+        mine: _mine,
+        current: _community,
+        nearbyDong: _verifiedHere == null && nearby ? _here!.dong : null,
       ),
     );
     if (!mounted) return;
     await _reloadMine();
-  }
-
-  Future<void> _showSwitcher() async {
-    final choice = await showAppSheet<Object>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => _Switcher(mine: _mine, current: _community),
-    );
     if (!mounted) return;
     switch (choice) {
       case Community():
-        await _open(choice);
-      case _SwitcherAction.browse:
+        if (choice != _community) await _open(choice);
+      case NeighborhoodSettingsAction.add:
+        await _verify(VerifyReason.add);
+      case NeighborhoodSettingsAction.browse:
         await _browse();
-      case _SwitcherAction.manage:
-        await _manage();
     }
   }
 
@@ -237,7 +235,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
         title: InkWell(
           key: const Key('community-switcher'),
           borderRadius: BorderRadius.circular(8),
-          onTap: _showSwitcher,
+          onTap: _showSettings,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
             child: Row(
@@ -497,87 +495,6 @@ class _PostTile extends StatelessWidget {
                 ),
               ),
             ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-enum _SwitcherAction { browse, manage }
-
-class _Switcher extends StatelessWidget {
-  const _Switcher({required this.mine, required this.current});
-  final List<Neighborhood> mine;
-  final Community? current;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    Widget row({
-      required IconData icon,
-      required String title,
-      String? subtitle,
-      Widget? trailing,
-      required Object result,
-      Key? key,
-    }) => ListTile(
-      key: key,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-      leading: Icon(icon),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-      subtitle: subtitle == null ? null : Text(subtitle),
-      trailing: trailing,
-      onTap: () => Navigator.pop(context, result),
-    );
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-              child: Text(
-                '내 동네 (${mine.length}/$maxNeighborhoods)',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: muted,
-                ),
-              ),
-            ),
-            if (mine.isEmpty)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 8, 20, 12),
-                child: Text('아직 인증한 동네가 없어요.'),
-              ),
-            for (final n in mine)
-              row(
-                icon: Icons.location_on_rounded,
-                title: n.community.name,
-                subtitle: n.dong,
-                trailing: n.community == current
-                    ? const Icon(Icons.check_rounded, color: yellowText)
-                    : null,
-                result: n.community,
-              ),
-            const Divider(height: 16),
-            row(
-              key: const Key('browse-communities'),
-              icon: Icons.visibility_outlined,
-              title: '다른 동네 둘러보기',
-              subtitle: '이사 갈 동네를 미리 볼 수 있어요',
-              result: _SwitcherAction.browse,
-            ),
-            row(
-              key: const Key('manage-neighborhoods'),
-              icon: Icons.settings_outlined,
-              title: '내 동네 관리',
-              result: _SwitcherAction.manage,
-            ),
-            const SizedBox(height: 8),
           ],
         ),
       ),
