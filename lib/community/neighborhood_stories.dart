@@ -128,6 +128,14 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
     await _open(picked);
   }
 
+  /// Opens [community] from anywhere above the feed, e.g. a post's
+  /// comment box, closing those screens first.
+  Future<void> _goTo(Community community) async {
+    final feed = ModalRoute.of(context);
+    Navigator.of(context).popUntil((route) => route == feed);
+    await _open(community);
+  }
+
   bool _locatingHere = false;
 
   /// Finds the community the user stands in, without asking anything, so
@@ -165,7 +173,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
       reason: reason,
       wanted: forScreen ? shown : null,
       onBrowse: _browse,
-      onGoTo: _open,
+      onGoTo: _goTo,
       onLocated: (area) {
         if (mounted) setState(() => _here = area);
       },
@@ -314,16 +322,22 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
           ),
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('write-post'),
-        heroTag: 'write-post',
-        backgroundColor: brandYellow,
-        foregroundColor: onBrandYellow,
-        shape: const StadiumBorder(),
-        onPressed: _write,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('글쓰기', style: TextStyle(fontWeight: FontWeight.w800)),
-      ),
+      // 지금 위치가 다른 시라 여기서는 인증할 수 없으면 글쓰기 버튼을 숨긴다.
+      floatingActionButton: verified == null && elsewhere
+          ? null
+          : FloatingActionButton.extended(
+              key: const Key('write-post'),
+              heroTag: 'write-post',
+              backgroundColor: brandYellow,
+              foregroundColor: onBrandYellow,
+              shape: const StadiumBorder(),
+              onPressed: _write,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text(
+                '글쓰기',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
       body: RefreshIndicator(
         onRefresh: _loadPosts,
         child: CustomScrollView(

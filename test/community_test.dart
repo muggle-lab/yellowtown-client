@@ -191,13 +191,19 @@ void main() {
       ),
       findsNothing,
     );
+    expect(find.byKey(const Key('write-post')), findsNothing);
 
-    await tester.tap(find.byKey(const Key('write-post')));
+    // 글 상세의 공감에서도 같은 안내가 뜨고, 이동하면 상세를 닫고 피드로 간다.
+    await tester.tap(find.text('병설유치원 2027 추첨 결과 나왔나요?'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('like-post')));
+    await tester.pumpAndSettle();
+    expect(find.text('안양시는 지금 인증할 수 없어요'), findsOneWidget);
     await tester.tap(find.byKey(const Key('go-to-here')));
     await tester.pumpAndSettle();
     expect(find.text('동네 이야기 - 군포시'), findsOneWidget);
     expect(find.text('산본동 근처예요'), findsOneWidget);
+    expect(find.byKey(const Key('write-post')), findsOneWidget);
     expect(await api.myNeighborhoods(), isEmpty);
   });
 
@@ -218,6 +224,7 @@ void main() {
     expect(find.text('둘러보기'), findsOneWidget);
     expect(find.text('의왕시를 둘러보는 중이에요'), findsOneWidget);
     expect(find.text('지금 위치는 안양7동이라 의왕시에는 글을 쓸 수 없어요.'), findsOneWidget);
+    expect(find.byKey(const Key('write-post')), findsNothing);
     expect(
       find.descendant(
         of: find.byKey(const Key('verify-banner')),
