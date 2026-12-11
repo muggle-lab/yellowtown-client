@@ -426,7 +426,7 @@ void main() {
     expect(find.text('동네 이야기 - 안양시'), findsOneWidget);
   });
 
-  testWidgets('질문 카드 테두리는 돌고, 동작 줄이기면 멈춘다', (tester) async {
+  testWidgets('질문 카드 테두리는 동작 줄이기 설정에서도 계속 돈다', (tester) async {
     StoriesEntryCard.animateBorder = true;
     addTearDown(() => StoriesEntryCard.animateBorder = false);
     Widget card({bool still = false}) => MaterialApp(
@@ -443,7 +443,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(tester.hasRunningAnimations, isTrue);
     await tester.pumpWidget(card(still: true));
-    await tester.pump();
-    expect(tester.hasRunningAnimations, isFalse);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpWidget(const SizedBox());
   });
 }

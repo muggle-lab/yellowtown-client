@@ -71,6 +71,7 @@ class _StoriesEntryCardState extends State<StoriesEntryCard>
   @override
   void initState() {
     super.initState();
+    if (_orbiting) _orbit.repeat();
     if (_order.length > 1) {
       _timer = Timer.periodic(widget.interval, (_) {
         if (mounted) setState(() => _index = (_index + 1) % _order.length);
@@ -78,19 +79,8 @@ class _StoriesEntryCardState extends State<StoriesEntryCard>
     }
   }
 
-  bool get _orbiting =>
-      StoriesEntryCard.animateBorder &&
-      !MediaQuery.disableAnimationsOf(context);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_orbiting) {
-      if (!_orbit.isAnimating) _orbit.repeat();
-    } else {
-      _orbit.stop();
-    }
-  }
+  // 테두리를 도는 조각은 기기의 동작 줄이기 설정과 상관없이 항상 돈다(2026-12-11 결정).
+  bool get _orbiting => StoriesEntryCard.animateBorder;
 
   @override
   void dispose() {
@@ -117,7 +107,7 @@ class _StoriesEntryCardState extends State<StoriesEntryCard>
     return Semantics(
       container: true,
       label: '동네 이야기. ${_current.text}',
-      // 노란 조각이 카드 테두리를 따라 돈다. 동작 줄이기면 테두리 전체를 칠한다.
+      // 노란 조각이 카드 테두리를 따라 돈다.
       child: CustomPaint(
         foregroundPainter: _OrbitBorderPainter(
           progress: _orbit,
