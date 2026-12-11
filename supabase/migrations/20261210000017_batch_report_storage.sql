@@ -3,7 +3,10 @@
 -- Supabase Storage는 HTML을 text/plain + sandbox로 내려주므로 화면(HTML)은 별도 정적 호스팅에 두고
 -- ?d=YYYY-MM-DD 로 그날 JSON을 불러와 그린다. 화면 주소는 private.batch_report_settings('viewer_url').
 -- 업로드 키는 vault 'yellowtown_storage_secret_key'. 업로드가 실패해도 Slack 리포트는 링크 없이 그대로 보낸다.
--- 버킷 생성: insert into storage.buckets(id, name, public) values ('batch-reports','batch-reports',true);
+
+-- 운영에는 처음에 수동으로 만들었다. 새 환경에서도 같은 상태가 되도록 마이그레이션에 포함한다.
+insert into storage.buckets(id, name, public) values ('batch-reports','batch-reports',true)
+on conflict (id) do nothing;
 
 create table private.batch_report_settings (key text primary key, value text not null);
 revoke all on private.batch_report_settings from public, anon, authenticated;
