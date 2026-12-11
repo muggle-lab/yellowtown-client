@@ -72,6 +72,23 @@ class Institution {
 
   String get fullAddress => isExample ? '안양시 만안구 $address' : address;
 
+  /// 주소 앞부분의 시·군·구 단위 (예: '경기도 안양시 만안구 전파로 27' → '안양시 만안구').
+  /// 도 아래에 시가 오면 도는 생략하고, 군이나 특별·광역시는 그대로 둔다.
+  String get region {
+    final parts = fullAddress.trim().split(RegExp(r'\s+'));
+    final units = <String>[];
+    for (final part in parts) {
+      if (!RegExp(r'[가-힣](?:도|시|군|구)$').hasMatch(part)) break;
+      units.add(part);
+    }
+    if (units.length > 1 &&
+        units.first.endsWith('도') &&
+        units[1].endsWith('시')) {
+      units.removeAt(0);
+    }
+    return units.join(' ');
+  }
+
   String get source =>
       '교육부 · 유치원알리미 (${timing.substring(0, 4)}년 ${timing.substring(4)}차)';
 }
