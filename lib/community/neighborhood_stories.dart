@@ -289,55 +289,60 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: _loadPosts,
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 96),
-          children: [
-            if (verified == null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: NoticeCard(
-                  key: const Key('verify-banner'),
-                  icon: Icons.location_on_rounded,
-                  title: nearby
-                      ? '${_here!.dong} 근처예요'
-                      : '${josa(community.name, '을', '를')} 둘러보는 중이에요',
-                  message: nearby
-                      ? '인증하면 글과 댓글을 쓸 수 있어요.'
-                      : '이 동네에 있다면 인증하고 글을 쓸 수 있어요.',
-                  action: '인증',
-                  onTap: () => _verify(VerifyReason.add),
-                ),
-              )
-            else
-              const SizedBox(height: 6),
-            PillRow(
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverList.list(
               children: [
-                Pill(
-                  label: '전체',
-                  selected: _district == null && _topic == null,
-                  onTap: () => setState(() {
-                    _district = null;
-                    _topic = null;
-                  }),
-                ),
-                if (community.hasDistricts)
-                  for (final d in community.districts)
-                    Pill(
-                      label: d,
-                      selected: _district == d,
-                      onTap: () =>
-                          setState(() => _district = _district == d ? null : d),
+                if (verified == null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                    child: NoticeCard(
+                      key: const Key('verify-banner'),
+                      icon: Icons.location_on_rounded,
+                      title: nearby
+                          ? '${_here!.dong} 근처예요'
+                          : '${josa(community.name, '을', '를')} 둘러보는 중이에요',
+                      message: nearby
+                          ? '인증하면 글과 댓글을 쓸 수 있어요.'
+                          : '이 동네에 있다면 인증하고 글을 쓸 수 있어요.',
+                      action: '인증',
+                      onTap: () => _verify(VerifyReason.add),
                     ),
-                for (final t in postTopics)
-                  Pill(
-                    label: t,
-                    selected: _topic == t,
-                    onTap: () =>
-                        setState(() => _topic = _topic == t ? null : t),
-                  ),
+                  )
+                else
+                  const SizedBox(height: 6),
+                PillRow(
+                  children: [
+                    Pill(
+                      label: '전체',
+                      selected: _district == null && _topic == null,
+                      onTap: () => setState(() {
+                        _district = null;
+                        _topic = null;
+                      }),
+                    ),
+                    if (community.hasDistricts)
+                      for (final d in community.districts)
+                        Pill(
+                          label: d,
+                          selected: _district == d,
+                          onTap: () => setState(
+                            () => _district = _district == d ? null : d,
+                          ),
+                        ),
+                    for (final t in postTopics)
+                      Pill(
+                        label: t,
+                        selected: _topic == t,
+                        onTap: () =>
+                            setState(() => _topic = _topic == t ? null : t),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
               ],
             ),
-            const SizedBox(height: 8),
             ..._feed(),
           ],
         ),
@@ -345,13 +350,23 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
     );
   }
 
+  /// Fills the space under the filters and centers [child] in it, above
+  /// the 글쓰기 button.
+  Widget _centered(Widget child) => SliverFillRemaining(
+    hasScrollBody: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
+      child: Center(child: child),
+    ),
+  );
+
   List<Widget> _feed() {
     final posts = _posts;
     if (_postsFailed) {
       return [
-        Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
+        _centered(
+          Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               const Text('글을 불러오지 못했어요.'),
               TextButton(onPressed: _loadPosts, child: const Text('다시 시도')),
@@ -361,12 +376,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
       ];
     }
     if (posts == null) {
-      return const [
-        Padding(
-          padding: EdgeInsets.all(48),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      ];
+      return [_centered(const CircularProgressIndicator())];
     }
     final shown = posts
         .where(
@@ -376,10 +386,9 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
         )
         .toList();
     if (shown.isEmpty) {
-      return const [
-        Padding(
-          padding: EdgeInsets.symmetric(vertical: 64, horizontal: 24),
-          child: HighlightMessage(
+      return [
+        _centered(
+          const HighlightMessage(
             highlight: '아직 글이 없어요',
             message: '첫 이야기를 남겨 보세요',
           ),
@@ -387,8 +396,15 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
       ];
     }
     return [
-      for (final post in shown)
-        _PostTile(post: post, onTap: () => _openPost(post)),
+      SliverPadding(
+        padding: const EdgeInsets.only(bottom: 96),
+        sliver: SliverList.list(
+          children: [
+            for (final post in shown)
+              _PostTile(post: post, onTap: () => _openPost(post)),
+          ],
+        ),
+      ),
     ];
   }
 }
