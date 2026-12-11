@@ -20,6 +20,7 @@ iOS와 Android의 카카오 로그인은 공식 SDK로 카카오톡을 열고, �
 - 데이터는 [seed.sql](seed.sql)(안양시 유치원 62곳과 추가모집)이다. `python3 tool/build_dev_seed.py`로 운영의 공개 기관 정보만 다시 뽑고 `supabase db query --remote=hlygonavhxobsprxridh --yes -f supabase/seed.sql`로 넣는다.
 - pg_cron 작업은 모두 꺼 두었고 Vault 시크릿은 없다. 외부 API 수집과 Slack 알림은 dev에서 돌지 않는다. 필요하면 함수를 직접 한 번 실행한다.
 - Edge Function `delete-account`를 배포해 두었다.
+- Auth의 Apple·Kakao 공급자는 운영과 같은 Client ID·secret을 쓴다(2026-12-11 운영 설정을 복사). iOS의 Apple 로그인과 iOS·Android의 카카오 로그인은 네이티브 ID 토큰을 교환하므로 콘솔에 dev 주소를 등록할 필요가 없다. Redirect URL은 `com.mugglelab.yellowtown://login-callback`과 dev 콜백이다. 운영의 Apple secret을 갱신하면 dev에도 같이 넣는다.
 
 ## 전국 유치원 기본정보 수집
 
