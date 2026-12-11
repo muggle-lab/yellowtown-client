@@ -125,21 +125,32 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
     if (picked != null && mounted) await _open(picked);
   }
 
-  /// Verifies the current location. Moves to the verified community when
-  /// it differs from the one on screen and then returns null.
-  Future<Neighborhood?> _verify(VerifyReason reason) async {
-    final wanted = _community;
+  /// Verifies the current location.
+  ///
+  /// With [forScreen], only the community on screen can be verified: when
+  /// the user stands elsewhere a sheet says so and may open their own
+  /// community, without verifying. Without it (동네 추가) the current
+  /// location is verified wherever it is and the feed moves there.
+  Future<Neighborhood?> _verify(
+    VerifyReason reason, {
+    bool forScreen = true,
+  }) async {
+    final shown = _community;
     final verified = await verifyCurrentLocation(
       context,
       widget.services,
       reason: reason,
-      wanted: wanted,
+      wanted: forScreen ? shown : null,
       onBrowse: _browse,
+      onGoTo: _open,
+      onLocated: (area) {
+        if (mounted) setState(() => _here = area);
+      },
     );
     if (verified == null || !mounted) return null;
     await _reloadMine();
     if (!mounted) return null;
-    if (verified.community != wanted) {
+    if (verified.community != shown) {
       await _open(verified.community);
       return null;
     }
@@ -195,7 +206,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
       case Community():
         if (choice != _community) await _open(choice);
       case NeighborhoodSettingsAction.add:
-        await _verify(VerifyReason.add);
+        await _verify(VerifyReason.add, forScreen: false);
       case NeighborhoodSettingsAction.browse:
         await _browse();
     }
@@ -223,6 +234,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
     }
     final verified = _verifiedHere;
     final nearby = _here?.community == community;
+    final elsewhere = _here != null && !nearby;
     final tag = verified != null
         ? null
         : nearby
@@ -301,15 +313,21 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                     child: NoticeCard(
                       key: const Key('verify-banner'),
-                      icon: Icons.location_on_rounded,
+                      icon: nearby
+                          ? Icons.location_on_rounded
+                          : Icons.visibility_outlined,
                       title: nearby
                           ? '${_here!.dong} 근처예요'
                           : '${josa(community.name, '을', '를')} 둘러보는 중이에요',
                       message: nearby
                           ? '인증하면 글과 댓글을 쓸 수 있어요.'
+                          : elsewhere
+                          ? '지금 위치는 ${josa(_here!.dong, '이라', '라')} '
+                                '${community.name}에는 글을 쓸 수 없어요.'
                           : '이 동네에 있다면 인증하고 글을 쓸 수 있어요.',
-                      action: '인증',
-                      onTap: () => _verify(VerifyReason.add),
+                      // 지금 위치가 다른 시면 여기서는 인증할 수 없으므로 버튼을 두지 않는다.
+                      action: elsewhere ? null : '인증',
+                      onTap: elsewhere ? null : () => _verify(VerifyReason.add),
                     ),
                   )
                 else

@@ -93,9 +93,11 @@ enum VerifyReason { write, add }
 
 /// Verifies the user's current location as a neighborhood.
 ///
-/// [wanted] is the community the user tried to write in; the sheet explains
-/// when the current location belongs to another one. [onBrowse] runs when
-/// the user picks "다른 동네 둘러보기" from the unmapped-area sheet.
+/// [wanted] is the community on screen. When the current location belongs
+/// to another community, nothing is verified: a sheet says so and
+/// [onGoTo] runs if the user chooses to open the community they are in.
+/// [onLocated] receives every successful lookup. [onBrowse] runs when the
+/// user picks "다른 동네 둘러보기" from the unmapped-area sheet.
 /// Returns the verified neighborhood, or null when the user stopped.
 Future<Neighborhood?> verifyCurrentLocation(
   BuildContext context,
@@ -104,6 +106,8 @@ Future<Neighborhood?> verifyCurrentLocation(
   Community? wanted,
   Neighborhood? replacing,
   VoidCallback? onBrowse,
+  ValueChanged<Community>? onGoTo,
+  ValueChanged<LocatedArea>? onLocated,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   if (!await services.signIn(context) || !context.mounted) return null;
@@ -138,6 +142,16 @@ Future<Neighborhood?> verifyCurrentLocation(
           }
           return null;
         case LocatedArea():
+          onLocated?.call(area);
+          if (wanted != null && wanted != area.community) {
+            final go = await showCannotVerifyHereSheet(
+              context,
+              here: area,
+              wanted: wanted,
+            );
+            if (go == true) onGoTo?.call(area.community);
+            return null;
+          }
           return _confirmAndVerify(
             context,
             services,
@@ -222,22 +236,18 @@ class _VerifySheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final elsewhere = wanted != null && wanted != area.community;
     final title = switch (reason) {
       VerifyReason.write => '글을 쓰려면 동네 인증이 필요해요',
       VerifyReason.add => '지금 위치로 동네를 인증할까요?',
     };
-    final message = elsewhere
-        ? '지금 위치는 ${josa(area.fullName, '이라', '라')} ${wanted!.name}에는 글을 쓸 수 없어요. '
-              '${josa(area.dong, '으로', '로')} 인증하면 ${area.community.name} 커뮤니티로 이동해요.'
-        : replacing != null && replacing!.dong != area.dong
+    final message = replacing != null && replacing!.dong != area.dong
         ? '지금 위치는 ${josa(area.fullName, '이에요', '예요')}. '
               '${replacing!.dong} 대신 ${josa(area.dong, '을', '를')} 내 동네로 인증해요.'
         : '지금 위치는 ${josa(area.fullName, '이에요', '예요')}. '
               '인증하면 ${area.community.name} 커뮤니티에 글을 쓸 수 있어요.';
     final action = full
         ? '동네 바꾸고 인증하기'
-        : reason == VerifyReason.write && !elsewhere
+        : reason == VerifyReason.write
         ? '${josa(area.dong, '으로', '로')} 인증하고 글쓰기'
         : '${josa(area.dong, '으로', '로')} 인증하기';
     return SafeArea(
@@ -467,4 +477,121 @@ Future<bool?> showUnmappedAreaSheet(
       ),
     ),
   ),
+);
+
+/// The user is browsing [wanted] but stands in [here]'s community, so
+/// verification cannot happen here. Returns true to open [here]'s
+/// community instead (without verifying).
+Future<bool?> showCannotVerifyHereSheet(
+  BuildContext context, {
+  required LocatedArea here,
+  required Community wanted,
+}) => showAppSheet<bool>(
+  context: context,
+  isScrollControlled: true,
+  builder: (ctx) {
+    final colors = Theme.of(ctx).colorScheme;
+    Widget box(
+      String label,
+      String title,
+      String sub, {
+      bool here = false,
+    }) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: here ? noticeBackground : colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: here ? noticeAccent : const Color(0xff596577),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              title,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+            Text(
+              sub,
+              style: const TextStyle(fontSize: 13, color: Color(0xff596577)),
+            ),
+          ],
+        ),
+      ),
+    );
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${josa(wanted.name, '은', '는')} 지금 인증할 수 없어요',
+              style: Theme.of(ctx).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '동네 인증은 지금 있는 곳으로만 할 수 있어요. '
+              '${wanted.name}에 있을 때 다시 시도해 주세요.',
+              style: const TextStyle(fontSize: 15, height: 1.5),
+            ),
+            const SizedBox(height: 16),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  box(
+                    '지금 위치',
+                    here.dong,
+                    [here.community.name, ?here.district].join(' '),
+                    here: true,
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                    child: Icon(Icons.close_rounded, color: Color(0xffc0453a)),
+                  ),
+                  box('보고 있는 동네', wanted.name, wanted.province),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              key: const Key('keep-browsing'),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('계속 둘러보기'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              key: const Key('go-to-here'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                foregroundColor: colors.onSurface,
+                side: BorderSide(color: colors.outlineVariant, width: 1.5),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                textStyle: const TextStyle(
+                  fontFamily: 'WantedSans',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text('${here.community.name} 동네 이야기로 가기'),
+            ),
+          ],
+        ),
+      ),
+    );
+  },
 );
