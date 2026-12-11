@@ -12,6 +12,15 @@ iOS의 Apple 로그인은 시스템 인증 창을 사용한다. Apple Developer�
 
 iOS와 Android의 카카오 로그인은 공식 SDK로 카카오톡을 열고, 카카오톡이 없으면 카카오계정 인증을 사용한다. 카카오디벨로퍼스에서 카카오 로그인과 OpenID Connect를 켜고 네이티브 앱 키에 iOS 번들 ID와 Android 패키지명 `com.mugglelab.yellowtown`, 배포 서명 키 해시를 등록한다. Supabase Auth의 Kakao 공급자 Client IDs에는 브라우저용 REST API 키를 첫 번째로 유지하고 네이티브 앱 키도 추가한다. 앱은 발급받은 ID 토큰을 Supabase 세션으로 교환한다.
 
+## dev 프로젝트
+
+개발·검증용으로 같은 조직의 `yellowtown-dev`(`hlygonavhxobsprxridh`, 서울, 무료 플랜)를 쓴다. [대시보드](https://supabase.com/dashboard/project/hlygonavhxobsprxridh)
+
+- 스키마는 `migrations/`를 그대로 적용한다. 2026-12-11에 빈 DB에서 전체를 재생해 운영과 테이블·함수·정책·크론·권한이 같은 것을 확인했다.
+- 데이터는 [seed.sql](seed.sql)(안양시 유치원 62곳과 추가모집)이다. `python3 tool/build_dev_seed.py`로 운영의 공개 기관 정보만 다시 뽑고 `supabase db query --remote=hlygonavhxobsprxridh --yes -f supabase/seed.sql`로 넣는다.
+- pg_cron 작업은 모두 꺼 두었고 Vault 시크릿은 없다. 외부 API 수집과 Slack 알림은 dev에서 돌지 않는다. 필요하면 함수를 직접 한 번 실행한다.
+- Edge Function `delete-account`를 배포해 두었다.
+
 ## 전국 유치원 기본정보 수집
 
 운영 Supabase의 `yellowtown-kindergarten-sync` 작업은 한국 시간 00:00~05:59에 매분 실행됩니다. 매번 갱신 시각이 지난 시군구 하나를 선택합니다. 첫 수집을 마치면 다음 수집일을 분산하고 이후 7일 간격으로 갱신합니다. 공시 차수는 유치원알리미의 공식 목록에서 하루 한 번 확인하고 기본현황 API의 모든 페이지를 읽습니다.

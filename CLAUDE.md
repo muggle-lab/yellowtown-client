@@ -15,11 +15,20 @@ main에는 머지 커밋을 만들지 않는다. 작업 커밋만 선형으로 �
 
 ## Supabase 접근
 
-운영 프로젝트는 `zykviymtkudfsxogtfez`(서울)이고, 이 머신에서 CLI와 MCP로 접근할 수 있다. "접근할 수 없다"고 판단하기 전에 아래를 먼저 쓴다.
+이 머신에서 CLI와 MCP로 접근할 수 있다. "접근할 수 없다"고 판단하기 전에 아래를 먼저 쓴다.
 
-- CLI: `~/.local/bin/supabase`(로그인됨). 레포에서 `supabase link --project-ref zykviymtkudfsxogtfez` 후 `--remote`를 붙인다.
-  - 조회: `supabase db query --remote --read-only "<sql>"`
-  - 마이그레이션 대조: `supabase migration list --remote`
-  - 운영 DB에 쓰는 명령(`db push`, `migration repair`, 쓰기 SQL)은 `--yes`가 필요하다. 사용자 승인을 받은 뒤에만 붙인다.
-- MCP: 사용자 범위 `supabase` 서버(project_ref 고정). OAuth를 쓰지 않고 `headersHelper`(`~/.local/bin/supabase-mcp-headers`)가 CLI 로그인 토큰을 키체인에서 읽어 인증한다. 연결이 안 되면 `supabase projects list`로 CLI 로그인부터 확인한다. 쓰기 도구(`apply_migration`, `execute_sql`의 쓰기 등)는 CLI와 같이 사용자 승인 후에만 쓴다.
+| 환경 | 프로젝트 | ref |
+|---|---|---|
+| prod | yellowtown | `zykviymtkudfsxogtfez` |
+| dev | yellowtown-dev | `hlygonavhxobsprxridh` |
+
+- CLI: `~/.local/bin/supabase`(로그인됨). 대상은 항상 `--remote=<ref>`로 명시한다. `link` 상태는 워크트리마다 달라서 맨 `--remote`에 기대지 않는다.
+  - 조회: `supabase db query --remote=<ref> --read-only "<sql>"`
+  - 마이그레이션 대조: `supabase migration list --remote=<ref>`
+  - 쓰기 명령(`db push`, `migration repair`, 쓰기 SQL, `functions deploy`)은 `--yes`가 필요하다. dev는 바로 써도 된다. prod는 사용자 승인을 받은 뒤에만 붙인다.
+  - dev DB 비밀번호는 키체인 `yellowtown-dev db`에 있다: `-p "$(security find-generic-password -s 'yellowtown-dev db' -a postgres -w)"`
+- MCP: 사용자 범위 `supabase` 서버. **prod에 고정**되어 있으므로 dev 작업은 CLI로 한다. OAuth를 쓰지 않고 `headersHelper`(`~/.local/bin/supabase-mcp-headers`)가 CLI 로그인 토큰을 키체인에서 읽어 인증한다. 연결이 안 되면 `supabase projects list`로 CLI 로그인부터 확인한다. 쓰기 도구(`apply_migration`, `execute_sql`의 쓰기 등)는 CLI와 같이 사용자 승인 후에만 쓴다.
 - 스키마 변경은 `supabase migration new <이름>`으로 `supabase/migrations/`에 만든다. 파일 버전은 운영 `supabase_migrations.schema_migrations` 기록과 일치한다.
+- 스키마 변경 순서: dev에 `db push` → 앱을 dev로 확인 → main 반영 → 승인 후 prod에 `db push`.
+- dev의 pg_cron 작업은 모두 꺼져 있다(`active = false`). 마이그레이션이 새 작업을 등록하면 dev에서 다시 꺼 둔다. Vault 시크릿도 dev에는 없다.
+- dev 데이터는 `supabase/seed.sql`(안양시 유치원·추가모집, `tool/build_dev_seed.py`로 생성)이다. 사용자 데이터는 prod에서 가져오지 않는다.
