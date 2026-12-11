@@ -661,7 +661,16 @@ class _MapHomeState extends State<MapHome>
                   right: 0,
                   child: SafeArea(
                     bottom: false,
-                    minimum: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                    // 가로 모드는 상단 safe area가 0이라 검색창이 화면 끝에
+                    // 붙으므로 공지 화면 내비바와 같은 16pt를 확보한다.
+                    minimum: EdgeInsets.fromLTRB(
+                      16,
+                      MediaQuery.orientationOf(context) == Orientation.landscape
+                          ? 16
+                          : 0,
+                      16,
+                      0,
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Column(

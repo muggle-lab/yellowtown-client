@@ -232,6 +232,12 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
       child: Scaffold(
         backgroundColor: colors.surface,
         body: SafeArea(
+          // 가로 모드는 상단 safe area가 0이라 지도 화면과 같은 16pt를 확보한다.
+          minimum: EdgeInsets.only(
+            top: MediaQuery.orientationOf(context) == Orientation.landscape
+                ? 16
+                : 0,
+          ),
           child: Column(
             children: [
               Padding(
@@ -271,7 +277,36 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                 ),
               ),
               Expanded(
-                child: query.isEmpty
+                child: query.isEmpty && _recent.isEmpty
+                    // 기록이 없으면 안내 문구를 남은 영역의 세로 중앙에 둔다.
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                            child: Text(
+                              '최근 검색',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const Expanded(
+                            child: Center(
+                              child: SingleChildScrollView(
+                                padding: EdgeInsets.all(16),
+                                keyboardDismissBehavior:
+                                    ScrollViewKeyboardDismissBehavior.onDrag,
+                                child: HighlightMessage(
+                                  highlight: '최근 검색어가 없어요.',
+                                  message: '유치원 이름이나 동네로\n검색해 보세요.',
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : query.isEmpty
                     ? ListView(
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                         keyboardDismissBehavior:
@@ -293,14 +328,6 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                                 ),
                             ],
                           ),
-                          if (_recent.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 120),
-                              child: HighlightMessage(
-                                highlight: '최근 검색어가 없어요.',
-                                message: '유치원 이름이나 동네로\n검색해 보세요.',
-                              ),
-                            ),
                           for (final entry in _recent)
                             ListTile(
                               contentPadding: EdgeInsets.zero,

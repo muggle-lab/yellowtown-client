@@ -165,73 +165,81 @@ class _NoticeDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final link = row['link'] as String?;
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        systemOverlayStyle: SystemUiOverlayStyle.dark,
-        centerTitle: false,
-        titleSpacing: 8,
-        title: Text(
-          row['title'] as String,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 17,
-            height: 1.2,
-            fontWeight: FontWeight.w600,
-            color: Colors.black87,
+    // 가로 모드에서는 상단 safe area가 0이라 내비바가 화면 끝에 붙는다.
+    // 이때만 상단 여백을 넣어 Scaffold가 내비바를 그만큼 내려 그리게 한다.
+    final media = MediaQuery.of(context);
+    final landscapeTopGap =
+        media.orientation == Orientation.landscape && media.padding.top == 0;
+    return MediaQuery(
+      data: landscapeTopGap
+          ? media.copyWith(
+              padding: media.padding.copyWith(top: 16),
+              viewPadding: media.viewPadding.copyWith(top: 16),
+            )
+          : media,
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          foregroundColor: Colors.black87,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          systemOverlayStyle: SystemUiOverlayStyle.dark,
+          centerTitle: false,
+          titleSpacing: 8,
+          title: Text(
+            row['title'] as String,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 17,
+              height: 1.2,
+              fontWeight: FontWeight.w600,
+              color: Colors.black87,
+            ),
           ),
         ),
-      ),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-                    children: [
-                      SelectableText(
-                        row['body'] as String,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          height: 1.65,
-                        ),
-                      ),
-                      if (row['source_url'] case final String source)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 16),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton(
-                              onPressed: () => _openGuide(context, source),
-                              child: Text('공식 출처 · ${row['source_name']}'),
-                            ),
+        // 하단은 safe area와 버튼 여백을 더하지 않고 둘 중 큰 값만 쓴다.
+        body: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.only(bottom: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+                  children: [
+                    SelectableText(
+                      row['body'] as String,
+                      style: theme.textTheme.bodyLarge?.copyWith(height: 1.65),
+                    ),
+                    if (row['source_url'] case final String source)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            onPressed: () => _openGuide(context, source),
+                            child: Text('공식 출처 · ${row['source_name']}'),
                           ),
                         ),
-                    ],
+                      ),
+                  ],
+                ),
+              ),
+              if (link != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    onPressed: () => _openGuide(context, link),
+                    child: Text(row['button_label'] as String? ?? '관련 링크 열기'),
                   ),
                 ),
-                if (link != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                      ),
-                      onPressed: () => _openGuide(context, link),
-                      child: Text(row['button_label'] as String? ?? '관련 링크 열기'),
-                    ),
-                  ),
-              ],
-            ),
+            ],
           ),
         ),
       ),

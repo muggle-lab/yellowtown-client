@@ -169,103 +169,116 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        elevation: 0,
-        leading: const CloseButton(),
-      ),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: LayoutBuilder(
-              builder: (context, bounds) => SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: (bounds.maxHeight - 24).clamp(
-                      0,
-                      double.infinity,
-                    ),
-                  ),
-                  child: IntrinsicHeight(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Spacer(),
-                        Center(
-                          child: RawGestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            gestures: {
-                              LongPressGestureRecognizer:
-                                  GestureRecognizerFactoryWithHandlers<
-                                    LongPressGestureRecognizer
-                                  >(
-                                    () => LongPressGestureRecognizer(
-                                      duration: const Duration(seconds: 3),
-                                    ),
-                                    (recognizer) =>
-                                        recognizer.onLongPress = openEmailLogin,
+    // 상태 표시줄이 오른쪽 위에만 있는 큰 화면(iPhone Duo 펼침 등)은
+    // 상단 여백이 일반 iPhone(최대 약 62pt)보다 크다. 이때는 비어 있는
+    // 왼쪽 위 구석에 닫기 버튼을 상태 표시줄과 같은 높이로 둔다.
+    final topInset = MediaQuery.viewPaddingOf(context).top;
+    final statusOnRightOnly = topInset > 70;
+    // 가로 모드는 상단 safe area가 0이라 닫기 버튼이 화면 끝에 붙는다.
+    // 공지 화면과 같이 16pt 여백을 넣어 내비바를 내려 그린다.
+    final media = MediaQuery.of(context);
+    final landscapeTopGap =
+        media.orientation == Orientation.landscape && media.padding.top == 0;
+    return MediaQuery(
+      data: landscapeTopGap
+          ? media.copyWith(
+              padding: media.padding.copyWith(top: 16),
+              viewPadding: media.viewPadding.copyWith(top: 16),
+            )
+          : media,
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: Theme.of(context).colorScheme.surface,
+          elevation: 0,
+          primary: !statusOnRightOnly,
+          toolbarHeight: statusOnRightOnly ? topInset : null,
+          leading: const CloseButton(),
+        ),
+        // 하단은 safe area와 여백을 더하지 않고 둘 중 큰 값만 쓴다(공지 화면과 동일).
+        body: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.only(bottom: 16),
+          child: LayoutBuilder(
+            builder: (context, bounds) => SingleChildScrollView(
+              // 좌우 여백은 다른 화면 콘텐츠와 같은 20pt로 맞춘다.
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: bounds.maxHeight),
+                child: IntrinsicHeight(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Spacer(),
+                      Center(
+                        child: RawGestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          gestures: {
+                            LongPressGestureRecognizer:
+                                GestureRecognizerFactoryWithHandlers<
+                                  LongPressGestureRecognizer
+                                >(
+                                  () => LongPressGestureRecognizer(
+                                    duration: const Duration(seconds: 3),
                                   ),
-                            },
-                            child: Column(
-                              children: [
-                                Image.asset(
-                                  'assets/login-house.png',
-                                  width: 96,
-                                  height: 96,
-                                  excludeFromSemantics: true,
+                                  (recognizer) =>
+                                      recognizer.onLongPress = openEmailLogin,
                                 ),
-                                const SizedBox(height: 16),
-                                const Text(
-                                  '노란동네',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 32,
-                                    letterSpacing: -1,
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                          },
+                          child: Column(
+                            children: [
+                              Image.asset(
+                                'assets/login-house.png',
+                                width: 96,
+                                height: 96,
+                                excludeFromSemantics: true,
+                              ),
+                              const SizedBox(height: 16),
+                              const Text(
+                                '노란동네',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 32,
+                                  letterSpacing: -1,
+                                  fontWeight: FontWeight.w800,
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 40),
-                        const Spacer(),
-                        if (error != null)
-                          Text(error!, textAlign: TextAlign.center),
-                        if (auth.currentSession != null)
-                          TextButton(
-                            onPressed: () async {
-                              try {
-                                await auth.signOut();
-                              } catch (_) {
-                                if (mounted) {
-                                  setState(() => error = '로그아웃하지 못했어요.');
-                                }
+                      ),
+                      const SizedBox(height: 40),
+                      const Spacer(),
+                      if (error != null)
+                        Text(error!, textAlign: TextAlign.center),
+                      if (auth.currentSession != null)
+                        TextButton(
+                          onPressed: () async {
+                            try {
+                              await auth.signOut();
+                            } catch (_) {
+                              if (mounted) {
+                                setState(() => error = '로그아웃하지 못했어요.');
                               }
-                            },
-                            child: const Text('로그아웃'),
-                          )
-                        else ...[
-                          _LoginButton(
-                            kakao: true,
-                            onPressed: launching
-                                ? null
-                                : () => login(OAuthProvider.kakao),
-                          ),
-                          const SizedBox(height: 12),
-                          _LoginButton(
-                            kakao: false,
-                            onPressed: launching
-                                ? null
-                                : () => login(OAuthProvider.apple),
-                          ),
-                        ],
+                            }
+                          },
+                          child: const Text('로그아웃'),
+                        )
+                      else ...[
+                        _LoginButton(
+                          kakao: true,
+                          onPressed: launching
+                              ? null
+                              : () => login(OAuthProvider.kakao),
+                        ),
+                        const SizedBox(height: 12),
+                        _LoginButton(
+                          kakao: false,
+                          onPressed: launching
+                              ? null
+                              : () => login(OAuthProvider.apple),
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ),
