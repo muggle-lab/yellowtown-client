@@ -47,7 +47,7 @@
 
 ## 백엔드 (Supabase)
 
-서울 리전의 Supabase 프로젝트 `yellowtown`(`zykviymtkudfsxogtfez`)을 사용한다. 앱에는 URL과 publishable key만 포함한다(`lib/shared_reviews.dart`). 운영 앱은 Supabase에 직접 접속하며 별도 API 서버가 없다. 운영 절차는 [server/README.md](server/README.md)에 있다.
+서울 리전의 Supabase 프로젝트 `yellowtown`(`zykviymtkudfsxogtfez`)을 사용한다. 앱에는 URL과 publishable key만 포함한다(`lib/shared_reviews.dart`). 운영 앱은 Supabase에 직접 접속하며 별도 API 서버가 없다. 운영 절차는 [supabase/README.md](supabase/README.md)에 있다.
 
 | 구분 | 이름 | 내용 |
 |---|---|---|
@@ -65,10 +65,10 @@ pg_cron 예약 작업은 다음과 같다. 인증키와 웹훅은 Vault에 보�
 - `yellowtown-kindergarten-sync`: 유치원알리미 기본현황을 시군구 단위로 전국 수집한다. 매일 00~05시에 매분 실행한다.
 - `yellowtown-facility-sync`: 시설·안전 등 상세 공시를 수집한다.
 - `yellowtown-recruitment-sync`: 처음학교로 추가모집 목록을 수집한다. 매일 05시대에 실행한다.
-- `yellowtown-kindergarten-slack`: 일일 배치 결과를 Slack 리포트로 보낸다. 상세 결과 화면은 `server/batch-report/index.html`이다.
+- `yellowtown-kindergarten-slack`: 일일 배치 결과를 Slack 리포트로 보낸다. 상세 결과 화면은 `supabase/batch-report/index.html`이다.
 - `yellowtown-review-slack`: 새 후기를 Slack으로 알린다.
 
-스키마 변경 이력은 `server/supabase_reviews.sql`(후기 기본 스키마)과 `server/migrations/001~020`에 있다. 012, 013, 019번은 없다. 마이그레이션은 Supabase에 직접 적용하며, 저장소에는 기록용으로 남긴다.
+스키마 변경 이력은 `supabase/migrations/`에 Supabase CLI 형식(`<버전>_<이름>.sql`)으로 있다. 첫 파일 `20261201000000_shared_reviews.sql`이 후기 기본 스키마이고, 이후 파일 버전의 끝 세 자리는 예전 번호(002~020, 012·013·019 없음)다. 마이그레이션은 Supabase에 직접 적용해 왔으므로, CLI로 `db push`하기 전에 `supabase migration list`로 원격 기록과 대조한다.
 
 ## 실행과 빌드
 
@@ -118,7 +118,6 @@ $F test      # 2026-12-11: 26개 모두 통과
 - **예시 지도**(`example_map.dart`, `catalog.dart`의 `institutions`·`sampleReviews`, `DeviceReviewStore`): 안양6동 가상 기관 4곳과 기기 저장 후기로 구성된다. `publicMap`이 없을 때만 동작하므로 지금은 테스트에서만 쓴다.
 - **어린이집**: `InstitutionType.daycare`와 유형 필터 칩은 예시 지도에만 있다. 실제 데이터는 유치원뿐이며 어린이집 연동은 하지 않았다(`openspec/specs/institution-data/spec.md`).
 - **만안구 스냅샷**(`assets/anyang_institutions.json`, `tool/build_anyang_snapshot.py`): 초기 15개 기관 스냅샷이다. 운영 앱은 이 파일을 읽지 않고(`includeCatalog: false`) 테스트만 사용한다. `assets/anyang_osm.json`은 예시 지도와 좌표 변환에 쓴다.
-- **`server/api.mjs`, `firebase.json`, `start-local.sh`, `reviews.test.mjs`**: Express와 Firebase 에뮬레이터로 만든 예전 로컬 시제품이다.
 - **`lib/theme_settings.dart`**: 다크 모드 설정 화면이다. 어디에서도 참조하지 않으며 앱은 라이트 테마로 고정되어 있다.
 - **초기 기획**: Next.js API, PostGIS, 서버 측 동기화 서비스, 별점 없는 후기, 경험 유형 입력, 네이버 SDK 등록 TODO 등은 이전 README에 있던 기획이다. 현재 구현과 다르다. 디자인 시안 `design/*-mvp.png`도 초기 시안이다.
 
