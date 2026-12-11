@@ -270,13 +270,18 @@ class _LoginScreenState extends State<LoginScreen> {
                               ? null
                               : () => login(OAuthProvider.kakao),
                         ),
-                        const SizedBox(height: 12),
-                        _LoginButton(
-                          kakao: false,
-                          onPressed: launching
-                              ? null
-                              : () => login(OAuthProvider.apple),
-                        ),
+                        // Android에서는 애플 로그인을 보여주지 않는다.
+                        if (kIsWeb ||
+                            defaultTargetPlatform !=
+                                TargetPlatform.android) ...[
+                          const SizedBox(height: 12),
+                          _LoginButton(
+                            kakao: false,
+                            onPressed: launching
+                                ? null
+                                : () => login(OAuthProvider.apple),
+                          ),
+                        ],
                       ],
                     ],
                   ),

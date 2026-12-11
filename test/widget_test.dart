@@ -258,25 +258,38 @@ void main() {
     expect(find.text('위치 권한이 꺼져 있어요'), findsOneWidget);
   });
 
-  testWidgets('지도에서 로그인 화면을 열고 제공자를 선택한 뒤 돌아온다', (tester) async {
+  testWidgets('Android 로그인 화면에는 애플 로그인이 없다', (tester) async {
     await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('로그인'));
     await tester.pumpAndSettle();
-    expect(find.text('노란동네'), findsOneWidget);
     expect(find.text('카카오 로그인'), findsOneWidget);
-    await tester.tap(find.text('애플 로그인'));
-    await tester.pump();
-    for (final label in ['애플 로그인', '카카오 로그인']) {
-      final button = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, label),
-      );
-      expect(button.onPressed, isNull);
-    }
-    await tester.tap(find.byType(CloseButton));
-    await tester.pumpAndSettle();
-    expect(find.byKey(cameraKey), findsOneWidget);
+    expect(find.text('애플 로그인'), findsNothing);
   });
+
+  testWidgets(
+    '지도에서 로그인 화면을 열고 제공자를 선택한 뒤 돌아온다',
+    (tester) async {
+      await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('로그인'));
+      await tester.pumpAndSettle();
+      expect(find.text('노란동네'), findsOneWidget);
+      expect(find.text('카카오 로그인'), findsOneWidget);
+      await tester.tap(find.text('애플 로그인'));
+      await tester.pump();
+      for (final label in ['애플 로그인', '카카오 로그인']) {
+        final button = tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, label),
+        );
+        expect(button.onPressed, isNull);
+      }
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(find.byKey(cameraKey), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 
   testWidgets('유형 필터와 검색 결과로 기관을 열고 지도 상태를 유지한다', (tester) async {
     await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
