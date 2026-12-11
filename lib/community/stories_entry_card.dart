@@ -212,18 +212,18 @@ class _StoriesEntryCardState extends State<StoriesEntryCard> {
                     child: Tooltip(
                       message: '동네 이야기 열기',
                       child: Material(
-                        color: brandYellow,
-                        borderRadius: BorderRadius.circular(14),
+                        type: MaterialType.transparency,
                         child: InkWell(
                           key: const Key('open-stories-feed'),
-                          borderRadius: BorderRadius.circular(14),
+                          customBorder: const CircleBorder(),
                           onTap: widget.onOpen,
                           child: const SizedBox(
                             width: 40,
                             height: 40,
                             child: Icon(
                               Icons.chevron_right_rounded,
-                              color: onBrandYellow,
+                              size: 30,
+                              color: brandYellow,
                             ),
                           ),
                         ),
