@@ -60,6 +60,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
     if (!mounted) return;
     if (_mine.isNotEmpty) {
       _starting = false;
+      _locateHere();
       return _open(_mine.first.community);
     }
     final fix = await widget.services.locate();
@@ -122,7 +123,29 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
     final picked = await Navigator.of(context).push<Community>(
       MaterialPageRoute(builder: (_) => CommunityPickerScreen(api: _api)),
     );
-    if (picked != null && mounted) await _open(picked);
+    if (picked == null || !mounted) return;
+    _locateHere();
+    await _open(picked);
+  }
+
+  bool _locatingHere = false;
+
+  /// Finds the community the user stands in, without asking anything, so
+  /// the banner can say why another community cannot be verified here.
+  Future<void> _locateHere() async {
+    if (_here != null || _locatingHere) return;
+    _locatingHere = true;
+    try {
+      final fix = await widget.services.locate();
+      if (fix case GotLocation(:final position)) {
+        final area = await _api.lookup(position);
+        if (area is LocatedArea && mounted) setState(() => _here = area);
+      }
+    } catch (_) {
+      // The banner falls back to "이 동네에 있다면…".
+    } finally {
+      _locatingHere = false;
+    }
   }
 
   /// Verifies the current location.
