@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_naver_map/flutter_naver_map.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -400,5 +402,26 @@ void main() {
     );
     expect(find.text('위치 권한이 꺼져 있어요'), findsOneWidget);
     expect(find.text('글을 쓰려면 동네 인증이 필요해요'), findsNothing);
+  });
+
+  testWidgets('여는 동안에는 내비게이션 제목을 보여주지 않는다', (tester) async {
+    final located = Completer<LocationFix>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NeighborhoodStoriesScreen(
+          services: CommunityServices(
+            api: _api(),
+            locate: () => located.future,
+            signIn: (_) async => true,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('동네이야기'), findsNothing);
+    located.complete(const GotLocation(NLatLng(37.39, 126.92)));
+    await tester.pumpAndSettle();
+    expect(find.text('동네 이야기 - 안양시'), findsOneWidget);
   });
 }

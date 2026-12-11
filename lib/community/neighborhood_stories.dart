@@ -276,7 +276,8 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
     final community = _community;
     if (_starting) {
       return Scaffold(
-        appBar: AppBar(title: const Text('동네이야기')),
+        // 어느 커뮤니티를 열지 정해지기 전에는 제목을 비워 둔다.
+        appBar: AppBar(),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
