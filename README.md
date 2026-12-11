@@ -68,7 +68,7 @@ pg_cron 예약 작업은 다음과 같다. 인증키와 웹훅은 Vault에 보�
 - `yellowtown-kindergarten-slack`: 일일 배치 결과를 Slack 리포트로 보낸다. 상세 결과 화면은 `supabase/batch-report/index.html`이다.
 - `yellowtown-review-slack`: 새 후기를 Slack으로 알린다.
 
-스키마 변경 이력은 `supabase/migrations/`에 Supabase CLI 형식(`<버전>_<이름>.sql`)으로 있다. 첫 파일 `20261201000000_shared_reviews.sql`이 후기 기본 스키마이고, 이후 파일 버전의 끝 세 자리는 예전 번호(002~020, 012·013·019 없음)다. 마이그레이션은 Supabase에 직접 적용해 왔으므로, CLI로 `db push`하기 전에 `supabase migration list`로 원격 기록과 대조한다.
+스키마 변경 이력은 `supabase/migrations/`에 Supabase CLI 형식(`<버전>_<이름>.sql`)으로 있다. 파일 버전은 운영 DB의 마이그레이션 기록(`supabase_migrations.schema_migrations`)과 같다. 첫 파일 `20261130225001_shared_reviews.sql`이 후기 기본 스키마다. 새 마이그레이션은 `supabase migration new <이름>`으로 만들고, `supabase db push`로 적용하기 전에 `supabase migration list --remote`로 기록이 맞는지 확인한다.
 
 ## 실행과 빌드
 

@@ -2,7 +2,7 @@
 
 Flutter 앱은 muggle-lab 조직의 서울 리전 Supabase 프로젝트 yellowtown을 사용한다. 실제 기관의 회원가입, 로그인과 후기 저장은 앱 기본 실행 경로에서 동작한다. 앱에는 프로젝트 URL과 공개 키만 들어간다. 예시 지도는 별도 기기 저장소를 사용한다.
 
-운영 DB에 적용한 yellowtown_shared_reviews 마이그레이션은 [SQL](migrations/20261201000000_shared_reviews.sql)에 있다. 후기는 `public.kindergartens`의 유치원코드를 참조한다(초기에는 만안구 15곳이었으나 지금은 전국 수집 대상 전체). 계정 소유권과 열람 권한은 PostgreSQL RLS로 검사한다. 본인 후기가 하나 이상 있어야 다른 후기를 볼 수 있다. 본인 후기 수정·삭제와 작성자 차단을 지원한다. 신고용 `review_reports` 테이블은 있지만 현재 앱은 신고를 저장하지 않는다. 이후 변경은 `migrations/`에 있다.
+운영 DB에 적용한 yellowtown_shared_reviews 마이그레이션은 [SQL](migrations/20261130225001_shared_reviews.sql)에 있다. 후기는 `public.kindergartens`의 유치원코드를 참조한다(초기에는 만안구 15곳이었으나 지금은 전국 수집 대상 전체). 계정 소유권과 열람 권한은 PostgreSQL RLS로 검사한다. 본인 후기가 하나 이상 있어야 다른 후기를 볼 수 있다. 본인 후기 수정·삭제와 작성자 차단을 지원한다. 신고용 `review_reports` 테이블은 있지만 현재 앱은 신고를 저장하지 않는다. 이후 변경은 `migrations/`에 있다.
 
 운영 앱은 Supabase에 직접 접속한다.
 
@@ -28,7 +28,7 @@ order by last_success nulls first, district;
 
 ## 새 후기 Slack 알림
 
-[018 마이그레이션](migrations/20261210000018_review_slack_notify.sql)은 후기가 등록되면 큐에 넣고, `yellowtown-review-slack` 작업이 매분 Slack으로 보냅니다. 웹훅은 배치 리포트와 같은 Vault의 `yellowtown_slack_webhook_url`을 씁니다. 실패하면 매분 재시도하고 5회 실패하면 멈춥니다.
+[Slack 알림 마이그레이션](migrations/20261210000018_review_slack_notify.sql)은 후기가 등록되면 큐에 넣고, `yellowtown-review-slack` 작업이 매분 Slack으로 보냅니다. 웹훅은 배치 리포트와 같은 Vault의 `yellowtown_slack_webhook_url`을 씁니다. 실패하면 매분 재시도하고 5회 실패하면 멈춥니다.
 
 ```sql
 select q.*, r.nickname from private.review_slack_queue q
