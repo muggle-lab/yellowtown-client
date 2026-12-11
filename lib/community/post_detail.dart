@@ -225,7 +225,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: Image.memory(photo, fit: BoxFit.cover),
+                      child: Image(image: photo, fit: BoxFit.cover),
                     ),
                   ),
                 Padding(

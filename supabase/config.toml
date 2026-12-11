@@ -3,3 +3,7 @@ project_id = "yellowtown"
 [functions.delete-account]
 # The handler verifies the bearer token with Auth before deleting its owner.
 verify_jwt = false
+
+[functions.community-location]
+# lookup works before login; verify checks the bearer token with Auth itself.
+verify_jwt = false

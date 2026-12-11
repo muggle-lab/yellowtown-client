@@ -75,13 +75,13 @@ commit;
 
 ## 위치 인증으로 커뮤니티 진입 (설계안)
 
-2026-12-11에 검토했다. 구현 전이다. 사용자는 현재 위치로 동네를 인증하고, 인증한 위치가 속한 커뮤니티로 들어간다. 그래서 전국 커뮤니티를 지도 마커로 보여주지 않는다. 지도는 유치원 탐색에만 쓴다.
+2026-12-11에 검토하고 같은 날 dev에 구현했다. 사용자는 현재 위치로 동네를 인증하고, 인증한 위치가 속한 커뮤니티로 들어간다. 그래서 전국 커뮤니티를 지도 마커로 보여주지 않는다. 지도는 유치원 탐색에만 쓴다.
 
 ### 흐름
 
 1. 앱이 위치 권한(사용 중에만 허용)을 받아 현재 좌표를 얻는다.
 2. 앱은 좌표만 서버(Supabase Edge Function)로 보낸다. 앱이 시군구 코드를 직접 보내면 조작할 수 있으므로, 판정은 서버가 한다.
-3. 서버가 역지오코딩으로 법정동 코드와 동 이름을 얻는다. 법정동 코드 앞 5자리가 시군구 코드다(예: 41171 만안구).
+3. 서버가 카카오 로컬 API `coord2regioncode`로 역지오코딩한다. 법정동 코드 앞 5자리가 시군구 코드다(예: 41171 만안구). 화면에 보이는 동 이름은 행정동(예: 안양7동)이다.
 4. `community_districts`에서 그 시군구 코드의 커뮤니티를 찾는다. 만안구는 안양시(41170) 커뮤니티다.
 5. 결과만 저장하고 좌표는 버린다.
 
@@ -112,26 +112,60 @@ user_neighborhoods
 - 상단 커뮤니티 이름(▾)에서 내 동네 2곳, 다른 동네 둘러보기, 내 동네 관리로 이동한다.
 - 내 동네 관리에는 만료일 대신 인증한 날짜를 보여주고, 동네마다 "바꾸기"와 삭제를 둔다.
 
-### 앱 구현 상태 (2026-12-11)
+### 구현 (2026-12-11, dev 적용)
 
-화면은 `lib/community/`에 모두 들어 있다. 서버 호출은 `CommunityApi`(`community_data.dart`) 한 곳에 모았다. 지금은 메모리 안에서만 도는 `DemoCommunityApi`가 붙어 있다.
+**서버** (`supabase/migrations/`)
 
-- **출시하면 안 된다.** 데모는 어디서든 "안양시 만안구 안양7동"으로 판정한다. 예시 글이 들어 있고, 앱을 끄면 인증, 글, 댓글이 모두 사라진다.
-- **서버 연결:** `CommunityApi`를 Supabase로 구현해 `CommunityServices(api: ...)`로 바꿔 끼운다. 필요한 서버 기능은 다음과 같다.
-  - 커뮤니티 목록
-  - 좌표 → 커뮤니티·구·동 판정 (Edge Function)
-  - 내 동네 조회, 인증, 삭제
-  - 글과 댓글의 조회, 작성, 삭제
-  - 공감
-  - 준비 중 지역 알림 신청
-- **아직 없는 것:** 검색, 알림, 신고, 글 수정, 다크 모드.
+| 파일 | 내용 |
+|---|---|
+| `20261211114800_communities.sql` | 커뮤니티와 시군구 매핑 |
+| `20261211114900_community_posts.sql` | 내 동네, 글·댓글·공감, 사진 버킷, 준비 중 지역 알림, 판정 실패 기록 |
+| `20261211115000_community_anon_read.sql` | 로그인 전 읽기: `user_blocks` select를 anon에 허용 (정책이 없어 빈 목록) |
+| `20261211115100_community_photos_select.sql` | 본인 사진 삭제에 필요한 본인 폴더 조회 정책 |
+| `20261211115200_community_likes_anon_read.sql` | 로그인 전 읽기: `community_post_likes` select를 anon에 허용 (빈 목록) |
+
+- `user_neighborhoods`에는 앱이 직접 쓰지 못한다. Edge Function이 service_role로 `verify_neighborhood()`를 불러서만 저장한다. 2곳 제한, 같은 커뮤니티 교체, "바꾸기"를 이 함수가 한 트랜잭션에서 처리한다.
+- 글·댓글·공감은 트리거가 작성자와 인증 동을 채우고, 그 커뮤니티에서 인증하지 않았으면 거부한다. 공감·댓글 수는 글에 쌓는다.
+- 앱은 `community_feed`, `community_comment_list` 뷰로 읽는다. 차단한 사용자의 글과 댓글은 빠진다.
+- 사진은 공개 버킷 `community-photos/<user id>/`에 올린다. 글을 지우면 앱이 사진도 지우고, 탈퇴하면 `delete-account`가 폴더를 지운다.
+- Edge Function `community-location`(`verify_jwt = false`)
+  - `lookup`은 로그인 없이 쓴다.
+  - `verify`는 토큰으로 사용자를 확인한다.
+  - 시크릿 `KAKAO_REST_API_KEY`가 필요하다. dev에는 Auth 카카오 공급자의 REST API 키를 넣었다.
+
+**앱**
+- `SupabaseCommunityApi`(`lib/community/supabase_community_api.dart`)가 기본이다.
+- `DemoCommunityApi`는 테스트와 화면 확인용이다.
+
+**확인한 것 (dev)**
+- 두 사용자로 RLS와 트리거를 확인했다(롤백한 트랜잭션).
+- 임시 사용자로 앱의 API 클래스를 실제로 돌렸다.
+  - 글, 사진, 댓글, 답글, 공감, 삭제를 확인했다.
+  - 인증하지 않은 커뮤니티에 글을 쓰면 거부되는 것을 확인했다.
+  - 알림 신청과 로그인 전 읽기를 확인했다.
+  - 마친 뒤 테스트 데이터는 남기지 않았다.
+
+**막힌 것**
+- 카카오 로컬 API가 403을 돌려준다(`App(노란동네) disabled OPEN_MAP_AND_LOCAL service`). 카카오디벨로퍼스의 노란동네 앱에서 카카오맵(로컬) 사용을 켜야 위치 판정과 인증이 동작한다. 그 전까지 앱은 "현재 위치를 확인하지 못했어요"로 처리하고 시·군·구 직접 선택(읽기)만 된다.
+
+**아직 없는 것:** 검색, 알림, 신고, 글 수정, 다크 모드.
+
+### prod 반영 순서
+
+개발을 마친 뒤 승인을 받고 진행한다.
+
+1. 카카오디벨로퍼스에서 카카오맵(로컬) 사용을 켜고, dev에서 위치 인증을 실제 기기로 확인한다.
+2. `supabase db push --remote=zykviymtkudfsxogtfez`: 위 마이그레이션 5개를 적용한다.
+3. `supabase secrets set --remote=zykviymtkudfsxogtfez KAKAO_REST_API_KEY=...`
+4. `supabase functions deploy community-location --remote=zykviymtkudfsxogtfez`, `delete-account`도 다시 배포한다(사진 폴더 삭제 추가).
+5. 앱을 `APP_ENV=prod`로 빌드한다.
 
 ### 출시 전 확인
 
 - **위치정보법:** 이용자 위치를 받아 동네 인증에 쓰면 위치기반서비스사업 신고와 위치정보 이용약관 동의가 필요할 가능성이 높다. 좌표를 저장하지 않더라도 서버로 보내 처리하면 해당될 수 있다. 전문가 확인을 받는다.
 - **개인정보처리방침:** `yellowtown-privacy-site`에 위치 항목이 없다. 처리 목적, 보관하는 항목(시군구 코드, 동 이름, 인증 시각), 좌표를 저장하지 않는다는 점을 추가한다.
-- **iOS 권한 문구:** `ios/Runner/Info.plist`의 `NSLocationWhenInUseUsageDescription`은 지금 "현재 위치 주변의 유치원을 지도에 표시합니다."다. 동네 인증 용도를 추가한다. Android 권한 안내도 함께 맞춘다.
-- **역지오코딩 API:** 네이버 클라우드 Maps의 Reverse Geocoding을 쓰려면 서버용 인증 정보가 필요하다. 앱용 지도 SDK Client ID와는 별도로 준비한다.
+- **iOS 권한 문구:** `NSLocationWhenInUseUsageDescription`에 동네 인증 용도와 좌표를 저장하지 않는다는 점을 넣었다(2026-12-11). Android는 시스템 문구만 쓴다.
+- **역지오코딩 API:** 카카오 로컬 API(REST API 키)를 쓴다. 카카오맵(로컬) 사용 설정과 일일 호출 한도를 확인한다.
 
 ## 확인할 것
 

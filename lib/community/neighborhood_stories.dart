@@ -469,8 +469,8 @@ class _PostTile extends StatelessWidget {
               const SizedBox(width: 12),
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.memory(
-                  post.photos.first,
+                child: Image(
+                  image: post.photos.first,
                   width: 72,
                   height: 72,
                   fit: BoxFit.cover,

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/painting.dart';
 import 'package:flutter_naver_map/flutter_naver_map.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -45,9 +46,13 @@ class Neighborhood {
     required this.district,
     required this.dong,
     required this.verifiedAt,
+    this.code = '',
   });
 
   final Community community;
+
+  /// 시군구 code the user verified in (server `user_neighborhoods.district`).
+  final String code;
 
   /// District label inside the community, null for cities without 일반구.
   final String? district;
@@ -67,11 +72,20 @@ class LocatedArea extends AreaLookup {
     required this.community,
     required this.district,
     required this.dong,
+    this.code = '',
+    this.position,
   });
 
   final Community community;
   final String? district;
   final String dong;
+
+  /// 시군구 code of the area.
+  final String code;
+
+  /// Coordinates the area was looked up from, sent again to verify so the
+  /// server decides the neighborhood itself. Never stored.
+  final NLatLng? position;
 
   String get fullName => [community.name, ?district, dong].join(' ');
 }
@@ -79,8 +93,11 @@ class LocatedArea extends AreaLookup {
 /// The 시군구 is not in the community mapping yet, usually right after an
 /// administrative change.
 class UnmappedArea extends AreaLookup {
-  const UnmappedArea(this.areaName);
+  const UnmappedArea(this.areaName, {this.district = ''});
   final String areaName;
+
+  /// 시군구 code that has no community yet.
+  final String district;
 }
 
 class CommunityPost {
@@ -113,7 +130,7 @@ class CommunityPost {
   final String authorName;
   final String dong;
   final DateTime createdAt;
-  final List<Uint8List> photos;
+  final List<ImageProvider> photos;
   int likes;
   bool liked;
   int comments;
@@ -177,13 +194,12 @@ abstract class CommunityApi {
     String? parentId,
   });
 
-  /// Asks to be told when [areaName] gets a community.
-  Future<void> requestAreaAlert(String areaName);
+  /// Asks to be told when [area] gets a community.
+  Future<void> requestAreaAlert(UnmappedArea area);
 }
 
-/// In-memory stand-in until the server tables and the verification Edge
-/// Function exist. Every location resolves to [demoArea] and nothing
-/// survives an app restart, so this must not ship to users.
+/// In-memory stand-in for tests and screen previews. Every location
+/// resolves to [demoArea] and nothing survives an app restart.
 class DemoCommunityApi implements CommunityApi {
   DemoCommunityApi({
     String? Function()? currentUserId,
@@ -448,7 +464,7 @@ class DemoCommunityApi implements CommunityApi {
       authorName: _userName(),
       dong: author.dong,
       createdAt: DateTime.now(),
-      photos: List.unmodifiable(photos),
+      photos: [for (final bytes in photos) MemoryImage(bytes)],
     );
     _posts.add(post);
     return post;
@@ -500,7 +516,7 @@ class DemoCommunityApi implements CommunityApi {
   }
 
   @override
-  Future<void> requestAreaAlert(String areaName) async {
-    _alerts.add(areaName);
+  Future<void> requestAreaAlert(UnmappedArea area) async {
+    _alerts.add(area.areaName);
   }
 }

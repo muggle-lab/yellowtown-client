@@ -10,6 +10,7 @@ import '../app_sheet.dart';
 import '../login_screen.dart';
 import 'community_data.dart';
 import 'community_widgets.dart';
+import 'supabase_community_api.dart';
 
 sealed class LocationFix {
   const LocationFix();
@@ -79,7 +80,7 @@ Future<void> openLocationSettings(BuildContext context) async {
 
 class CommunityServices {
   CommunityServices({CommunityApi? api, LocateUser? locate, SignIn? signIn})
-    : api = api ?? DemoCommunityApi(),
+    : api = api ?? SupabaseCommunityApi(),
       locate = locate ?? locateWithNaver,
       signIn = signIn ?? signInWithSupabase;
 
@@ -440,8 +441,9 @@ Future<bool?> showUnmappedAreaSheet(
             onPressed: () async {
               final messenger = ScaffoldMessenger.of(context);
               Navigator.pop(ctx, false);
+              if (!await services.signIn(context)) return;
               try {
-                await services.api.requestAreaAlert(area.areaName);
+                await services.api.requestAreaAlert(area);
                 messenger.showSnackBar(
                   const SnackBar(content: Text('준비되면 알려드릴게요.')),
                 );
