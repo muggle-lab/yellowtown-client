@@ -55,7 +55,7 @@ class StoriesEntryCard extends StatefulWidget {
 
 class _StoriesEntryCardState extends State<StoriesEntryCard>
     with SingleTickerProviderStateMixin {
-  /// One lap of the yellow segment around the border per question.
+  /// One turn of the yellow gradient border per question.
   late final AnimationController _orbit = AnimationController(
     vsync: this,
     duration: widget.interval,
@@ -79,7 +79,7 @@ class _StoriesEntryCardState extends State<StoriesEntryCard>
     }
   }
 
-  // 테두리를 도는 조각은 기기의 동작 줄이기 설정과 상관없이 항상 돈다(2026-12-11 결정).
+  // 테두리 애니메이션은 기기의 동작 줄이기 설정과 상관없이 항상 돈다(2026-12-11 결정).
   bool get _orbiting => StoriesEntryCard.animateBorder;
 
   @override
@@ -107,7 +107,7 @@ class _StoriesEntryCardState extends State<StoriesEntryCard>
     return Semantics(
       container: true,
       label: '동네 이야기. ${_current.text}',
-      // 노란 조각이 카드 테두리를 따라 돈다.
+      // 노란 그라데이션 테두리가 돈다(시안 C).
       child: CustomPaint(
         foregroundPainter: _OrbitBorderPainter(
           progress: _orbit,
@@ -235,42 +235,42 @@ class _OrbitBorderPainter extends CustomPainter {
 
   final Animation<double> progress;
 
-  /// Paints the whole border instead of the moving segment.
+  /// Paints a plain yellow border instead of the turning gradient.
   final bool full;
 
   static const _width = 3.0;
   static const _radius = 20.0;
 
-  /// Share of the border the moving segment covers.
-  static const _segment = .22;
+  /// Light and deep yellows that chase each other around the border (시안 C).
+  static const _colors = [
+    brandYellow,
+    Color(0xfffff4cc),
+    Color(0xffffc93a),
+    Color(0xfffff4cc),
+    brandYellow,
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = brandYellow
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = _width
-      ..strokeCap = StrokeCap.round;
     final rect = (Offset.zero & size).deflate(_width / 2);
-    final border = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          rect,
-          const Radius.circular(_radius - _width / 2),
-        ),
-      );
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _width;
     if (full) {
-      canvas.drawPath(border, paint);
-      return;
+      paint.color = brandYellow;
+    } else {
+      paint.shader = SweepGradient(
+        colors: _colors,
+        transform: GradientRotation(progress.value * 2 * pi),
+      ).createShader(Offset.zero & size);
     }
-    final metric = border.computeMetrics().first;
-    final length = metric.length;
-    final start = progress.value * length;
-    final end = start + length * _segment;
-    canvas.drawPath(metric.extractPath(start, end.clamp(0, length)), paint);
-    if (end > length) {
-      canvas.drawPath(metric.extractPath(0, end - length), paint);
-    }
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        rect,
+        const Radius.circular(_radius - _width / 2),
+      ),
+      paint,
+    );
   }
 
   @override
