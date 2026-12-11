@@ -29,6 +29,14 @@ class InstitutionSheet extends StatefulWidget {
   State<InstitutionSheet> createState() => _InstitutionSheetState();
 }
 
+String? _regionLabel(Institution institution) {
+  final parts = [
+    if (institution.region.isNotEmpty) institution.region,
+    if (institution.isExample) '예시 기관',
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
+}
+
 class _InstitutionSheetState extends State<InstitutionSheet>
     with WidgetsBindingObserver, SeoulDateObserver<InstitutionSheet> {
   late Future<List<Review>?> _reviews;
@@ -214,15 +222,16 @@ class _InstitutionSheetState extends State<InstitutionSheet>
                               height: 1.2,
                             ),
                           ),
-                          const SizedBox(height: 5),
-                          Text(
-                            institution.isExample
-                                ? '안양시 만안구 · 예시 기관'
-                                : '안양시 만안구',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
+                          if (_regionLabel(institution)
+                              case final label?) ...[
+                            const SizedBox(height: 5),
+                            Text(
+                              label,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),

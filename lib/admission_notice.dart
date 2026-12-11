@@ -4,66 +4,52 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'town_loading_indicator.dart';
+
 class AdmissionNotice extends StatefulWidget {
   const AdmissionNotice({super.key});
   @override
   State<AdmissionNotice> createState() => _AdmissionNoticeState();
 }
 
-class _AdmissionNoticeState extends State<AdmissionNotice>
-    with WidgetsBindingObserver {
+class _AdmissionNoticeState extends State<AdmissionNotice> {
   Map<String, dynamic>? notice;
-  Timer? refresh;
   Timer? expiry;
-  bool active = true;
-  int generation = 0;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
   @override
   void dispose() {
-    refresh?.cancel();
     expiry?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    active = state == AppLifecycleState.resumed;
-    refresh?.cancel();
-    if (active) _load();
-  }
-
+  // Fetch once when the home screen opens; hide locally when it expires.
   Future<void> _load() async {
-    final request = ++generation;
     try {
-      final row = await Supabase.instance.client
-          .from('home_notice')
-          .select()
-          .maybeSingle();
-      if (!mounted || request != generation) return;
-      expiry?.cancel();
+      final row = await withoutLoadingOverlay(
+        // Await inside the zone: the query is sent only when awaited.
+        () async => await Supabase.instance.client
+            .from('home_notice')
+            .select()
+            .maybeSingle(),
+      );
+      if (!mounted) return;
       final end = DateTime.tryParse(row?['ends_at'] as String? ?? '');
       final remaining = end?.difference(DateTime.now());
-      setState(() => notice = remaining?.isNegative == true ? null : row);
-      if (remaining != null && !remaining.isNegative) {
+      if (remaining?.isNegative == true) return;
+      setState(() => notice = row);
+      if (remaining != null) {
         expiry = Timer(remaining, () {
-          setState(() => notice = null);
-          if (active) _load();
+          if (mounted) setState(() => notice = null);
         });
       }
     } catch (error) {
       debugPrint('공지 조회 실패: $error');
-    } finally {
-      if (mounted && active && request == generation) {
-        refresh?.cancel();
-        refresh = Timer(const Duration(seconds: 30), _load);
-      }
     }
   }
 
