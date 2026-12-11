@@ -21,5 +21,5 @@ main에는 머지 커밋을 만들지 않는다. 작업 커밋만 선형으로 �
   - 조회: `supabase db query --remote --read-only "<sql>"`
   - 마이그레이션 대조: `supabase migration list --remote`
   - 운영 DB에 쓰는 명령(`db push`, `migration repair`, 쓰기 SQL)은 `--yes`가 필요하다. 사용자 승인을 받은 뒤에만 붙인다.
-- MCP: 사용자 범위 `supabase` 서버(project_ref 고정). "Needs authentication"이면 대화형 세션에서 `/mcp`로 인증한다.
+- MCP: 사용자 범위 `supabase` 서버(project_ref 고정). OAuth를 쓰지 않고 `headersHelper`(`~/.local/bin/supabase-mcp-headers`)가 CLI 로그인 토큰을 키체인에서 읽어 인증한다. 연결이 안 되면 `supabase projects list`로 CLI 로그인부터 확인한다. 쓰기 도구(`apply_migration`, `execute_sql`의 쓰기 등)는 CLI와 같이 사용자 승인 후에만 쓴다.
 - 스키마 변경은 `supabase migration new <이름>`으로 `supabase/migrations/`에 만든다. 파일 버전은 운영 `supabase_migrations.schema_migrations` 기록과 일치한다.
