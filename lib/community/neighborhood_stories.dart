@@ -313,9 +313,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                     child: NoticeCard(
                       key: const Key('verify-banner'),
-                      icon: nearby
-                          ? Icons.location_on_rounded
-                          : Icons.visibility_outlined,
+                      icon: nearby ? Icons.location_on_rounded : null,
                       title: nearby
                           ? '${_here!.dong} 근처예요'
                           : '${josa(community.name, '을', '를')} 둘러보는 중이에요',

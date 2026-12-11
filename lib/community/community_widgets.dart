@@ -153,18 +153,19 @@ class PillRow extends StatelessWidget {
   );
 }
 
-/// Yellow notice card with an icon, matching the 공지 card on the map.
+/// Yellow notice card, matching the 공지 card on the map. The icon is
+/// optional.
 class NoticeCard extends StatelessWidget {
   const NoticeCard({
     super.key,
-    required this.icon,
+    this.icon,
     required this.title,
     required this.message,
     this.action,
     this.onTap,
   });
 
-  final IconData icon;
+  final IconData? icon;
   final String title;
   final String message;
   final String? action;
@@ -181,16 +182,18 @@ class NoticeCard extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: noticeIconBackground,
-                borderRadius: BorderRadius.circular(12),
+            if (icon != null) ...[
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: noticeIconBackground,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, size: 20, color: const Color(0xff624609)),
               ),
-              child: Icon(icon, size: 20, color: const Color(0xff624609)),
-            ),
-            const SizedBox(width: 12),
+              const SizedBox(width: 12),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
