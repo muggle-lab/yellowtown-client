@@ -30,7 +30,11 @@ class StoriesEntryCard extends StatefulWidget {
     this.questions = suggestedQuestions,
     this.interval = const Duration(seconds: 3),
     this.random,
+    this.hint = '같은 고민, 이웃에게 물어보세요',
   });
+
+  /// Guide line under the question.
+  final String hint;
 
   /// Opens 동네이야기 and starts a post with the question.
   final ValueChanged<SuggestedQuestion> onAsk;
@@ -75,10 +79,9 @@ class _StoriesEntryCardState extends State<StoriesEntryCard> {
     final question = Text(
       'Q. ${_current.text}',
       key: ValueKey(_current.text),
-      maxLines: 2,
+      maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(
-        height: 1.3,
         fontSize: 14.5,
         fontWeight: FontWeight.w800,
         color: Color(0xff232e3d),
@@ -87,126 +90,164 @@ class _StoriesEntryCardState extends State<StoriesEntryCard> {
     return Semantics(
       container: true,
       label: '동네 이야기. 질문 제안: ${_current.text}',
-      child: Material(
-        color: Colors.white,
-        elevation: 6,
-        shadowColor: Colors.black38,
-        borderRadius: BorderRadius.circular(20),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 320),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Expanded(
-                child: InkWell(
-                  key: const Key('ask-suggested-question'),
-                  borderRadius: const BorderRadius.horizontal(
-                    left: Radius.circular(20),
-                  ),
-                  onTap: () => widget.onAsk(_current),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
+      // 카드 아래로 노란 띠가 살짝 보이게 한다(시안).
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Material(
+            color: Colors.white,
+            elevation: 6,
+            shadowColor: Colors.black38,
+            borderRadius: BorderRadius.circular(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      key: const Key('ask-suggested-question'),
+                      borderRadius: const BorderRadius.horizontal(
+                        left: Radius.circular(20),
+                      ),
+                      onTap: () => widget.onAsk(_current),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text(
-                              '동네 이야기',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: noticeAccent,
+                            Row(
+                              children: [
+                                const Text(
+                                  '동네 이야기',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: noticeAccent,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: noticeBackground,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: noticeIconBackground,
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    '질문 제안',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: noticeAccent,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            ClipRect(
+                              child: SizedBox(
+                                height: 20,
+                                width: double.infinity,
+                                child: still
+                                    ? Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: question,
+                                      )
+                                    : AnimatedSwitcher(
+                                        duration: const Duration(
+                                          milliseconds: 350,
+                                        ),
+                                        layoutBuilder: (current, previous) =>
+                                            Stack(
+                                              alignment: Alignment.centerLeft,
+                                              children: [...previous, ?current],
+                                            ),
+                                        transitionBuilder: (child, animation) {
+                                          final incoming =
+                                              child.key ==
+                                              ValueKey(_current.text);
+                                          return SlideTransition(
+                                            position: Tween(
+                                              begin: Offset(
+                                                0,
+                                                incoming ? 1 : -1,
+                                              ),
+                                              end: Offset.zero,
+                                            ).animate(animation),
+                                            child: FadeTransition(
+                                              opacity: animation,
+                                              child: child,
+                                            ),
+                                          );
+                                        },
+                                        child: question,
+                                      ),
                               ),
                             ),
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 1,
-                              ),
-                              decoration: BoxDecoration(
-                                color: noticeBackground,
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: noticeIconBackground),
-                              ),
-                              child: const Text(
-                                '질문 제안',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: noticeAccent,
-                                ),
+                            const SizedBox(height: 2),
+                            Text(
+                              widget.hint,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xff596577),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 4),
-                        ClipRect(
-                          child: SizedBox(
-                            height: 38,
-                            width: double.infinity,
-                            child: still
-                                ? Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: question,
-                                  )
-                                : AnimatedSwitcher(
-                                    duration: const Duration(milliseconds: 350),
-                                    layoutBuilder: (current, previous) => Stack(
-                                      alignment: Alignment.centerLeft,
-                                      children: [...previous, ?current],
-                                    ),
-                                    transitionBuilder: (child, animation) {
-                                      final incoming =
-                                          child.key == ValueKey(_current.text);
-                                      return SlideTransition(
-                                        position: Tween(
-                                          begin: Offset(0, incoming ? 1 : -1),
-                                          end: Offset.zero,
-                                        ).animate(animation),
-                                        child: FadeTransition(
-                                          opacity: animation,
-                                          child: child,
-                                        ),
-                                      );
-                                    },
-                                    child: question,
-                                  ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: 10),
-                child: Tooltip(
-                  message: '동네 이야기 열기',
-                  child: Material(
-                    color: brandYellow,
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      key: const Key('open-stories-feed'),
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: widget.onOpen,
-                      child: const SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: Icon(
-                          Icons.chevron_right_rounded,
-                          color: onBrandYellow,
+                  Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: Tooltip(
+                      message: '동네 이야기 열기',
+                      child: Material(
+                        color: brandYellow,
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          key: const Key('open-stories-feed'),
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: widget.onOpen,
+                          child: const SizedBox(
+                            width: 40,
+                            height: 40,
+                            child: Icon(
+                              Icons.chevron_right_rounded,
+                              color: onBrandYellow,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
+          // 그림자에 가리지 않도록 카드 바로 아래에만 그린다.
+          const Positioned(
+            left: 14,
+            right: 14,
+            bottom: -4,
+            height: 4,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: brandYellow,
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(8)),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
