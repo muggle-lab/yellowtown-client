@@ -45,11 +45,22 @@ class StoriesEntryCard extends StatefulWidget {
   final Duration interval;
   final Random? random;
 
+  /// Turns off the orbiting border. Widget tests set this because a
+  /// repeating animation keeps `pumpAndSettle` from settling.
+  static bool animateBorder = true;
+
   @override
   State<StoriesEntryCard> createState() => _StoriesEntryCardState();
 }
 
-class _StoriesEntryCardState extends State<StoriesEntryCard> {
+class _StoriesEntryCardState extends State<StoriesEntryCard>
+    with SingleTickerProviderStateMixin {
+  /// One lap of the yellow segment around the border per question.
+  late final AnimationController _orbit = AnimationController(
+    vsync: this,
+    duration: widget.interval,
+  );
+
   late final List<SuggestedQuestion> _order = [...widget.questions]
     ..shuffle(widget.random ?? Random());
   int _index = 0;
@@ -67,8 +78,23 @@ class _StoriesEntryCardState extends State<StoriesEntryCard> {
     }
   }
 
+  bool get _orbiting =>
+      StoriesEntryCard.animateBorder &&
+      !MediaQuery.disableAnimationsOf(context);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_orbiting) {
+      if (!_orbit.isAnimating) _orbit.repeat();
+    } else {
+      _orbit.stop();
+    }
+  }
+
   @override
   void dispose() {
+    _orbit.dispose();
     _timer?.cancel();
     super.dispose();
   }
@@ -76,6 +102,7 @@ class _StoriesEntryCardState extends State<StoriesEntryCard> {
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
+    final orbiting = _orbiting;
     final question = Text(
       'Q. ${_current.text}',
       key: ValueKey(_current.text),
@@ -90,139 +117,173 @@ class _StoriesEntryCardState extends State<StoriesEntryCard> {
     return Semantics(
       container: true,
       label: '동네 이야기. ${_current.text}',
-      // 카드 아래로 노란 띠가 살짝 보이게 한다(시안).
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Material(
-            color: Colors.white,
-            elevation: 6,
-            shadowColor: Colors.black38,
-            borderRadius: BorderRadius.circular(20),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 320),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      key: const Key('ask-suggested-question'),
-                      borderRadius: const BorderRadius.horizontal(
-                        left: Radius.circular(20),
-                      ),
-                      onTap: () => widget.onAsk(_current),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text(
-                              '동네 이야기',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: noticeAccent,
-                              ),
+      // 노란 조각이 카드 테두리를 따라 돈다. 동작 줄이기면 테두리 전체를 칠한다.
+      child: CustomPaint(
+        foregroundPainter: _OrbitBorderPainter(
+          progress: _orbit,
+          full: !orbiting,
+        ),
+        child: Material(
+          color: Colors.white,
+          elevation: 6,
+          shadowColor: Colors.black38,
+          borderRadius: BorderRadius.circular(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Expanded(
+                  child: InkWell(
+                    key: const Key('ask-suggested-question'),
+                    borderRadius: const BorderRadius.horizontal(
+                      left: Radius.circular(20),
+                    ),
+                    onTap: () => widget.onAsk(_current),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            '동네 이야기',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: noticeAccent,
                             ),
-                            const SizedBox(height: 4),
-                            ClipRect(
-                              child: SizedBox(
-                                height: 20,
-                                width: double.infinity,
-                                child: still
-                                    ? Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: question,
-                                      )
-                                    : AnimatedSwitcher(
-                                        duration: const Duration(
-                                          milliseconds: 350,
-                                        ),
-                                        layoutBuilder: (current, previous) =>
-                                            Stack(
-                                              alignment: Alignment.centerLeft,
-                                              children: [...previous, ?current],
-                                            ),
-                                        transitionBuilder: (child, animation) {
-                                          final incoming =
-                                              child.key ==
-                                              ValueKey(_current.text);
-                                          return SlideTransition(
-                                            position: Tween(
-                                              begin: Offset(
-                                                0,
-                                                incoming ? 1 : -1,
-                                              ),
-                                              end: Offset.zero,
-                                            ).animate(animation),
-                                            child: FadeTransition(
-                                              opacity: animation,
-                                              child: child,
-                                            ),
-                                          );
-                                        },
-                                        child: question,
+                          ),
+                          const SizedBox(height: 4),
+                          ClipRect(
+                            child: SizedBox(
+                              height: 20,
+                              width: double.infinity,
+                              child: still
+                                  ? Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: question,
+                                    )
+                                  : AnimatedSwitcher(
+                                      duration: const Duration(
+                                        milliseconds: 350,
                                       ),
-                              ),
+                                      layoutBuilder: (current, previous) =>
+                                          Stack(
+                                            alignment: Alignment.centerLeft,
+                                            children: [...previous, ?current],
+                                          ),
+                                      transitionBuilder: (child, animation) {
+                                        final incoming =
+                                            child.key ==
+                                            ValueKey(_current.text);
+                                        return SlideTransition(
+                                          position: Tween(
+                                            begin: Offset(0, incoming ? 1 : -1),
+                                            end: Offset.zero,
+                                          ).animate(animation),
+                                          child: FadeTransition(
+                                            opacity: animation,
+                                            child: child,
+                                          ),
+                                        );
+                                      },
+                                      child: question,
+                                    ),
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              widget.hint,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Color(0xff596577),
-                              ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            widget.hint,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xff596577),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 10),
-                    child: Tooltip(
-                      message: '동네 이야기 열기',
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: InkWell(
-                          key: const Key('open-stories-feed'),
-                          customBorder: const CircleBorder(),
-                          onTap: widget.onOpen,
-                          child: const SizedBox(
-                            width: 40,
-                            height: 40,
-                            child: Icon(
-                              Icons.chevron_right_rounded,
-                              size: 30,
-                              color: brandYellow,
-                            ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Tooltip(
+                    message: '동네 이야기 열기',
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        key: const Key('open-stories-feed'),
+                        customBorder: const CircleBorder(),
+                        onTap: widget.onOpen,
+                        child: const SizedBox(
+                          width: 40,
+                          height: 40,
+                          child: Icon(
+                            Icons.chevron_right_rounded,
+                            size: 30,
+                            color: brandYellow,
                           ),
                         ),
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          // 그림자에 가리지 않도록 카드 바로 아래에만 그린다.
-          const Positioned(
-            left: 14,
-            right: 14,
-            bottom: -4,
-            height: 4,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: brandYellow,
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(8)),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
+}
+
+class _OrbitBorderPainter extends CustomPainter {
+  _OrbitBorderPainter({required this.progress, required this.full})
+    : super(repaint: progress);
+
+  final Animation<double> progress;
+
+  /// Paints the whole border instead of the moving segment.
+  final bool full;
+
+  static const _width = 3.0;
+  static const _radius = 20.0;
+
+  /// Share of the border the moving segment covers.
+  static const _segment = .22;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = brandYellow
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _width
+      ..strokeCap = StrokeCap.round;
+    final rect = (Offset.zero & size).deflate(_width / 2);
+    final border = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          rect,
+          const Radius.circular(_radius - _width / 2),
+        ),
+      );
+    if (full) {
+      canvas.drawPath(border, paint);
+      return;
+    }
+    final metric = border.computeMetrics().first;
+    final length = metric.length;
+    final start = progress.value * length;
+    final end = start + length * _segment;
+    canvas.drawPath(metric.extractPath(start, end.clamp(0, length)), paint);
+    if (end > length) {
+      canvas.drawPath(metric.extractPath(0, end - length), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_OrbitBorderPainter oldDelegate) =>
+      oldDelegate.full != full || oldDelegate.progress != progress;
 }

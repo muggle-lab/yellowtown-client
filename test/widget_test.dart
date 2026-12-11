@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yellow_town/catalog.dart';
 import 'package:yellow_town/community/community_data.dart';
 import 'package:yellow_town/community/neighborhood_verification.dart';
+import 'package:yellow_town/community/stories_entry_card.dart';
 import 'package:yellow_town/favorites.dart';
 import 'package:yellow_town/main.dart';
 import 'package:yellow_town/institution_search.dart';
@@ -65,6 +66,7 @@ void main() {
   final mapRequests = <Uri>[];
   final mapRows = <Map<String, dynamic>>[];
   setUpAll(() async {
+    StoriesEntryCard.animateBorder = false;
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
       url: 'https://test.supabase.co',

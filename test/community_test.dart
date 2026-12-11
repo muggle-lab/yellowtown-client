@@ -52,6 +52,7 @@ Future<void> _open(
 }
 
 void main() {
+  setUpAll(() => StoriesEntryCard.animateBorder = false);
   test('받침에 맞는 조사를 붙인다', () {
     expect(josa('안양7동', '을', '를'), '안양7동을');
     expect(josa('종로1가', '을', '를'), '종로1가를');
@@ -423,5 +424,26 @@ void main() {
     located.complete(const GotLocation(NLatLng(37.39, 126.92)));
     await tester.pumpAndSettle();
     expect(find.text('동네 이야기 - 안양시'), findsOneWidget);
+  });
+
+  testWidgets('질문 카드 테두리는 돌고, 동작 줄이기면 멈춘다', (tester) async {
+    StoriesEntryCard.animateBorder = true;
+    addTearDown(() => StoriesEntryCard.animateBorder = false);
+    Widget card({bool still = false}) => MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: still),
+        child: Scaffold(
+          body: Center(
+            child: StoriesEntryCard(onAsk: (_) {}, onOpen: () {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(card());
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpWidget(card(still: true));
+    await tester.pump();
+    expect(tester.hasRunningAnimations, isFalse);
   });
 }
