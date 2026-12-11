@@ -89,7 +89,7 @@ class _StoriesEntryCardState extends State<StoriesEntryCard> {
     );
     return Semantics(
       container: true,
-      label: '동네 이야기. 질문 제안: ${_current.text}',
+      label: '동네 이야기. ${_current.text}',
       // 카드 아래로 노란 띠가 살짝 보이게 한다(시안).
       child: Stack(
         clipBehavior: Clip.none,
@@ -117,39 +117,13 @@ class _StoriesEntryCardState extends State<StoriesEntryCard> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Row(
-                              children: [
-                                const Text(
-                                  '동네 이야기',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: noticeAccent,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: noticeBackground,
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                      color: noticeIconBackground,
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    '질문 제안',
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: noticeAccent,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            const Text(
+                              '동네 이야기',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: noticeAccent,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             ClipRect(
