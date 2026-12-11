@@ -29,6 +29,7 @@ main에는 머지 커밋을 만들지 않는다. 작업 커밋만 선형으로 �
   - dev DB 비밀번호는 키체인 `yellowtown-dev db`에 있다: `-p "$(security find-generic-password -s 'yellowtown-dev db' -a postgres -w)"`
 - MCP: 사용자 범위 `supabase` 서버. **prod에 고정**되어 있으므로 dev 작업은 CLI로 한다. OAuth를 쓰지 않고 `headersHelper`(`~/.local/bin/supabase-mcp-headers`)가 CLI 로그인 토큰을 키체인에서 읽어 인증한다. 연결이 안 되면 `supabase projects list`로 CLI 로그인부터 확인한다. 쓰기 도구(`apply_migration`, `execute_sql`의 쓰기 등)는 CLI와 같이 사용자 승인 후에만 쓴다.
 - 스키마 변경은 `supabase migration new <이름>`으로 `supabase/migrations/`에 만든다. 파일 버전은 운영 `supabase_migrations.schema_migrations` 기록과 일치한다.
+- 앱의 연결 대상은 `lib/app_env.dart`가 정한다. 기본은 dev이고 `--dart-define=APP_ENV=prod`일 때만 prod다. 스토어용 빌드 명령에는 이 옵션을 반드시 넣는다.
 - 스키마 변경 순서: dev에 `db push` → 앱을 dev로 확인 → main 반영 → 승인 후 prod에 `db push`.
 - dev의 pg_cron 작업은 모두 꺼져 있다(`active = false`). 마이그레이션이 새 작업을 등록하면 dev에서 다시 꺼 둔다. Vault 시크릿도 dev에는 없다.
 - dev 데이터는 `supabase/seed.sql`(안양시 유치원·추가모집, `tool/build_dev_seed.py`로 생성)이다. 사용자 데이터는 prod에서 가져오지 않는다.

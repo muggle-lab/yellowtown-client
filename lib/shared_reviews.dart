@@ -10,8 +10,6 @@ import 'review_editor.dart';
 import 'catalog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-const reviewApi = 'https://zykviymtkudfsxogtfez.supabase.co';
-const reviewPublishableKey = 'sb_publishable_XIkp1u6xjNDHYSjYPHU3jQ_6ByxmbD4';
 SupabaseClient get _client => Supabase.instance.client;
 
 class SharedReviews extends StatefulWidget {

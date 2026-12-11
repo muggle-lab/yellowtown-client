@@ -1,3 +1,4 @@
+import 'app_env.dart';
 import 'app_sheet.dart';
 import 'dart:async';
 import 'recruitment_dates.dart';
@@ -10,7 +11,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_naver_map/flutter_naver_map.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'shared_reviews.dart';
 import 'catalog.dart';
 import 'example_map.dart';
 import 'institution_badge.dart';
@@ -29,10 +29,11 @@ final _mapAuthFailed = ValueNotifier(false);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  checkAppEnv();
   await Supabase.initialize(
     httpClient: LoadingHttpClient(),
-    url: reviewApi,
-    publishableKey: reviewPublishableKey,
+    url: supabaseUrl,
+    publishableKey: supabasePublishableKey,
   );
   await FlutterNaverMap().init(
     clientId: _mapClientId,
@@ -41,7 +42,19 @@ Future<void> main() async {
     },
   );
   final publicMap = await PublicMapData.load(rootBundle, includeCatalog: false);
-  runApp(YellowTown(publicMap: publicMap, useNaverMap: true));
+  final app = YellowTown(publicMap: publicMap, useNaverMap: true);
+  // dev 빌드가 스토어에 섞이지 않도록 화면 모서리에 표시한다.
+  runApp(
+    isProd
+        ? app
+        : Banner(
+            message: 'DEV',
+            location: BannerLocation.topStart,
+            textDirection: TextDirection.ltr,
+            layoutDirection: TextDirection.ltr,
+            child: app,
+          ),
+  );
 }
 
 class YellowTown extends StatelessWidget {

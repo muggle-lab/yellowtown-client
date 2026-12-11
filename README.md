@@ -47,7 +47,7 @@
 
 ## 백엔드 (Supabase)
 
-서울 리전의 Supabase 프로젝트 `yellowtown`(`zykviymtkudfsxogtfez`)을 사용한다. 앱에는 URL과 publishable key만 포함한다(`lib/shared_reviews.dart`). 운영 앱은 Supabase에 직접 접속하며 별도 API 서버가 없다. 운영 절차는 [supabase/README.md](supabase/README.md)에 있다.
+서울 리전의 Supabase 프로젝트 `yellowtown`(`zykviymtkudfsxogtfez`)을 사용한다. 앱에는 URL과 publishable key만 포함한다(`lib/app_env.dart`). 개발용으로 dev 프로젝트 `yellowtown-dev`(`hlygonavhxobsprxridh`)가 따로 있다([supabase/README.md](supabase/README.md#dev-프로젝트)). 운영 앱은 Supabase에 직접 접속하며 별도 API 서버가 없다. 운영 절차는 [supabase/README.md](supabase/README.md)에 있다.
 
 | 구분 | 이름 | 내용 |
 |---|---|---|
@@ -78,8 +78,17 @@ pg_cron 예약 작업은 다음과 같다. 인증키와 웹훅은 Vault에 보�
 F=~/fvm/versions/3.44.0/bin/flutter
 $F pub get
 $F devices
-$F run -d <기기-ID>
+$F run -d <기기-ID>                          # dev 프로젝트에 연결
+$F run -d <기기-ID> --dart-define=APP_ENV=prod  # 운영 프로젝트에 연결
 ```
+
+- **기본 연결 대상은 dev다.** dev 빌드는 화면 왼쪽 위에 "DEV" 띠가 보인다.
+- **스토어에 올리는 빌드는 반드시 `--dart-define=APP_ENV=prod`로 만든다.**
+  - `$F build ipa --dart-define=APP_ENV=prod`
+  - `$F build appbundle --dart-define=APP_ENV=prod`
+  - Xcode에서 Archive할 때는 마지막 `flutter build`/`run`의 설정이 남아 있다. 먼저 `$F build ios --dart-define=APP_ENV=prod`를 실행한다.
+  - 업로드 전에 "DEV" 띠가 없는지 확인한다.
+- `APP_ENV`가 `dev`나 `prod`가 아니면 앱이 시작할 때 오류를 낸다.
 
 - iOS 최소 버전은 18.0이다.
 - Android 릴리스 빌드는 `android/key.properties`의 업로드 키로 서명한다. 이 파일은 저장소에 없다. 파일이 없으면 디버그 키로 대체해 빌드한다.
