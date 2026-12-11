@@ -14,6 +14,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'catalog.dart';
 import 'community/neighborhood_stories.dart';
 import 'community/neighborhood_verification.dart';
+import 'community/stories_entry_card.dart';
 import 'example_map.dart';
 import 'institution_badge.dart';
 import 'institution_search.dart';
@@ -516,6 +517,16 @@ class _MapHomeState extends State<MapHome>
     });
   }
 
+  Future<void> _openStories([SuggestedQuestion? question]) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => NeighborhoodStoriesScreen(
+            services: widget.community,
+            question: question,
+          ),
+        ),
+      );
+
   Future<void> _openSearch(
     List<Institution> candidates,
     String region,
@@ -880,25 +891,14 @@ class _MapHomeState extends State<MapHome>
                               },
                               child: const Icon(Icons.my_location_rounded),
                             ),
-                            const Spacer(),
-                            FloatingActionButton.extended(
-                              key: const Key('open-neighborhood-stories'),
-                              heroTag: 'neighborhood-stories',
-                              backgroundColor: brandYellow,
-                              foregroundColor: onBrandYellow,
-                              shape: const StadiumBorder(),
-                              icon: const Icon(
-                                Icons.chat_bubble_outline_rounded,
-                              ),
-                              label: const Text(
-                                '동네이야기',
-                                style: TextStyle(fontWeight: FontWeight.w800),
-                              ),
-                              onPressed: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => NeighborhoodStoriesScreen(
-                                    services: widget.community,
-                                  ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerRight,
+                                child: StoriesEntryCard(
+                                  key: const Key('open-neighborhood-stories'),
+                                  onOpen: () => _openStories(),
+                                  onAsk: _openStories,
                                 ),
                               ),
                             ),

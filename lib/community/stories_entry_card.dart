@@ -1,0 +1,213 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../catalog.dart';
+import 'community_widgets.dart';
+
+/// A question the home card suggests. Tapping it opens 동네이야기 with a
+/// post draft that starts with this question.
+class SuggestedQuestion {
+  const SuggestedQuestion(this.text, this.topic);
+  final String text;
+  final String topic;
+}
+
+const suggestedQuestions = [
+  SuggestedQuestion('지금 추가모집 중인 유치원 있나요?', '유치원'),
+  SuggestedQuestion('주말에 진료 가능한 소아과 있을까요?', '병원'),
+  SuggestedQuestion('유치원 vs 어린이집 고민입니다..', '유치원'),
+];
+
+/// 동네이야기 entry on the home map: a card whose question changes every
+/// few seconds, in a shuffled order.
+class StoriesEntryCard extends StatefulWidget {
+  const StoriesEntryCard({
+    super.key,
+    required this.onAsk,
+    required this.onOpen,
+    this.questions = suggestedQuestions,
+    this.interval = const Duration(seconds: 3),
+    this.random,
+  });
+
+  /// Opens 동네이야기 and starts a post with the question.
+  final ValueChanged<SuggestedQuestion> onAsk;
+
+  /// Opens 동네이야기 without a draft.
+  final VoidCallback onOpen;
+  final List<SuggestedQuestion> questions;
+  final Duration interval;
+  final Random? random;
+
+  @override
+  State<StoriesEntryCard> createState() => _StoriesEntryCardState();
+}
+
+class _StoriesEntryCardState extends State<StoriesEntryCard> {
+  late final List<SuggestedQuestion> _order = [...widget.questions]
+    ..shuffle(widget.random ?? Random());
+  int _index = 0;
+  Timer? _timer;
+
+  SuggestedQuestion get _current => _order[_index];
+
+  @override
+  void initState() {
+    super.initState();
+    if (_order.length > 1) {
+      _timer = Timer.periodic(widget.interval, (_) {
+        if (mounted) setState(() => _index = (_index + 1) % _order.length);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final question = Text(
+      'Q. ${_current.text}',
+      key: ValueKey(_current.text),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        height: 1.3,
+        fontSize: 14.5,
+        fontWeight: FontWeight.w800,
+        color: Color(0xff232e3d),
+      ),
+    );
+    return Semantics(
+      container: true,
+      label: '동네 이야기. 질문 제안: ${_current.text}',
+      child: Material(
+        color: Colors.white,
+        elevation: 6,
+        shadowColor: Colors.black38,
+        borderRadius: BorderRadius.circular(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Expanded(
+                child: InkWell(
+                  key: const Key('ask-suggested-question'),
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(20),
+                  ),
+                  onTap: () => widget.onAsk(_current),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            const Text(
+                              '동네 이야기',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: noticeAccent,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: noticeBackground,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: noticeIconBackground),
+                              ),
+                              child: const Text(
+                                '질문 제안',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: noticeAccent,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        ClipRect(
+                          child: SizedBox(
+                            height: 38,
+                            width: double.infinity,
+                            child: still
+                                ? Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: question,
+                                  )
+                                : AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 350),
+                                    layoutBuilder: (current, previous) => Stack(
+                                      alignment: Alignment.centerLeft,
+                                      children: [...previous, ?current],
+                                    ),
+                                    transitionBuilder: (child, animation) {
+                                      final incoming =
+                                          child.key == ValueKey(_current.text);
+                                      return SlideTransition(
+                                        position: Tween(
+                                          begin: Offset(0, incoming ? 1 : -1),
+                                          end: Offset.zero,
+                                        ).animate(animation),
+                                        child: FadeTransition(
+                                          opacity: animation,
+                                          child: child,
+                                        ),
+                                      );
+                                    },
+                                    child: question,
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: Tooltip(
+                  message: '동네 이야기 열기',
+                  child: Material(
+                    color: brandYellow,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      key: const Key('open-stories-feed'),
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: widget.onOpen,
+                      child: const SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Icon(
+                          Icons.chevron_right_rounded,
+                          color: onBrandYellow,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

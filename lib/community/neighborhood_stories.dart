@@ -10,6 +10,7 @@ import 'neighborhood_settings_sheet.dart';
 import 'neighborhood_verification.dart';
 import 'post_detail.dart';
 import 'post_editor.dart';
+import 'stories_entry_card.dart';
 
 /// 동네이야기: the city community feed.
 ///
@@ -17,8 +18,17 @@ import 'post_editor.dart';
 /// community around their current location; writing, commenting and
 /// reacting ask for verification first (시안 B).
 class NeighborhoodStoriesScreen extends StatefulWidget {
-  const NeighborhoodStoriesScreen({super.key, required this.services});
+  const NeighborhoodStoriesScreen({
+    super.key,
+    required this.services,
+    this.question,
+  });
   final CommunityServices services;
+
+  /// A question picked on the home card. When the user can write in the
+  /// community that opens (verified there, or standing in it), a post with
+  /// this question starts right away.
+  final SuggestedQuestion? question;
 
   @override
   State<NeighborhoodStoriesScreen> createState() =>
@@ -61,7 +71,8 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
     if (_mine.isNotEmpty) {
       _starting = false;
       _locateHere();
-      return _open(_mine.first.community);
+      await _open(_mine.first.community);
+      return _askQuestion();
     }
     final fix = await widget.services.locate();
     if (!mounted) return;
@@ -83,12 +94,24 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
     switch (area) {
       case LocatedArea():
         _here = area;
-        _open(area.community);
+        await _open(area.community);
+        await _askQuestion();
       case UnmappedArea():
         await showUnmappedAreaSheet(context, widget.services, area);
       case null:
     }
   }
+
+  /// Starts the home card's question once, if the user can write here.
+  Future<void> _askQuestion() async {
+    final question = widget.question;
+    if (question == null || _asked || !mounted) return;
+    _asked = true;
+    final here = _here?.community == _community;
+    if (_verifiedHere != null || here) await _write(question);
+  }
+
+  bool _asked = false;
 
   Future<void> _open(Community community) async {
     setState(() {
@@ -192,13 +215,18 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
   Future<Neighborhood?> _ensureWriter() async =>
       _verifiedHere ?? await _verify(VerifyReason.write);
 
-  Future<void> _write() async {
+  Future<void> _write([SuggestedQuestion? question]) async {
     final author = await _ensureWriter();
     if (author == null || !mounted) return;
     final created = await Navigator.of(context).push<CommunityPost>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => PostEditor(api: _api, author: author),
+        builder: (_) => PostEditor(
+          api: _api,
+          author: author,
+          initialTitle: question?.text,
+          initialTopic: question?.topic,
+        ),
       ),
     );
     if (created != null && mounted) await _loadPosts();

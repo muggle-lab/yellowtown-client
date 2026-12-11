@@ -8,19 +8,31 @@ import 'community_widgets.dart';
 const maxPostPhotos = 10;
 
 class PostEditor extends StatefulWidget {
-  const PostEditor({super.key, required this.api, required this.author});
+  const PostEditor({
+    super.key,
+    required this.api,
+    required this.author,
+    this.initialTitle,
+    this.initialTopic,
+  });
   final CommunityApi api;
   final Neighborhood author;
+
+  /// Starts the post with a suggested question, e.g. from the home card.
+  final String? initialTitle;
+  final String? initialTopic;
 
   @override
   State<PostEditor> createState() => _PostEditorState();
 }
 
 class _PostEditorState extends State<PostEditor> {
-  final _title = TextEditingController();
+  late final _title = TextEditingController(text: widget.initialTitle);
   final _body = TextEditingController();
   final _photos = <Uint8List>[];
-  String _topic = postTopics.first;
+  late String _topic = postTopics.contains(widget.initialTopic)
+      ? widget.initialTopic!
+      : postTopics.first;
   late String? _district = widget.author.district;
   bool _saving = false;
   String? _error;
