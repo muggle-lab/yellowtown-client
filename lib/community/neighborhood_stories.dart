@@ -449,20 +449,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
           slivers: [
             SliverList.list(
               children: [
-                if (verified == null && nearby)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                    child: NoticeCard(
-                      key: const Key('verify-banner'),
-                      icon: Icons.location_on_rounded,
-                      title: '${_here!.dong} 근처예요',
-                      message: '인증하면 글과 댓글을 쓸 수 있어요.',
-                      action: '인증',
-                      onTap: () => _verify(VerifyReason.add),
-                    ),
-                  )
-                else
-                  const SizedBox(height: 6),
+                const SizedBox(height: 6),
                 PillRow(
                   children: [
                     Pill(

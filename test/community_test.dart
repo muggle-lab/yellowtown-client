@@ -68,7 +68,7 @@ void main() {
 
     expect(find.text('동네 이야기 - 안양시'), findsOneWidget);
     expect(find.text('근처'), findsOneWidget);
-    expect(find.text('안양7동 근처예요'), findsOneWidget);
+    expect(find.text('안양7동 근처예요'), findsNothing);
     expect(find.text('병설유치원 2027 추첨 결과 나왔나요?'), findsOneWidget);
 
     await tester.tap(find.text('동안구'));
@@ -208,7 +208,7 @@ void main() {
     await tester.tap(find.byKey(const Key('gate-action')));
     await tester.pumpAndSettle();
     expect(find.text('동네 이야기 - 안양시'), findsOneWidget);
-    expect(find.text('안양7동 근처예요'), findsOneWidget);
+    expect(find.text('안양7동 근처예요'), findsNothing);
   });
 
   testWidgets('매핑 없는 지역은 준비 중 안내와 알림 신청을 보여준다', (tester) async {
