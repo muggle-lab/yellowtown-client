@@ -37,6 +37,7 @@ flutter:
     - assets/review-diary.png
     - assets/loading-icon.png
     - assets/login-house.png
+    - assets/neighborhood-map.webp
     - assets/anyang_institutions.json
     - assets/anyang_osm.json
     - assets/fonts/OFL-WantedSans.txt

@@ -312,6 +312,10 @@ class _AreaCard extends StatelessWidget {
     height: 120,
     decoration: BoxDecoration(
       color: const Color(0xffeef3e8),
+      image: const DecorationImage(
+        image: AssetImage('assets/neighborhood-map.webp'),
+        fit: BoxFit.cover,
+      ),
       borderRadius: BorderRadius.circular(16),
     ),
     alignment: Alignment.center,
