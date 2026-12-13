@@ -185,6 +185,11 @@ void main() {
     final api = _api();
     await api.verify(sanbon);
     await _open(tester, api, fixes: [const LocationDenied()]);
+    expect(find.text('위치 정보 사용 설정'), findsOneWidget);
+    expect(find.text('내 위치 확인을 위해 설정에서 위치 정보 사용을 허용해 주세요.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('location-permission-cancel')));
+    await tester.pumpAndSettle();
+    // 첫 화면이라 닫을 수 없을 때만 안내 화면이 남는다.
     expect(find.text('위치 권한이 꺼져 있어요'), findsOneWidget);
     expect(find.text('설정에서 위치 권한 켜기'), findsOneWidget);
     expect(find.byKey(const Key('community-switcher')), findsNothing);
@@ -328,8 +333,37 @@ void main() {
       question: suggestedQuestions.first,
       fix: const LocationDenied(),
     );
-    expect(find.text('위치 권한이 꺼져 있어요'), findsOneWidget);
+    expect(find.text('위치 정보 사용 설정'), findsOneWidget);
     expect(find.text('글을 쓰려면 동네 인증이 필요해요'), findsNothing);
+  });
+
+  testWidgets('동네이야기 안에서 위치 권한 시트를 취소하면 이전 화면으로 돌아간다', (tester) async {
+    final services = CommunityServices(
+      api: _api(),
+      locate: () async => const LocationDenied(),
+      signIn: (_) async => true,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => NeighborhoodStoriesScreen(services: services),
+              ),
+            ),
+            child: const Text('열기'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+    expect(find.text('위치 정보 사용 설정'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('location-permission-cancel')));
+    await tester.pumpAndSettle();
+    expect(find.text('열기'), findsOneWidget);
+    expect(find.byType(NeighborhoodStoriesScreen), findsNothing);
   });
 
   testWidgets('여는 동안에는 내비게이션 제목을 보여주지 않는다', (tester) async {

@@ -517,15 +517,22 @@ class _MapHomeState extends State<MapHome>
     });
   }
 
-  Future<void> _openStories([SuggestedQuestion? question]) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => NeighborhoodStoriesScreen(
-            services: widget.community,
-            question: question,
-          ),
-        ),
-      );
+  /// 위치 권한이 없으면 홈에서 권한 시트만 띄우고 동네이야기는 열지 않는다.
+  Future<void> _openStories([SuggestedQuestion? question]) async {
+    final services = widget.community;
+    if (!await services.hasLocationPermission()) {
+      if (!mounted) return;
+      final granted = await showLocationPermissionSheet(context);
+      if (!granted) return;
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            NeighborhoodStoriesScreen(services: services, question: question),
+      ),
+    );
+  }
 
   Future<void> _openSearch(
     List<Institution> candidates,

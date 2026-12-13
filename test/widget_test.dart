@@ -244,6 +244,7 @@ void main() {
         community: CommunityServices(
           api: DemoCommunityApi(currentUserId: () => null),
           locate: () async => const LocationDenied(),
+          hasLocationPermission: () async => false,
         ),
       ),
     );
@@ -255,9 +256,15 @@ void main() {
     final stories = find.byKey(const Key('open-neighborhood-stories'));
     expect(location.dx, lessThan(screen.width / 2));
     expect(tester.getCenter(stories).dx, greaterThan(screen.width / 2));
+    // 위치 권한이 없으면 홈에서 권한 시트만 뜨고, 취소하면 홈에 그대로 있다.
     await tester.tap(stories);
     await tester.pumpAndSettle();
-    expect(find.text('위치 권한이 꺼져 있어요'), findsOneWidget);
+    expect(find.text('위치 정보 사용 설정'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('location-permission-cancel')));
+    await tester.pumpAndSettle();
+    expect(find.text('위치 정보 사용 설정'), findsNothing);
+    expect(stories, findsOneWidget);
+    expect(find.byKey(const Key('community-switcher')), findsNothing);
   });
 
   testWidgets('Android 로그인 화면에는 애플 로그인이 없다', (tester) async {

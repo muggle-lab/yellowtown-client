@@ -60,33 +60,50 @@ Future<bool> signInWithSupabase(BuildContext context) async {
 
 /// Opens the OS settings page where location can be turned back on.
 /// Android has no public URL for it, so it asks for permission again.
-Future<void> openLocationSettings(BuildContext context) async {
+/// Returns true when permission was granted right away (Android asks
+/// again); on iOS the user comes back from the Settings app later.
+Future<bool> openLocationSettings(BuildContext context) async {
   final messenger = ScaffoldMessenger.of(context);
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
-    if (await launchUrl(Uri.parse('app-settings:'))) return;
+    if (await launchUrl(Uri.parse('app-settings:'))) return false;
   } else {
-    try {
-      final permission = await NDefaultMyLocationTracker()
-          .requestLocationPermission();
-      if (permission == NDefaultMyLocationTrackerPermissionStatus.granted) {
-        return;
-      }
-    } catch (_) {}
+    if (await hasLocationPermissionWithNaver()) return true;
   }
   messenger.showSnackBar(
     const SnackBar(content: Text('휴대폰 설정에서 노란동네의 위치 권한을 허용해 주세요.')),
   );
+  return false;
 }
 
+/// Asks for location permission if it was never asked, and says whether
+/// the app has it.
+Future<bool> hasLocationPermissionWithNaver() async {
+  try {
+    return await NDefaultMyLocationTracker().requestLocationPermission() ==
+        NDefaultMyLocationTrackerPermissionStatus.granted;
+  } catch (_) {
+    return false;
+  }
+}
+
+typedef CheckLocationPermission = Future<bool> Function();
+
 class CommunityServices {
-  CommunityServices({CommunityApi? api, LocateUser? locate, SignIn? signIn})
-    : api = api ?? SupabaseCommunityApi(),
-      locate = locate ?? locateWithNaver,
-      signIn = signIn ?? signInWithSupabase;
+  CommunityServices({
+    CommunityApi? api,
+    LocateUser? locate,
+    SignIn? signIn,
+    CheckLocationPermission? hasLocationPermission,
+  }) : api = api ?? SupabaseCommunityApi(),
+       locate = locate ?? locateWithNaver,
+       signIn = signIn ?? signInWithSupabase,
+       hasLocationPermission =
+           hasLocationPermission ?? hasLocationPermissionWithNaver;
 
   final CommunityApi api;
   final LocateUser locate;
   final SignIn signIn;
+  final CheckLocationPermission hasLocationPermission;
 }
 
 enum VerifyReason { write, add }
@@ -113,7 +130,17 @@ Future<Neighborhood?> verifyCurrentLocation(
   if (!context.mounted) return null;
   switch (fix) {
     case LocationDenied():
-      await showLocationNeededSheet(context);
+      if (await showLocationPermissionSheet(context) && context.mounted) {
+        return verifyCurrentLocation(
+          context,
+          services,
+          reason: reason,
+          wanted: wanted,
+          replacing: replacing,
+          onGoTo: onGoTo,
+          onLocated: onLocated,
+        );
+      }
       return null;
     case LocationFailed():
       messenger.showSnackBar(
@@ -370,33 +397,58 @@ class _ReplaceSheet extends StatelessWidget {
   );
 }
 
-Future<void> showLocationNeededSheet(BuildContext context) => showAppSheet(
-  context: context,
-  isScrollControlled: true,
-  builder: (ctx) => SafeArea(
-    top: false,
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('위치 권한이 필요해요', style: Theme.of(ctx).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          const Text('동네 인증은 지금 있는 곳으로만 할 수 있어요. 위치 권한을 켜면 바로 인증할 수 있어요.'),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              openLocationSettings(context);
-            },
-            child: const Text('설정에서 위치 권한 켜기'),
-          ),
-        ],
+/// 위치 권한이 없을 때 띄우는 시트. "설정"을 누르면 위치 설정으로 보내고,
+/// 그 자리에서 권한을 받았으면(Android) true를 돌려준다. "취소"는 닫기만 한다.
+Future<bool> showLocationPermissionSheet(BuildContext context) async {
+  final settings = await showAppSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('위치 정보 사용 설정', style: Theme.of(ctx).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            const Text(
+              '내 위치 확인을 위해 설정에서 위치 정보 사용을 허용해 주세요.',
+              style: TextStyle(fontSize: 15, height: 1.5),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    key: const Key('location-permission-cancel'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFF0F1F3),
+                      foregroundColor: Theme.of(ctx).colorScheme.onSurface,
+                    ),
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('취소'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    key: const Key('location-permission-settings'),
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('설정'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     ),
-  ),
-);
+  );
+  if (settings != true || !context.mounted) return false;
+  return openLocationSettings(context);
+}
 
 /// Says the area has no community yet and offers an alert when it opens.
 Future<void> showUnmappedAreaSheet(

@@ -92,7 +92,28 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
   Future<void> _start() async {
     if (_locating) return;
     _locating = true;
+    final bool denied;
     try {
+      denied = await _locateAndOpen();
+    } finally {
+      _locating = false;
+    }
+    if (!denied || !mounted) return;
+    // 위치 권한이 없으면 시트로 알리고, 취소하면 이 화면을 닫는다.
+    // 시트 뒤에는 로딩 대신 권한 안내 화면을 둔다.
+    _showGate(_Gate.denied);
+    if (await showLocationPermissionSheet(context)) {
+      if (mounted) await _start();
+      return;
+    }
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) navigator.pop();
+  }
+
+  /// Returns true when location permission is missing.
+  Future<bool> _locateAndOpen() async {
+    {
       if (!_starting) {
         setState(() {
           _starting = true;
@@ -100,17 +121,17 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
         });
       }
       await _reloadMine();
-      if (!mounted) return;
+      if (!mounted) return false;
       final fix = await widget.services.locate();
-      if (!mounted) return;
+      if (!mounted) return false;
       AreaLookup? area;
       if (fix case GotLocation(:final position)) {
         try {
           area = await _api.lookup(position);
         } catch (_) {}
-        if (!mounted) return;
+        if (!mounted) return false;
       }
-      if (fix is LocationDenied) return _showGate(_Gate.denied);
+      if (fix is LocationDenied) return true;
       if (area is LocatedArea) _here = area;
       final here = _here?.community;
       final open =
@@ -119,13 +140,13 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
           here;
       if (open == null) {
         if (area is UnmappedArea) _unmapped = area;
-        return _showGate(area is UnmappedArea ? _Gate.unmapped : _Gate.failed);
+        _showGate(area is UnmappedArea ? _Gate.unmapped : _Gate.failed);
+        return false;
       }
       setState(() => _starting = false);
       await _open(open);
       await _askQuestion();
-    } finally {
-      _locating = false;
+      return false;
     }
   }
 
