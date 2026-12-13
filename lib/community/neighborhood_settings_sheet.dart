@@ -4,7 +4,7 @@ import '../confirmation_sheet.dart';
 import 'community_data.dart';
 import 'community_widgets.dart';
 
-enum NeighborhoodSettingsAction { add, browse }
+enum NeighborhoodSettingsAction { add }
 
 /// 내 동네 설정: opened from the community name at the top of the feed.
 ///
@@ -64,7 +64,7 @@ class _NeighborhoodSettingsSheetState extends State<NeighborhoodSettingsSheet> {
     final viewing = widget.nearbyDong != null
         ? '지금 ${widget.nearbyDong} 근처를 보고 있어요.'
         : current != null
-        ? '지금 ${josa(current.name, '을', '를')} 둘러보고 있어요.'
+        ? '지금 ${josa(current.name, '을', '를')} 보고 있어요.'
         : null;
     return SafeArea(
       top: false,
@@ -149,22 +149,6 @@ class _NeighborhoodSettingsSheetState extends State<NeighborhoodSettingsSheet> {
                   style: muted.copyWith(fontSize: 13.5, height: 1.5),
                 ),
               ),
-            const SizedBox(height: 8),
-            Center(
-              child: TextButton.icon(
-                key: const Key('browse-communities'),
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.onSurfaceVariant,
-                ),
-                onPressed: () =>
-                    Navigator.pop(context, NeighborhoodSettingsAction.browse),
-                icon: const Icon(Icons.visibility_outlined, size: 18),
-                label: const Text(
-                  '다른 동네 둘러보기',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ),
           ],
         ),
       ),

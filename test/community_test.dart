@@ -133,120 +133,43 @@ void main() {
     expect(find.text('공감 4'), findsOneWidget);
   });
 
-  testWidgets('동네가 2곳이면 바꿀 동네를 고른 뒤 인증한다', (tester) async {
+  const sanbon = LocatedArea(community: _gunpo, district: null, dong: '산본동');
+
+  testWidgets('동네가 2곳이면 내 동네 설정에 추가 대신 안내가 나온다', (tester) async {
     final api = _api();
-    await api.verify(
-      const LocatedArea(community: _gunpo, district: null, dong: '산본동'),
-    );
+    await api.verify(sanbon);
     await api.verify(
       const LocatedArea(community: _uiwang, district: null, dong: '내손동'),
     );
     await _open(tester, api);
 
+    // 지금 위치(안양)는 내 동네가 아니므로 첫 번째 내 동네를 연다.
     expect(find.text('동네 이야기 - 군포시'), findsOneWidget);
     await tester.tap(find.byKey(const Key('community-switcher')));
     await tester.pumpAndSettle();
     expect(find.text('내 동네 설정'), findsOneWidget);
     expect(find.byKey(const Key('add-neighborhood')), findsNothing);
     expect(find.textContaining('2곳을 모두 인증했어요'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('browse-communities')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('community-search')), '만안');
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('안양시'));
-    await tester.pumpAndSettle();
-    expect(find.text('안양7동 근처예요'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('write-post')));
-    await tester.pumpAndSettle();
-    expect(find.text('동네 바꾸고 인증하기'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('confirm-verify')));
-    await tester.pumpAndSettle();
-    expect(find.text('어느 동네를 바꿀까요?'), findsOneWidget);
-    await tester.tap(find.text('내손동'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('글쓰기'), findsOneWidget);
-    final mine = await api.myNeighborhoods();
-    expect(mine.map((n) => n.dong), ['산본동', '안양7동']);
+    expect(find.textContaining('둘러보기'), findsNothing);
   });
 
-  testWidgets('다른 동네를 둘러보다 글쓰기를 누르면 인증하지 않고 안내만 한다', (tester) async {
-    final api = _api(
-      area: const LocatedArea(community: _gunpo, district: null, dong: '산본동'),
-    );
-    await _open(tester, api, fixes: [const LocationFailed()]);
-    await tester.tap(find.text('안양시'));
-    await tester.pumpAndSettle();
-    expect(find.text('이 동네에 있다면 인증하고 글을 쓸 수 있어요.'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('write-post')));
-    await tester.pumpAndSettle();
-    expect(find.text('안양시는 지금 인증할 수 없어요'), findsOneWidget);
-    expect(find.text('산본동'), findsOneWidget);
-    expect(find.textContaining('인증하기'), findsNothing);
-    await tester.tap(find.byKey(const Key('keep-browsing')));
-    await tester.pumpAndSettle();
+  testWidgets('인증한 동네에는 다른 곳에 있어도 바로 글을 쓴다', (tester) async {
+    final api = _api(area: sanbon);
+    await api.verify(DemoCommunityApi(seed: false).demoArea);
+    await _open(tester, api);
 
     expect(find.text('동네 이야기 - 안양시'), findsOneWidget);
-    expect(find.text('지금 위치는 산본동이라 안양시에는 글을 쓸 수 없어요.'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('verify-banner')),
-        matching: find.text('인증'),
-      ),
-      findsNothing,
-    );
-    expect(find.byKey(const Key('write-post')), findsNothing);
-
-    // 글 상세의 공감에서도 같은 안내가 뜨고, 이동하면 상세를 닫고 피드로 간다.
-    await tester.tap(find.text('병설유치원 2027 추첨 결과 나왔나요?'));
+    expect(find.byKey(const Key('verify-banner')), findsNothing);
+    await tester.tap(find.byKey(const Key('write-post')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('like-post')));
-    await tester.pumpAndSettle();
-    expect(find.text('안양시는 지금 인증할 수 없어요'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('go-to-here')));
-    await tester.pumpAndSettle();
-    expect(find.text('동네 이야기 - 군포시'), findsOneWidget);
-    expect(find.text('산본동 근처예요'), findsOneWidget);
-    expect(find.byKey(const Key('write-post')), findsOneWidget);
-    expect(await api.myNeighborhoods(), isEmpty);
-  });
-
-  testWidgets('인증한 동네가 있어도 다른 동네 둘러보기에서 인증할 수 없는 이유를 보여준다', (tester) async {
-    final api = _api();
-    await api.verify(
-      const LocatedArea(community: _gunpo, district: null, dong: '산본동'),
-    );
-    await _open(tester, api);
-    await tester.tap(find.byKey(const Key('community-switcher')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('browse-communities')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('의왕시'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('동네 이야기 - 의왕시'), findsOneWidget);
-    expect(find.text('둘러보기'), findsOneWidget);
-    expect(find.text('의왕시를 둘러보는 중이에요'), findsOneWidget);
-    expect(find.text('지금 위치는 안양7동이라 의왕시에는 글을 쓸 수 없어요.'), findsOneWidget);
-    expect(find.byKey(const Key('write-post')), findsNothing);
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('verify-banner')),
-        matching: find.text('인증'),
-      ),
-      findsNothing,
-    );
+    expect(find.byKey(const Key('post-title')), findsOneWidget);
+    expect(find.textContaining('안양시 커뮤니티에 올라가요'), findsOneWidget);
   });
 
   testWidgets('내 동네 설정의 동네 추가는 지금 위치로 인증하고 그 동네로 간다', (tester) async {
-    final api = _api(
-      area: const LocatedArea(community: _gunpo, district: null, dong: '산본동'),
-    );
-    await _open(tester, api, fixes: [const LocationFailed()]);
-    await tester.tap(find.text('안양시'));
-    await tester.pumpAndSettle();
+    final api = _api(area: sanbon);
+    await api.verify(DemoCommunityApi(seed: false).demoArea);
+    await _open(tester, api);
     await tester.tap(find.byKey(const Key('community-switcher')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('add-neighborhood')));
@@ -255,25 +178,38 @@ void main() {
     await tester.tap(find.byKey(const Key('confirm-verify')));
     await tester.pumpAndSettle();
     expect(find.text('동네 이야기 - 군포시'), findsOneWidget);
-    expect((await api.myNeighborhoods()).map((n) => n.dong), ['산본동']);
+    expect((await api.myNeighborhoods()).map((n) => n.dong), ['안양7동', '산본동']);
   });
 
-  testWidgets('위치 권한이 없으면 시군구를 골라 읽기 모드로 들어간다', (tester) async {
-    await _open(tester, _api(), fix: const LocationDenied());
+  testWidgets('위치 권한이 없으면 내 동네가 있어도 권한 안내만 보여준다', (tester) async {
+    final api = _api();
+    await api.verify(sanbon);
+    await _open(tester, api, fixes: [const LocationDenied()]);
     expect(find.text('위치 권한이 꺼져 있어요'), findsOneWidget);
     expect(find.text('설정에서 위치 권한 켜기'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('community-search')), '상록구');
+    expect(find.byKey(const Key('community-switcher')), findsNothing);
+    expect(find.byKey(const Key('write-post')), findsNothing);
+
+    // 설정에서 권한을 켜고 앱으로 돌아오면 다시 확인한다.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    expect(find.text('안산시'), findsOneWidget);
-    expect(find.text('안양시'), findsNothing);
-    await tester.tap(find.text('안산시'));
+    expect(find.text('동네 이야기 - 군포시'), findsOneWidget);
+  });
+
+  testWidgets('위치를 확인하지 못하면 다시 시도할 수 있다', (tester) async {
+    await _open(tester, _api(), fixes: [const LocationFailed()]);
+    expect(find.text('현재 위치를 확인하지 못했어요'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('gate-action')));
     await tester.pumpAndSettle();
-    expect(find.text('안산시를 둘러보는 중이에요'), findsOneWidget);
+    expect(find.text('동네 이야기 - 안양시'), findsOneWidget);
+    expect(find.text('안양7동 근처예요'), findsOneWidget);
   });
 
   testWidgets('매핑 없는 지역은 준비 중 안내와 알림 신청을 보여준다', (tester) async {
     final api = _UnmappedApi();
     await _open(tester, api);
+    expect(find.text('이 지역은 아직 준비 중이에요'), findsOneWidget);
     expect(
       find.text(
         '화성시 동탄구는 최근 행정구역이 바뀐 곳이라 커뮤니티를 연결하고 있어요. '
@@ -281,21 +217,20 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(find.textContaining('둘러보기'), findsNothing);
     await tester.tap(find.text('알림 받기'));
     await tester.pumpAndSettle();
     expect(api.alertRequests, {'화성시 동탄구'});
     expect(find.text('준비되면 알려드릴게요.'), findsOneWidget);
-    expect(find.byKey(const Key('community-search')), findsOneWidget);
   });
 
-  testWidgets('내 동네 설정에서 동네를 바꿔 보고, 지우고, 다시 추가한다', (tester) async {
+  testWidgets('내 동네 설정에서 동네를 바꿔 보고, 지우면 남은 동네로 돌아간다', (tester) async {
     final api = _api();
-    await api.verify(
-      const LocatedArea(community: _gunpo, district: null, dong: '산본동'),
-    );
+    await api.verify(sanbon);
     await api.verify(DemoCommunityApi(seed: false).demoArea);
     await _open(tester, api);
-    expect(find.text('동네 이야기 - 군포시'), findsOneWidget);
+    // 지금 위치(안양)가 내 동네라 안양을 먼저 연다.
+    expect(find.text('동네 이야기 - 안양시'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('community-switcher')));
     await tester.pumpAndSettle();
@@ -303,41 +238,33 @@ void main() {
       find.text('군포시 · ${DateTime.now().month}월 ${DateTime.now().day}일 인증'),
       findsOneWidget,
     );
-    expect(find.textContaining('안양시 만안구 ·'), findsOneWidget);
-    expect(find.text('내 동네 설정이 무엇인가요?'), findsNothing);
     await tester.tap(
       find.descendant(
         of: find.byType(NeighborhoodSettingsSheet),
-        matching: find.text('안양7동'),
+        matching: find.text('산본동'),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('동네 이야기 - 안양시'), findsOneWidget);
+    expect(find.text('동네 이야기 - 군포시'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('community-switcher')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('안양7동 삭제'));
+    await tester.tap(find.byTooltip('산본동 삭제'));
     await tester.pumpAndSettle();
-    expect(find.text('안양7동을 삭제할까요?'), findsOneWidget);
+    expect(find.text('산본동을 삭제할까요?'), findsOneWidget);
     await tester.tap(find.text('삭제'));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
         of: find.byType(NeighborhoodSettingsSheet),
-        matching: find.text('안양7동'),
+        matching: find.text('산본동'),
       ),
       findsNothing,
     );
-    expect(find.text('내 동네 설정'), findsOneWidget);
-    expect((await api.myNeighborhoods()).map((n) => n.dong), ['산본동']);
-
-    await tester.tap(find.byKey(const Key('add-neighborhood')));
+    await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
-    expect(find.text('지금 위치로 동네를 인증할까요?'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('confirm-verify')));
-    await tester.pumpAndSettle();
-    expect((await api.myNeighborhoods()).map((n) => n.dong), ['산본동', '안양7동']);
-    expect(find.byKey(const Key('verify-banner')), findsNothing);
+    expect(find.text('동네 이야기 - 안양시'), findsOneWidget);
+    expect((await api.myNeighborhoods()).map((n) => n.dong), ['안양7동']);
   });
 
   testWidgets('인증 전 내 동네 설정은 근처 동네를 안내한다', (tester) async {

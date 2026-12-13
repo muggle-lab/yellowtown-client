@@ -4,7 +4,6 @@ import '../app_sheet.dart';
 import '../catalog.dart';
 import '../highlight_message.dart';
 import 'community_data.dart';
-import 'community_picker.dart';
 import 'community_widgets.dart';
 import 'neighborhood_settings_sheet.dart';
 import 'neighborhood_verification.dart';
@@ -14,9 +13,9 @@ import 'stories_entry_card.dart';
 
 /// 동네이야기: the city community feed.
 ///
-/// Reading is open. Before the user verifies, the feed opens on the
-/// community around their current location; writing, commenting and
-/// reacting ask for verification first (시안 B).
+/// Shows the user's verified neighborhoods and, before verifying, the
+/// community around their current location. Other communities cannot be
+/// browsed. Without location permission only a permission screen shows.
 class NeighborhoodStoriesScreen extends StatefulWidget {
   const NeighborhoodStoriesScreen({
     super.key,
@@ -35,11 +34,17 @@ class NeighborhoodStoriesScreen extends StatefulWidget {
       _NeighborhoodStoriesScreenState();
 }
 
-class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
+enum _Gate { denied, failed, unmapped }
+
+class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
+    with WidgetsBindingObserver {
   CommunityApi get _api => widget.services.api;
 
   bool _starting = true;
-  PickerReason _pickerReason = PickerReason.browse;
+
+  /// Why no community can be shown, when none is open.
+  _Gate? _gate;
+  UnmappedArea? _unmapped;
   Community? _community;
   LocatedArea? _here;
   List<Neighborhood> _mine = const [];
@@ -55,7 +60,22 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _start();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // 설정 앱에서 위치 권한을 켜고 돌아오면 다시 확인한다.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _gate == _Gate.denied) {
+      _start();
+    }
   }
 
   Future<void> _reloadMine() async {
@@ -65,42 +85,55 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
     } catch (_) {}
   }
 
+  bool _locating = false;
+
+  /// Checks the location first. Without permission only the permission
+  /// screen shows, even for users with verified neighborhoods.
   Future<void> _start() async {
-    await _reloadMine();
-    if (!mounted) return;
-    if (_mine.isNotEmpty) {
-      _starting = false;
-      _locateHere();
-      await _open(_mine.first.community);
-      return _askQuestion();
-    }
-    final fix = await widget.services.locate();
-    if (!mounted) return;
-    AreaLookup? area;
-    if (fix case GotLocation(:final position)) {
-      try {
-        area = await _api.lookup(position);
-      } catch (_) {}
+    if (_locating) return;
+    _locating = true;
+    try {
+      if (!_starting) {
+        setState(() {
+          _starting = true;
+          _gate = null;
+        });
+      }
+      await _reloadMine();
       if (!mounted) return;
-    }
-    setState(() {
-      _starting = false;
-      _pickerReason = switch (fix) {
-        LocationDenied() => PickerReason.denied,
-        _ when area is UnmappedArea => PickerReason.unmapped,
-        _ => PickerReason.failed,
-      };
-    });
-    switch (area) {
-      case LocatedArea():
-        _here = area;
-        await _open(area.community);
-        await _askQuestion();
-      case UnmappedArea():
-        await showUnmappedAreaSheet(context, widget.services, area);
-      case null:
+      final fix = await widget.services.locate();
+      if (!mounted) return;
+      AreaLookup? area;
+      if (fix case GotLocation(:final position)) {
+        try {
+          area = await _api.lookup(position);
+        } catch (_) {}
+        if (!mounted) return;
+      }
+      if (fix is LocationDenied) return _showGate(_Gate.denied);
+      if (area is LocatedArea) _here = area;
+      final here = _here?.community;
+      final open =
+          _mine.where((n) => n.community == here).firstOrNull?.community ??
+          _mine.firstOrNull?.community ??
+          here;
+      if (open == null) {
+        if (area is UnmappedArea) _unmapped = area;
+        return _showGate(area is UnmappedArea ? _Gate.unmapped : _Gate.failed);
+      }
+      setState(() => _starting = false);
+      await _open(open);
+      await _askQuestion();
+    } finally {
+      _locating = false;
     }
   }
+
+  void _showGate(_Gate gate) => setState(() {
+    _starting = false;
+    _gate = gate;
+    _community = null;
+  });
 
   /// Starts the home card's question once, if the user can write here.
   Future<void> _askQuestion() async {
@@ -142,41 +175,12 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
     }
   }
 
-  Future<void> _browse() async {
-    final picked = await Navigator.of(context).push<Community>(
-      MaterialPageRoute(builder: (_) => CommunityPickerScreen(api: _api)),
-    );
-    if (picked == null || !mounted) return;
-    _locateHere();
-    await _open(picked);
-  }
-
   /// Opens [community] from anywhere above the feed, e.g. a post's
   /// comment box, closing those screens first.
   Future<void> _goTo(Community community) async {
     final feed = ModalRoute.of(context);
     Navigator.of(context).popUntil((route) => route == feed);
     await _open(community);
-  }
-
-  bool _locatingHere = false;
-
-  /// Finds the community the user stands in, without asking anything, so
-  /// the banner can say why another community cannot be verified here.
-  Future<void> _locateHere() async {
-    if (_here != null || _locatingHere) return;
-    _locatingHere = true;
-    try {
-      final fix = await widget.services.locate();
-      if (fix case GotLocation(:final position)) {
-        final area = await _api.lookup(position);
-        if (area is LocatedArea && mounted) setState(() => _here = area);
-      }
-    } catch (_) {
-      // The banner falls back to "이 동네에 있다면…".
-    } finally {
-      _locatingHere = false;
-    }
   }
 
   /// Verifies the current location.
@@ -195,7 +199,6 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
       widget.services,
       reason: reason,
       wanted: forScreen ? shown : null,
-      onBrowse: _browse,
       onGoTo: _goTo,
       onLocated: (area) {
         if (mounted) setState(() => _here = area);
@@ -266,9 +269,65 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
         if (choice != _community) await _open(choice);
       case NeighborhoodSettingsAction.add:
         await _verify(VerifyReason.add, forScreen: false);
-      case NeighborhoodSettingsAction.browse:
-        await _browse();
     }
+    if (!mounted) return;
+    // 보고 있던 동네를 지웠으면 남은 내 동네나 지금 위치 동네로 옮긴다.
+    final current = _community;
+    if (current != null &&
+        _verifiedHere == null &&
+        _here?.community != current) {
+      final next = _mine.firstOrNull?.community ?? _here?.community;
+      if (next != null) {
+        await _open(next);
+      } else {
+        _showGate(_Gate.failed);
+      }
+    }
+  }
+
+  Future<void> _requestAlert(UnmappedArea area) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await widget.services.signIn(context)) return;
+    try {
+      await _api.requestAreaAlert(area);
+      messenger.showSnackBar(const SnackBar(content: Text('준비되면 알려드릴게요.')));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('알림을 신청하지 못했어요.')));
+    }
+  }
+
+  Widget _gateView() {
+    final unmapped = _unmapped;
+    return switch (_gate) {
+      _Gate.unmapped when unmapped != null => _GateView(
+        icon: Icons.construction_rounded,
+        title: '이 지역은 아직 준비 중이에요',
+        message:
+            '${josa(unmapped.areaName, '은', '는')} 최근 행정구역이 바뀐 곳이라 '
+            '커뮤니티를 연결하고 있어요. 준비되면 알림으로 알려드릴게요.',
+        action: '알림 받기',
+        onAction: () => _requestAlert(unmapped),
+      ),
+      _Gate.denied => _GateView(
+        icon: Icons.location_off_outlined,
+        title: '위치 권한이 꺼져 있어요',
+        message:
+            '동네 이야기는 지금 위치로 동네를 확인해서 보여줘요.\n'
+            '위치 권한을 켜면 바로 볼 수 있어요.',
+        action: '설정에서 위치 권한 켜기',
+        onAction: () async {
+          await openLocationSettings(context);
+          if (mounted) await _start();
+        },
+      ),
+      _ => _GateView(
+        icon: Icons.location_searching_rounded,
+        title: '현재 위치를 확인하지 못했어요',
+        message: '잠시 후 다시 시도해 주세요.',
+        action: '다시 시도',
+        onAction: _start,
+      ),
+    };
   }
 
   @override
@@ -285,21 +344,16 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
       return Scaffold(
         appBar: AppBar(
           title: const Text(
-            '동네이야기',
+            '동네 이야기',
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
           ),
         ),
-        body: CommunityPicker(api: _api, reason: _pickerReason, onPick: _open),
+        body: _gateView(),
       );
     }
     final verified = _verifiedHere;
     final nearby = _here?.community == community;
-    final elsewhere = _here != null && !nearby;
-    final tag = verified != null
-        ? null
-        : nearby
-        ? '근처'
-        : '둘러보기';
+    final tag = verified == null && nearby ? '근처' : null;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
@@ -351,8 +405,8 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
           ),
         ),
       ),
-      // 지금 위치가 다른 시라 여기서는 인증할 수 없으면 글쓰기 버튼을 숨긴다.
-      floatingActionButton: verified == null && elsewhere
+      // 인증하지 않았고 지금 위치 동네도 아니면(위치가 바뀐 경우) 글쓰기 버튼을 숨긴다.
+      floatingActionButton: verified == null && !nearby
           ? null
           : FloatingActionButton.extended(
               key: const Key('write-post'),
@@ -374,24 +428,16 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen> {
           slivers: [
             SliverList.list(
               children: [
-                if (verified == null)
+                if (verified == null && nearby)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                     child: NoticeCard(
                       key: const Key('verify-banner'),
-                      icon: nearby ? Icons.location_on_rounded : null,
-                      title: nearby
-                          ? '${_here!.dong} 근처예요'
-                          : '${josa(community.name, '을', '를')} 둘러보는 중이에요',
-                      message: nearby
-                          ? '인증하면 글과 댓글을 쓸 수 있어요.'
-                          : elsewhere
-                          ? '지금 위치는 ${josa(_here!.dong, '이라', '라')} '
-                                '${community.name}에는 글을 쓸 수 없어요.'
-                          : '이 동네에 있다면 인증하고 글을 쓸 수 있어요.',
-                      // 지금 위치가 다른 시면 여기서는 인증할 수 없으므로 버튼을 두지 않는다.
-                      action: elsewhere ? null : '인증',
-                      onTap: elsewhere ? null : () => _verify(VerifyReason.add),
+                      icon: Icons.location_on_rounded,
+                      title: '${_here!.dong} 근처예요',
+                      message: '인증하면 글과 댓글을 쓸 수 있어요.',
+                      action: '인증',
+                      onTap: () => _verify(VerifyReason.add),
                     ),
                   )
                 else
@@ -577,6 +623,84 @@ class _PostTile extends StatelessWidget {
                 ),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-screen notice shown when no community can be opened.
+class _GateView extends StatelessWidget {
+  const _GateView({
+    required this.icon,
+    required this.title,
+    required this.message,
+    required this.action,
+    required this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final String action;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      child: Icon(
+                        icon,
+                        size: 34,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15,
+                        height: 1.5,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            FilledButton(
+              key: const Key('gate-action'),
+              onPressed: onAction,
+              child: Text(action),
+            ),
           ],
         ),
       ),

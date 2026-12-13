@@ -64,10 +64,6 @@ class SupabaseCommunityApi implements CommunityApi {
     );
   }
 
-  @override
-  Future<List<Community>> communities() async =>
-      (await _byId()).values.toList();
-
   Future<Map<String, dynamic>> _location(
     String action,
     NLatLng position, {

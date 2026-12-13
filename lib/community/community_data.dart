@@ -165,7 +165,6 @@ class CommunityComment {
 abstract class CommunityApi {
   String? get currentUserId;
 
-  Future<List<Community>> communities();
   Future<AreaLookup> lookup(NLatLng position);
   Future<List<Neighborhood>> myNeighborhoods();
 
@@ -228,35 +227,6 @@ class DemoCommunityApi implements CommunityApi {
     name: '안양시',
     districts: ['만안구', '동안구'],
   );
-  static const _all = [
-    anyang,
-    Community(id: '41410', province: '경기도', name: '군포시'),
-    Community(id: '41430', province: '경기도', name: '의왕시'),
-    Community(id: '41290', province: '경기도', name: '과천시'),
-    Community(
-      id: '41270',
-      province: '경기도',
-      name: '안산시',
-      districts: ['상록구', '단원구'],
-    ),
-    Community(id: '41550', province: '경기도', name: '안성시'),
-    Community(
-      id: '41110',
-      province: '경기도',
-      name: '수원시',
-      districts: ['장안구', '권선구', '팔달구', '영통구'],
-    ),
-    Community(
-      id: '41130',
-      province: '경기도',
-      name: '성남시',
-      districts: ['수정구', '중원구', '분당구'],
-    ),
-    Community(id: '41210', province: '경기도', name: '광명시'),
-    Community(id: '41390', province: '경기도', name: '시흥시'),
-    Community(id: '11620', province: '서울특별시', name: '관악구'),
-    Community(id: '11545', province: '서울특별시', name: '금천구'),
-  ];
   static const _defaultArea = LocatedArea(
     community: anyang,
     district: '만안구',
@@ -393,9 +363,6 @@ class DemoCommunityApi implements CommunityApi {
 
   @override
   String? get currentUserId => _userId();
-
-  @override
-  Future<List<Community>> communities() async => _all;
 
   @override
   Future<AreaLookup> lookup(NLatLng position) async => demoArea;

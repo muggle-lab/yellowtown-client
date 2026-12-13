@@ -96,8 +96,7 @@ enum VerifyReason { write, add }
 /// [wanted] is the community on screen. When the current location belongs
 /// to another community, nothing is verified: a sheet says so and
 /// [onGoTo] runs if the user chooses to open the community they are in.
-/// [onLocated] receives every successful lookup. [onBrowse] runs when the
-/// user picks "다른 동네 둘러보기" from the unmapped-area sheet.
+/// [onLocated] receives every successful lookup.
 /// Returns the verified neighborhood, or null when the user stopped.
 Future<Neighborhood?> verifyCurrentLocation(
   BuildContext context,
@@ -105,7 +104,6 @@ Future<Neighborhood?> verifyCurrentLocation(
   required VerifyReason reason,
   Community? wanted,
   Neighborhood? replacing,
-  VoidCallback? onBrowse,
   ValueChanged<Community>? onGoTo,
   ValueChanged<LocatedArea>? onLocated,
 }) async {
@@ -137,9 +135,7 @@ Future<Neighborhood?> verifyCurrentLocation(
       if (!context.mounted) return null;
       switch (area) {
         case UnmappedArea():
-          if (await showUnmappedAreaSheet(context, services, area) == true) {
-            onBrowse?.call();
-          }
+          await showUnmappedAreaSheet(context, services, area);
           return null;
         case LocatedArea():
           onLocated?.call(area);
@@ -402,12 +398,12 @@ Future<void> showLocationNeededSheet(BuildContext context) => showAppSheet(
   ),
 );
 
-/// Returns true when the user chose to browse another community.
-Future<bool?> showUnmappedAreaSheet(
+/// Says the area has no community yet and offers an alert when it opens.
+Future<void> showUnmappedAreaSheet(
   BuildContext context,
   CommunityServices services,
   UnmappedArea area,
-) => showAppSheet<bool>(
+) => showAppSheet<void>(
   context: context,
   isScrollControlled: true,
   builder: (ctx) => SafeArea(
@@ -449,7 +445,7 @@ Future<bool?> showUnmappedAreaSheet(
           FilledButton(
             onPressed: () async {
               final messenger = ScaffoldMessenger.of(context);
-              Navigator.pop(ctx, false);
+              Navigator.pop(ctx);
               if (!await services.signIn(context)) return;
               try {
                 await services.api.requestAreaAlert(area);
@@ -463,15 +459,6 @@ Future<bool?> showUnmappedAreaSheet(
               }
             },
             child: const Text('알림 받기'),
-          ),
-          const SizedBox(height: 10),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFF0F1F3),
-              foregroundColor: Theme.of(ctx).colorScheme.onSurface,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('다른 동네 둘러보기'),
           ),
         ],
       ),
@@ -566,9 +553,9 @@ Future<bool?> showCannotVerifyHereSheet(
             ),
             const SizedBox(height: 20),
             FilledButton(
-              key: const Key('keep-browsing'),
+              key: const Key('close-cannot-verify'),
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('계속 둘러보기'),
+              child: const Text('닫기'),
             ),
             const SizedBox(height: 10),
             OutlinedButton(
