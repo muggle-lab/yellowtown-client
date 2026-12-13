@@ -71,6 +71,9 @@ void main() {
     expect(find.text('안양7동 근처예요'), findsNothing);
     expect(find.text('병설유치원 2027 추첨 결과 나왔나요?'), findsOneWidget);
 
+    expect(tester.widgetList<Pill>(find.byType(Pill)).map((p) => p.label), [
+      '전체', '만안구', '동안구',
+    ]);
     await tester.tap(find.text('동안구'));
     await tester.pumpAndSettle();
     expect(find.text('병설유치원 2027 추첨 결과 나왔나요?'), findsNothing);

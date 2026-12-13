@@ -52,7 +52,6 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
   List<CommunityPost>? _posts;
   bool _postsFailed = false;
   String? _district;
-  String? _topic;
 
   Neighborhood? get _verifiedHere =>
       _mine.where((n) => n.community == _community).firstOrNull;
@@ -173,7 +172,6 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
       _posts = null;
       _postsFailed = false;
       _district = null;
-      _topic = null;
     });
     await _loadPosts();
   }
@@ -453,11 +451,8 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
                   children: [
                     Pill(
                       label: '전체',
-                      selected: _district == null && _topic == null,
-                      onTap: () => setState(() {
-                        _district = null;
-                        _topic = null;
-                      }),
+                      selected: _district == null,
+                      onTap: () => setState(() => _district = null),
                     ),
                     if (community.hasDistricts)
                       for (final d in community.districts)
@@ -468,13 +463,6 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
                             () => _district = _district == d ? null : d,
                           ),
                         ),
-                    for (final t in postTopics)
-                      Pill(
-                        label: t,
-                        selected: _topic == t,
-                        onTap: () =>
-                            setState(() => _topic = _topic == t ? null : t),
-                      ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -516,11 +504,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
       return [_centered(const CircularProgressIndicator())];
     }
     final shown = posts
-        .where(
-          (p) =>
-              (_district == null || p.district == _district) &&
-              (_topic == null || p.topic == _topic),
-        )
+        .where((p) => _district == null || p.district == _district)
         .toList();
     if (shown.isEmpty) {
       return [
