@@ -87,7 +87,8 @@ void main() {
 
     expect(find.text('글쓰기'), findsOneWidget);
     expect(find.textContaining('안양시 커뮤니티에 올라가요'), findsOneWidget);
-    await tester.tap(find.text('나눔'));
+    expect(find.text('주제'), findsNothing);
+    expect(find.text('제목을 입력하세요.'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('post-title')), '아기 옷 나눔해요');
     await tester.enterText(
       find.byKey(const Key('post-body')),
@@ -101,7 +102,7 @@ void main() {
     expect(find.byKey(const Key('verify-banner')), findsNothing);
     expect(find.text('근처'), findsNothing);
     final post = (await api.posts(DemoCommunityApi.anyang)).first;
-    expect(post.topic, '나눔');
+    expect(post.topic, '일반');
     expect(post.district, '만안구');
     expect(post.dong, '안양7동');
     expect(post.authorName, '테스트맘');
@@ -313,17 +314,15 @@ void main() {
     expect(opened, 1);
   });
 
-  testWidgets('질문 카드에서 들어오면 인증 뒤 그 질문으로 글쓰기를 시작한다', (tester) async {
+  testWidgets('질문 카드에서 들어오면 인증 뒤 빈 제목으로 글쓰기를 시작한다', (tester) async {
     await _open(tester, _api(), question: suggestedQuestions[1]);
     expect(find.text('글을 쓰려면 동네 인증이 필요해요'), findsOneWidget);
     await tester.tap(find.byKey(const Key('confirm-verify')));
     await tester.pumpAndSettle();
-    expect(find.text('주말에 진료 가능한 소아과 있을까요?'), findsOneWidget);
-    final selected = tester
-        .widgetList<Pill>(find.byType(Pill))
-        .where((p) => p.selected)
-        .map((p) => p.label);
-    expect(selected, contains('병원'));
+    final title = tester.widget<TextField>(find.byKey(const Key('post-title')));
+    expect(title.controller!.text, isEmpty);
+    expect(title.decoration!.hintText, '제목을 입력하세요.');
+    expect(find.text('병원'), findsNothing);
   });
 
   testWidgets('질문 카드로 들어와도 지금 위치를 모르면 피드만 연다', (tester) async {

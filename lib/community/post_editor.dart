@@ -12,14 +12,11 @@ class PostEditor extends StatefulWidget {
     super.key,
     required this.api,
     required this.author,
-    this.initialTitle,
     this.initialTopic,
   });
   final CommunityApi api;
   final Neighborhood author;
 
-  /// Starts the post with a suggested question, e.g. from the home card.
-  final String? initialTitle;
   final String? initialTopic;
 
   @override
@@ -27,12 +24,12 @@ class PostEditor extends StatefulWidget {
 }
 
 class _PostEditorState extends State<PostEditor> {
-  late final _title = TextEditingController(text: widget.initialTitle);
+  final _title = TextEditingController();
   final _body = TextEditingController();
   final _photos = <Uint8List>[];
-  late String _topic = postTopics.contains(widget.initialTopic)
+  late final String _topic = postTopics.contains(widget.initialTopic)
       ? widget.initialTopic!
-      : postTopics.first;
+      : '일반';
   late String? _district = widget.author.district;
   bool _saving = false;
   String? _error;
@@ -205,18 +202,6 @@ class _PostEditorState extends State<PostEditor> {
                       ],
                     ),
                   ),
-                  label('주제'),
-                  PillRow(
-                    children: [
-                      for (final t in postTopics)
-                        Pill(
-                          label: t,
-                          selected: _topic == t,
-                          selectedStyle: PillStyle.yellow,
-                          onTap: () => setState(() => _topic = t),
-                        ),
-                    ],
-                  ),
                   if (_community.hasDistricts) ...[
                     label('지역'),
                     PillRow(
@@ -248,7 +233,7 @@ class _PostEditorState extends State<PostEditor> {
                         fontWeight: FontWeight.w800,
                       ),
                       decoration: const InputDecoration(
-                        hintText: '제목',
+                        hintText: '제목을 입력하세요.',
                         counterText: '',
                         border: InputBorder.none,
                       ),

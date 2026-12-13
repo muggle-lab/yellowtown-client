@@ -248,7 +248,6 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
         builder: (_) => PostEditor(
           api: _api,
           author: author,
-          initialTitle: question?.text,
           initialTopic: question?.topic,
         ),
       ),
