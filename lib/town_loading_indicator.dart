@@ -5,18 +5,31 @@ import 'package:http/http.dart' as http;
 
 final _loading = ValueNotifier(false);
 int _requests = 0;
+int _hidden = 0;
+
+void _refreshLoading() => _loading.value = _requests > 0 && _hidden == 0;
+
+Future<T> hideLoadingWhile<T>(Future<T> Function() action) async {
+  _hidden++;
+  _refreshLoading();
+  try {
+    return await action();
+  } finally {
+    _hidden--;
+    _refreshLoading();
+  }
+}
 
 VoidCallback beginLoading() {
   _requests++;
   // A request can start while a route is being built.
-  void refresh() => _loading.value = _requests > 0;
-  scheduleMicrotask(refresh);
+  scheduleMicrotask(_refreshLoading);
   var finished = false;
   return () {
     if (finished) return;
     finished = true;
     _requests--;
-    scheduleMicrotask(refresh);
+    scheduleMicrotask(_refreshLoading);
   };
 }
 

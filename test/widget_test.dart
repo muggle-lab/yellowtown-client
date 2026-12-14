@@ -1,3 +1,4 @@
+import 'dart:async' show Completer;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:convert';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -15,6 +16,7 @@ import 'package:yellow_town/community/neighborhood_verification.dart';
 import 'package:yellow_town/community/stories_entry_card.dart';
 import 'package:yellow_town/favorites.dart';
 import 'package:yellow_town/main.dart';
+import 'package:yellow_town/town_loading_indicator.dart';
 import 'package:yellow_town/institution_search.dart';
 import 'package:yellow_town/public_map.dart';
 
@@ -235,6 +237,109 @@ void main() {
     await tester.pumpAndSettle();
     expect(marker, findsOneWidget);
     expect(button, findsNothing);
+  });
+
+  testWidgets('위치 권한 조회가 응답하지 않아도 지도 로딩을 끝내고 안내한다', (tester) async {
+    final data = (await tester.runAsync(() => PublicMapData.load(rootBundle)))!;
+    final pending = Completer<bool>();
+    final finish = beginLoading();
+    addTearDown(finish);
+    await tester.pumpWidget(
+      YellowTown(
+        publicMap: data,
+        useNaverMap: true,
+        store: MemoryReviewStore(),
+        community: CommunityServices(
+          api: DemoCommunityApi(currentUserId: () => null),
+          hasLocationPermission: () => pending.future,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(find.text('위치 권한을 허용해 주세요'), findsOneWidget);
+    expect(find.byType(TownLoadingIndicator), findsNothing);
+    pending.complete(false);
+    await tester.pumpAndSettle();
+    expect(find.text('위치 권한을 허용해 주세요'), findsOneWidget);
+  });
+
+  for (final granted in [false, true]) {
+    testWidgets('앱 시작 시 위치 권한 확인 및 설정 안내 (허용 $granted)', (tester) async {
+      var checks = 0;
+      await tester.pumpWidget(
+        YellowTown(
+          useNaverMap: true,
+          store: MemoryReviewStore(),
+          community: CommunityServices(
+            api: DemoCommunityApi(currentUserId: () => null),
+            hasLocationPermission: () async {
+              checks++;
+              return granted;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final title = find.text('위치 권한을 허용해 주세요');
+      expect(title, granted ? findsNothing : findsOneWidget);
+      if (!granted) {
+        await tester.tap(find.text('나중에'));
+        await tester.pumpAndSettle();
+        expect(title, findsNothing);
+      }
+      expect(checks, 1);
+    });
+  }
+
+  testWidgets('백그라운드 복귀 시 미허용이면 한 번만 다시 안내한다', (tester) async {
+    var granted = true;
+    var checks = 0;
+    await tester.pumpWidget(
+      YellowTown(
+        useNaverMap: true,
+        store: MemoryReviewStore(),
+        community: CommunityServices(
+          api: DemoCommunityApi(currentUserId: () => null),
+          hasLocationPermission: () async {
+            checks++;
+            return granted;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+    Future<void> resume() async {
+      lifecycle(AppLifecycleState.inactive);
+      lifecycle(AppLifecycleState.hidden);
+      lifecycle(AppLifecycleState.paused);
+      lifecycle(AppLifecycleState.hidden);
+      lifecycle(AppLifecycleState.inactive);
+      lifecycle(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+    }
+
+    final title = find.text('위치 권한을 허용해 주세요');
+    granted = false;
+    lifecycle(AppLifecycleState.inactive);
+    lifecycle(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(title, findsOneWidget);
+    expect(find.text('설정에서 위치 권한 허용하기'), findsOneWidget);
+    await resume();
+    expect(title, findsOneWidget);
+    await tester.tap(find.text('나중에'));
+    await tester.pumpAndSettle();
+    expect(title, findsNothing);
+    await resume();
+    expect(title, findsOneWidget);
+    granted = true;
+    await resume();
+    expect(title, findsNothing);
+    await resume();
+    expect(checks, 6);
+    expect(title, findsNothing);
   });
 
   testWidgets('현재 위치 버튼은 왼쪽 아래, 동네이야기 버튼은 오른쪽 아래에 있다', (tester) async {

@@ -21,6 +21,7 @@ import 'institution_search.dart';
 import 'institution_sheet.dart';
 import 'public_map.dart';
 import 'login_screen.dart';
+import 'location_permission_screen.dart';
 import 'profile_screen.dart';
 import 'splash.dart';
 import 'town_loading_indicator.dart';
@@ -203,9 +204,63 @@ class _MapHomeState extends State<MapHome>
         !_mapAuthFailed.value) {
       _finishMapLoad = beginLoading();
       _mapAuthFailed.addListener(_onMapAuthChanged);
-      _resolveInitialTarget();
+    }
+    if (widget.useNaverMap) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _resolveInitialTarget();
+      });
     }
     _camera.addListener(_onMapMoved);
+  }
+
+  MaterialPageRoute<bool>? _permissionRoute;
+  int _activation = 0;
+  VoidCallback? _locateFromMap;
+
+  Future<bool> _showPermissionScreen() async {
+    final route = MaterialPageRoute<bool>(
+      fullscreenDialog: true,
+      builder: (_) => const LocationPermissionScreen(),
+    );
+    _permissionRoute = route;
+    try {
+      return await hideLoadingWhile<bool?>(
+            () => Navigator.of(context).push(route),
+          ) ??
+          false;
+    } finally {
+      _permissionRoute = null;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (!widget.useNaverMap || state != AppLifecycleState.resumed) return;
+    if (!_initialTargetResolved && _permissionRoute == null) return;
+    unawaited(_checkPermissionOnResume(++_activation));
+  }
+
+  Future<void> _checkPermissionOnResume(int activation) async {
+    final granted = await _readPermission();
+    if (!mounted ||
+        activation != _activation ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    final route = _permissionRoute;
+    if (route != null) {
+      if (granted && route.isActive) {
+        Navigator.of(context).removeRoute(route, true);
+      }
+      return;
+    }
+    if (granted || locationPermissionFlowActive(context)) return;
+    if (await _showPermissionScreen() &&
+        mounted &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      _locateFromMap?.call();
+    }
   }
 
   /// Where the map first opens. Resolved before the map is built so it
@@ -214,11 +269,28 @@ class _MapHomeState extends State<MapHome>
   NLatLng? _initialTarget;
   bool _initialTargetResolved = false;
 
+  bool _initialPermissionGranted = false;
+
+  // Never gate the first map frame on a system permission dialog callback.
+  Future<bool> _readPermission() => widget.community
+      .readLocationPermission()
+      .timeout(const Duration(seconds: 3), onTimeout: () => false);
+
   Future<void> _resolveInitialTarget() async {
     try {
-      final tracker = NDefaultMyLocationTracker();
-      final permission = await tracker.requestLocationPermission();
-      if (permission == NDefaultMyLocationTrackerPermissionStatus.granted) {
+      var granted = await _readPermission();
+      if (!mounted) return;
+      if (!granted) {
+        _finishMapLoad?.call();
+        granted = await _showPermissionScreen();
+        if (!mounted) return;
+        if (widget.publicMap != null && !_mapAuthFailed.value) {
+          _finishMapLoad = beginLoading();
+        }
+      }
+      _initialPermissionGranted = granted;
+      if (granted && widget.publicMap != null && !_mapAuthFailed.value) {
+        final tracker = NDefaultMyLocationTracker();
         _initialTarget = await tracker.getCurrentPositionOnce().timeout(
           const Duration(seconds: 5),
         );
@@ -302,7 +374,10 @@ class _MapHomeState extends State<MapHome>
       return;
     }
     await _searchArea(size, origin, sx, sy);
-    if (mounted && controller == _naver && revision == _revision) {
+    if (_initialPermissionGranted &&
+        mounted &&
+        controller == _naver &&
+        revision == _revision) {
       await _searchMyLocation(size, origin, sx, sy, initial: true);
     }
   }
@@ -599,6 +674,8 @@ class _MapHomeState extends State<MapHome>
                 : Offset.zero;
             final sx = (bounds.maxWidth - origin.dx * 2) / mapWidth;
             final sy = (bounds.maxHeight - origin.dy) / mapHeight;
+            _locateFromMap = () =>
+                _searchMyLocation(bounds.biggest, origin, sx, sy);
             final markerWidth = isPublic ? 44.0 : 124.0;
             return Stack(
               fit: StackFit.expand,
@@ -876,12 +953,7 @@ class _MapHomeState extends State<MapHome>
                               shape: const CircleBorder(),
                               onPressed: () {
                                 if (isPublic && widget.useNaverMap) {
-                                  _searchMyLocation(
-                                    bounds.biggest,
-                                    origin,
-                                    sx,
-                                    sy,
-                                  );
+                                  _locateFromMap?.call();
                                   return;
                                 }
                                 _camera.value = publicMap == null

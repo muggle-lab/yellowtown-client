@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_naver_map/flutter_naver_map.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -58,17 +59,65 @@ Future<bool> signInWithSupabase(BuildContext context) async {
   return auth.currentSession != null;
 }
 
-/// Opens the OS settings page where location can be turned back on.
-/// Android has no public URL for it, so it asks for permission again.
-/// Returns true when permission was granted right away (Android asks
-/// again); on iOS the user comes back from the Settings app later.
+Future<bool> launchLocationSettings() async {
+  try {
+    return kIsWeb
+        ? false
+        : switch (defaultTargetPlatform) {
+            TargetPlatform.iOS => await launchUrl(Uri.parse('app-settings:')),
+            TargetPlatform.android =>
+              await const MethodChannel(
+                    'yellowtown/settings',
+                  ).invokeMethod<bool>('openAppSettings') ??
+                  false,
+            _ => false,
+          };
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<bool> _readLocationPermission() async {
+  try {
+    return await const MethodChannel(
+          'yellowtown/settings',
+        ).invokeMethod<bool>('hasLocationPermission') ??
+        false;
+  } on PlatformException {
+    return false;
+  } on MissingPluginException {
+    return false;
+  }
+}
+
+bool _settingsOpen = false;
+final _permissionSheets = Expando<bool>();
+bool locationPermissionFlowActive(BuildContext context) =>
+    _settingsOpen || _permissionSheets[Navigator.of(context)] == true;
+
+/// Recheck after returning from the app's permission settings.
 Future<bool> openLocationSettings(BuildContext context) async {
   final messenger = ScaffoldMessenger.of(context);
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
-    if (await launchUrl(Uri.parse('app-settings:'))) return false;
-  } else {
-    if (await hasLocationPermissionWithNaver()) return true;
+  final resumed = Completer<void>();
+  final listener = AppLifecycleListener(
+    onResume: () {
+      if (!resumed.isCompleted) resumed.complete();
+    },
+  );
+  try {
+    _settingsOpen = true;
+    final opened = await launchLocationSettings();
+    if (opened) {
+      await resumed.future;
+      return context.mounted && await hasLocationPermissionWithNaver();
+    }
+  } catch (_) {
+    // Some devices do not provide an app settings activity.
+  } finally {
+    _settingsOpen = false;
+    listener.dispose();
   }
+  if (!messenger.mounted) return false;
   messenger.showSnackBar(
     const SnackBar(content: Text('휴대폰 설정에서 노란동네의 위치 권한을 허용해 주세요.')),
   );
@@ -97,6 +146,8 @@ class CommunityServices {
   }) : api = api ?? SupabaseCommunityApi(),
        locate = locate ?? locateWithNaver,
        signIn = signIn ?? signInWithSupabase,
+       readLocationPermission =
+           hasLocationPermission ?? _readLocationPermission,
        hasLocationPermission =
            hasLocationPermission ?? hasLocationPermissionWithNaver;
 
@@ -104,6 +155,7 @@ class CommunityServices {
   final LocateUser locate;
   final SignIn signIn;
   final CheckLocationPermission hasLocationPermission;
+  final CheckLocationPermission readLocationPermission;
 }
 
 enum VerifyReason { write, add }
@@ -401,9 +453,18 @@ class _ReplaceSheet extends StatelessWidget {
   );
 }
 
-/// 위치 권한이 없을 때 띄우는 시트. "설정"을 누르면 위치 설정으로 보내고,
-/// 그 자리에서 권한을 받았으면(Android) true를 돌려준다. "취소"는 닫기만 한다.
 Future<bool> showLocationPermissionSheet(BuildContext context) async {
+  if (locationPermissionFlowActive(context)) return false;
+  final navigator = Navigator.of(context);
+  _permissionSheets[navigator] = true;
+  try {
+    return await _showLocationPermissionSheet(context);
+  } finally {
+    _permissionSheets[navigator] = null;
+  }
+}
+
+Future<bool> _showLocationPermissionSheet(BuildContext context) async {
   final settings = await showAppSheet<bool>(
     context: context,
     isScrollControlled: true,
