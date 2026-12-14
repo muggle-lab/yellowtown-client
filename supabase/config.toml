@@ -7,3 +7,7 @@ verify_jwt = false
 [functions.community-location]
 # lookup works before login; verify checks the bearer token with Auth itself.
 verify_jwt = false
+
+[functions.community-avatars]
+# Public posts support anonymous readers. Both views enforce caller visibility.
+verify_jwt = false

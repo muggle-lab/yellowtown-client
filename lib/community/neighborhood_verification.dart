@@ -240,6 +240,36 @@ Future<Neighborhood?> verifyCurrentLocation(
   }
 }
 
+Future<void> _showAlreadyVerified(
+  BuildContext context,
+  LocatedArea area,
+) => showAppSheet<void>(
+  context: context,
+  builder: (ctx) => SafeArea(
+    top: false,
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('이미 인증한 동네예요', style: Theme.of(ctx).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text(
+            '현재 위치는 ${josa(area.fullName, '이에요', '예요')}.\n'
+            '${josa(area.community.name, '은', '는')} 이미 인증했어요. 다른 지역을 추가하려면 해당 지역에서 인증해 주세요.',
+            style: const TextStyle(fontSize: 15, height: 1.5),
+          ),
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('확인'),
+          ),
+        ],
+      ),
+    ),
+  ),
+);
+
 Future<Neighborhood?> _confirmAndVerify(
   BuildContext context,
   CommunityServices services,
@@ -253,7 +283,11 @@ Future<Neighborhood?> _confirmAndVerify(
   final sameCommunity = mine
       .where((n) => n.community == area.community)
       .firstOrNull;
-  replacing = sameCommunity ?? replacing;
+  if (sameCommunity != null) {
+    if (reason == VerifyReason.write) return sameCommunity;
+    await _showAlreadyVerified(context, area);
+    return null;
+  }
   final full = replacing == null && mine.length >= maxNeighborhoods;
   final confirmed = await showAppSheet<bool>(
     context: context,
@@ -286,6 +320,9 @@ Future<Neighborhood?> _confirmAndVerify(
       );
     }
     return verified;
+  } on AlreadyVerifiedException {
+    if (context.mounted) await _showAlreadyVerified(context, area);
+    return null;
   } catch (_) {
     messenger.showSnackBar(
       const SnackBar(content: Text('동네를 인증하지 못했어요. 다시 시도해 주세요.')),
@@ -390,11 +427,7 @@ class _AreaCard extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.location_on_rounded,
-                size: 18,
-                color: yellowText,
-              ),
+              const Icon(Icons.location_on_rounded, size: 18, color: slateBlue),
               const SizedBox(width: 4),
               Text(
                 area.dong,
@@ -453,6 +486,8 @@ class _ReplaceSheet extends StatelessWidget {
   );
 }
 
+/// 위치 권한이 없을 때 띄우는 시트. "설정"을 누르면 위치 설정으로 보내고,
+/// 그 자리에서 권한을 받았으면(Android) true를 돌려준다. "취소"는 닫기만 한다.
 Future<bool> showLocationPermissionSheet(BuildContext context) async {
   if (locationPermissionFlowActive(context)) return false;
   final navigator = Navigator.of(context);
@@ -542,7 +577,7 @@ Future<void> showUnmappedAreaSheet(
               child: const Icon(
                 Icons.construction_rounded,
                 size: 34,
-                color: noticeAccent,
+                color: slateBlue,
               ),
             ),
           ),
@@ -615,7 +650,7 @@ Future<bool?> showCannotVerifyHereSheet(
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: here ? noticeAccent : const Color(0xff596577),
+                color: here ? slateBlue : const Color(0xff596577),
               ),
             ),
             const SizedBox(height: 6),

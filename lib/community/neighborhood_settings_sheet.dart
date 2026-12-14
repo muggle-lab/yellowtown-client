@@ -92,7 +92,7 @@ class _NeighborhoodSettingsSheetState extends State<NeighborhoodSettingsSheet> {
                       ),
                       child: const Icon(
                         Icons.location_on_rounded,
-                        color: noticeAccent,
+                        color: slateBlue,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -126,29 +126,12 @@ class _NeighborhoodSettingsSheetState extends State<NeighborhoodSettingsSheet> {
                 onRemove: () => _remove(n),
               ),
             const SizedBox(height: 10),
-            if (_mine.length < maxNeighborhoods)
-              FilledButton.icon(
-                key: const Key('add-neighborhood'),
-                onPressed: () =>
-                    Navigator.pop(context, NeighborhoodSettingsAction.add),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('동네 추가'),
-              )
-            else
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Text(
-                  '$maxNeighborhoods곳을 모두 인증했어요. 다른 동네를 인증하려면 하나를 지워 주세요.',
-                  style: muted.copyWith(fontSize: 13.5, height: 1.5),
-                ),
-              ),
+            FilledButton(
+              key: const Key('add-neighborhood'),
+              onPressed: () =>
+                  Navigator.pop(context, NeighborhoodSettingsAction.add),
+              child: const Text('동네 추가'),
+            ),
           ],
         ),
       ),
@@ -173,7 +156,6 @@ class _NeighborhoodRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final n = neighborhood;
-    final verified = n.verifiedAt;
     return Semantics(
       selected: selected,
       button: true,
@@ -219,8 +201,7 @@ class _NeighborhoodRow extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${[n.community.name, ?n.district].join(' ')} · '
-                      '${verified.month}월 ${verified.day}일 인증',
+                      [n.community.name, ?n.district].join(' '),
                       style: TextStyle(
                         fontSize: 13,
                         color: colors.onSurfaceVariant,

@@ -1,3 +1,8 @@
+import 'community/community_data.dart';
+import 'community/community_widgets.dart';
+import 'community/neighborhood_verification.dart';
+import 'community/post_detail.dart';
+import 'community/supabase_community_api.dart';
 import 'profile_app_bar.dart';
 import 'app_sheet.dart';
 import 'profile_avatar.dart';
@@ -180,7 +185,7 @@ class _MyReviewsState extends State<_MyReviews> {
                 )
               : snapshot.connectionState != ConnectionState.done &&
                     entries.isEmpty
-              ? const Center(child: CircularProgressIndicator())
+              ? const _ProfileSkeleton('나의 후기', review: true)
               : const Text('아직 작성한 후기가 없어요.');
           if (widget.showAll) {
             if (entries.isEmpty) return Center(child: status);
@@ -263,7 +268,7 @@ class _MyReviewsState extends State<_MyReviews> {
                           prefsSnapshot.hasError
                               ? const Text('찜 목록을 불러오지 못했어요.')
                               : prefs == null
-                              ? const Center(child: CircularProgressIndicator())
+                              ? const _ProfileSkeleton('찜한 유치원')
                               : const Text('아직 찜한 유치원이 없어요.'),
                         for (final school in schools.take(3))
                           _FavoriteSchoolRow(
@@ -285,6 +290,8 @@ class _MyReviewsState extends State<_MyReviews> {
                   for (final entry in entries.take(3)) reviewRow(entry),
                 ],
               ),
+              const SizedBox(height: 12),
+              const _MyPosts(),
             ],
           );
         },
@@ -368,6 +375,191 @@ class _MyReviewsState extends State<_MyReviews> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _MyPosts extends StatefulWidget {
+  const _MyPosts({this.showAll = false});
+  final bool showAll;
+
+  @override
+  State<_MyPosts> createState() => _MyPostsState();
+}
+
+class _MyPostsState extends State<_MyPosts> {
+  final api = SupabaseCommunityApi();
+  late Future<List<CommunityPost>> pending = api.myPosts(
+    preview: !widget.showAll,
+  );
+
+  void reload() =>
+      setState(() => pending = api.myPosts(preview: !widget.showAll));
+
+  Future<Neighborhood?> ensureWriter(
+    BuildContext detail,
+    CommunityPost post,
+  ) async {
+    try {
+      final mine = await api.myNeighborhoods();
+      for (final area in mine) {
+        if (area.community.id == post.communityId) return area;
+      }
+      final community = await api.communityById(post.communityId);
+      if (!detail.mounted || community == null) return null;
+      return await verifyCurrentLocation(
+        detail,
+        CommunityServices(api: api),
+        reason: VerifyReason.write,
+        wanted: community,
+      );
+    } catch (_) {
+      if (detail.mounted) {
+        ScaffoldMessenger.of(detail).showSnackBar(
+          const SnackBar(content: Text('동네를 확인하지 못했어요. 다시 시도해 주세요.')),
+        );
+      }
+      return null;
+    }
+  }
+
+  static const heading = '내가 작성한 게시글';
+
+  Future<void> open([CommunityPost? post]) async {
+    final auth = Supabase.instance.client.auth;
+    final owner = api.currentUserId;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (detail) => StreamBuilder<AuthState>(
+          stream: auth.onAuthStateChange,
+          builder: (_, _) {
+            if (owner == null || auth.currentUser?.id != owner) {
+              return const Scaffold(body: Center(child: Text('로그인이 필요해요.')));
+            }
+            if (post != null) {
+              return PostDetailScreen(
+                api: api,
+                post: post,
+                ensureWriter: () => ensureWriter(detail, post),
+                signIn: signInWithSupabase,
+              );
+            }
+            return Scaffold(
+              appBar: profileAppBar(detail, heading),
+              body: const SafeArea(child: _MyPosts(showAll: true)),
+            );
+          },
+        ),
+      ),
+    );
+    if (mounted) reload();
+  }
+
+  Widget row(CommunityPost post) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(
+      post.title,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+    ),
+    subtitle: Text(
+      '${post.dong} · ${timeAgo(post.createdAt)} · 댓글 ${post.comments}',
+    ),
+    trailing: const Icon(Icons.chevron_right, size: 20),
+    onTap: () => open(post),
+  );
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<CommunityPost>>(
+    future: pending,
+    builder: (_, snapshot) {
+      final posts = snapshot.data ?? const <CommunityPost>[];
+      final status = snapshot.hasError
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('게시글을 불러오지 못했어요.'),
+                TextButton(onPressed: reload, child: const Text('다시 불러오기')),
+              ],
+            )
+          : snapshot.connectionState != ConnectionState.done
+          ? const _ProfileSkeleton(heading)
+          : const Text('아직 작성한 게시글이 없어요.');
+      if (widget.showAll) {
+        if (posts.isEmpty) return Center(child: status);
+        return ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          itemCount: posts.length,
+          separatorBuilder: (_, _) => const Divider(height: 1),
+          itemBuilder: (_, index) => row(posts[index]),
+        );
+      }
+      return _ProfileSection(
+        title: heading,
+        titleStyle: _favoritesHeading(context, 24),
+        onMore: posts.length > 3 ? open : null,
+        rows: [if (posts.isEmpty) status, ...posts.take(3).map(row)],
+      );
+    },
+  );
+}
+
+class _ProfileSkeleton extends StatelessWidget {
+  const _ProfileSkeleton(this.title, {this.review = false});
+
+  final String title;
+  final bool review;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
+    Widget bar(double fraction, double height) => FractionallySizedBox(
+      alignment: Alignment.centerLeft,
+      widthFactor: fraction,
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(6),
+        ),
+      ),
+    );
+
+    return Semantics(
+      label: '$title 불러오는 중',
+      excludeSemantics: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < 2; i++) ...[
+            if (i > 0) const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 17),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: bar(i == 0 ? .58 : .44, 16)),
+                      if (review) SizedBox(width: 48, child: bar(1, 12)),
+                      const SizedBox(width: 8),
+                      SizedBox(width: 14, child: bar(1, 14)),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (review) ...[
+                    bar(.15, 14),
+                    const SizedBox(height: 12),
+                    bar(.96, 12),
+                    const SizedBox(height: 8),
+                  ],
+                  bar(i == 0 ? .78 : .64, 12),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

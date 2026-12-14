@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:yellow_town/town_loading_indicator.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_naver_map/flutter_naver_map.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,7 +74,9 @@ void main() {
     expect(find.text('병설유치원 2027 추첨 결과 나왔나요?'), findsOneWidget);
 
     expect(tester.widgetList<Pill>(find.byType(Pill)).map((p) => p.label), [
-      '전체', '만안구', '동안구',
+      '전체',
+      '만안구',
+      '동안구',
     ]);
     await tester.tap(find.text('동안구'));
     await tester.pumpAndSettle();
@@ -111,6 +115,29 @@ void main() {
     expect(post.authorName, '테스트맘');
   });
 
+  testWidgets('다른 사람의 글을 신고하고 작성자를 차단하면 목록에서 숨긴다', (tester) async {
+    await _open(tester, _api());
+    final title = find.text('병설유치원 2027 추첨 결과 나왔나요?');
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('더보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('삭제'), findsNothing);
+    await tester.tap(find.text('신고하기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('신고하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('신고가 접수됐어요.'), findsOneWidget);
+    await tester.tap(find.byTooltip('더보기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('사용자 차단'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('차단하기'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('community-switcher')), findsOneWidget);
+    expect(title, findsNothing);
+  });
+
   testWidgets('댓글 입력은 인증을 먼저 요청하고, 인증 뒤 답글을 남긴다', (tester) async {
     await _open(tester, _api());
     await tester.tap(find.text('병설유치원 2027 추첨 결과 나왔나요?'));
@@ -139,7 +166,31 @@ void main() {
 
   const sanbon = LocatedArea(community: _gunpo, district: null, dong: '산본동');
 
-  testWidgets('동네가 2곳이면 내 동네 설정에 추가 대신 안내가 나온다', (tester) async {
+  for (final dong in ['안양7동', '평촌동']) {
+    testWidgets('이미 인증한 안양시에서 동네 추가 시 인증을 갱신하지 않는다 ($dong)', (tester) async {
+      final original = DemoCommunityApi(seed: false).demoArea;
+      final api = _api(
+        area: LocatedArea(
+          community: original.community,
+          district: dong == '평촌동' ? '동안구' : '만안구',
+          dong: dong,
+        ),
+      );
+      final saved = await api.verify(original);
+      await _open(tester, api);
+      await tester.tap(find.byKey(const Key('community-switcher')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('add-neighborhood')));
+      await tester.pumpAndSettle();
+      expect(find.text('이미 인증한 동네예요'), findsOneWidget);
+      expect(find.byKey(const Key('confirm-verify')), findsNothing);
+      await tester.tap(find.text('확인'));
+      await tester.pumpAndSettle();
+      expect((await api.myNeighborhoods()).single, same(saved));
+    });
+  }
+
+  testWidgets('동네가 2곳이면 새 지역에서 동네 교체를 안내한다', (tester) async {
     final api = _api();
     await api.verify(sanbon);
     await api.verify(
@@ -152,9 +203,10 @@ void main() {
     await tester.tap(find.byKey(const Key('community-switcher')));
     await tester.pumpAndSettle();
     expect(find.text('내 동네 설정'), findsOneWidget);
-    expect(find.byKey(const Key('add-neighborhood')), findsNothing);
-    expect(find.textContaining('2곳을 모두 인증했어요'), findsOneWidget);
     expect(find.textContaining('둘러보기'), findsNothing);
+    await tester.tap(find.byKey(const Key('add-neighborhood')));
+    await tester.pumpAndSettle();
+    expect(find.text('동네 바꾸고 인증하기'), findsOneWidget);
   });
 
   testWidgets('인증한 동네에는 다른 곳에 있어도 바로 글을 쓴다', (tester) async {
@@ -243,10 +295,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('community-switcher')));
     await tester.pumpAndSettle();
-    expect(
-      find.text('군포시 · ${DateTime.now().month}월 ${DateTime.now().day}일 인증'),
-      findsOneWidget,
-    );
+    expect(find.text('군포시'), findsOneWidget);
     await tester.tap(
       find.descendant(
         of: find.byType(NeighborhoodSettingsSheet),
@@ -382,7 +431,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(TownLoadingIndicator), findsNothing);
     expect(find.text('동네이야기'), findsNothing);
     located.complete(const GotLocation(NLatLng(37.39, 126.92)));
     await tester.pumpAndSettle();

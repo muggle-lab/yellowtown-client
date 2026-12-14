@@ -1,5 +1,6 @@
 import 'profile_app_bar.dart';
 import 'package:flutter/material.dart';
+import 'town_loading_indicator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class BlockedUsersScreen extends StatefulWidget {
@@ -60,7 +61,7 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
       future: users,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: TownLoadingIndicator());
         }
         if (snapshot.hasError) {
           return Center(

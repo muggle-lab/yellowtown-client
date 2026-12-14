@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -27,7 +28,41 @@ class SupabaseCommunityApi implements CommunityApi {
   Future<Map<String, Community>>? _communities;
 
   @override
-  String? get currentUserId => _client.auth.currentUser?.id;
+  Future<Map<String, ImageProvider>> authorPhotos(
+    String postId,
+    Set<String> ids,
+  ) async {
+    final photos = <String, ImageProvider>{};
+    const batchSize = 12;
+    final authors = ids.toList();
+    for (var start = 0; start < authors.length; start += batchSize) {
+      final batch = authors.sublist(
+        start,
+        min(start + batchSize, authors.length),
+      );
+      try {
+        final response = await _client.functions.invoke(
+          'community-avatars',
+          body: {'post_id': postId, 'authors': batch},
+        );
+        final data = response.data as Map;
+        for (final id in batch) {
+          if (data[id] case final String encoded) {
+            photos[id] = MemoryImage(base64Decode(encoded));
+          }
+        }
+      } on Exception {
+        // Keep the default avatar if this batch is unavailable.
+      }
+    }
+    return photos;
+  }
+
+  @override
+  User? get profileUser => _client.auth.currentUser;
+
+  @override
+  String? get currentUserId => profileUser?.id;
 
   String get _nickname =>
       profileName(_client.auth.currentUser?.userMetadata) ?? '익명 보호자';
@@ -81,7 +116,12 @@ class SupabaseCommunityApi implements CommunityApi {
       );
       return Map<String, dynamic>.from(response.data as Map);
     } on FunctionException catch (e) {
-      if (e.status == 409) throw const NeighborhoodLimitException();
+      if (e.status == 409) {
+        if (e.details case {'error': 'already_verified'}) {
+          throw const AlreadyVerifiedException();
+        }
+        throw const NeighborhoodLimitException();
+      }
       rethrow;
     }
   }
@@ -189,6 +229,26 @@ class SupabaseCommunityApi implements CommunityApi {
     return [for (final row in rows) _post(row)];
   }
 
+  Future<Community?> communityById(String id) async => (await _byId())[id];
+
+  Future<List<CommunityPost>> myPosts({required bool preview}) async {
+    final author = currentUserId;
+    if (author == null) return [];
+    final result = <CommunityPost>[];
+    final size = preview ? 4 : 100;
+    while (true) {
+      final rows = await _client
+          .from('community_feed')
+          .select(_postColumns)
+          .eq('author_id', author)
+          .order('created_at', ascending: false)
+          .order('id')
+          .range(result.length, result.length + size - 1);
+      result.addAll(rows.map(_post));
+      if (preview || rows.length < size) return result;
+    }
+  }
+
   static String _randomName() {
     final random = Random.secure();
     return List.generate(
@@ -246,6 +306,24 @@ class SupabaseCommunityApi implements CommunityApi {
       rethrow;
     }
   }
+
+  Future<void> _insertOnce(String table, Map<String, dynamic> row) async {
+    try {
+      await _client.from(table).insert(row);
+    } on PostgrestException catch (error) {
+      if (error.code != '23505') rethrow;
+    }
+  }
+
+  @override
+  Future<void> reportPost(CommunityPost post) =>
+      _insertOnce('community_post_reports', {'post_id': post.id});
+
+  @override
+  Future<void> blockAuthor(CommunityPost post) => _insertOnce('user_blocks', {
+    'blocked_id': post.authorId,
+    'nickname': post.authorName,
+  });
 
   @override
   Future<void> deletePost(CommunityPost post) async {

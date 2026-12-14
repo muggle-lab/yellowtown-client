@@ -4,10 +4,7 @@ import '../catalog.dart';
 
 const noticeBackground = Color(0xfffff8dc);
 const noticeIconBackground = Color(0xffffdf6b);
-const noticeAccent = Color(0xff775516);
-
-/// Dark yellow that stays readable on white, for text actions.
-const yellowText = Color(0xff8a6110);
+const slateBlue = Color(0xff52647a);
 
 /// Appends the particle that fits [word]'s last syllable, e.g.
 /// `josa('안양7동', '을', '를')` is 안양7동을. For 으로/로, a final ㄹ takes 로.
@@ -39,14 +36,14 @@ class DongBadge extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(Icons.verified_user_rounded, size: fontSize + 1, color: yellowText),
+      Icon(Icons.verified_user_rounded, size: fontSize + 1, color: slateBlue),
       const SizedBox(width: 2),
       Text(
         dong,
         style: TextStyle(
           fontSize: fontSize,
           fontWeight: FontWeight.w700,
-          color: yellowText,
+          color: slateBlue,
         ),
       ),
     ],
@@ -209,7 +206,7 @@ class NoticeCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     message,
-                    style: const TextStyle(fontSize: 13, color: noticeAccent),
+                    style: const TextStyle(fontSize: 13, color: slateBlue),
                   ),
                 ],
               ),
@@ -242,43 +239,6 @@ class NoticeCard extends StatelessWidget {
   );
 }
 
-/// Circle placeholder avatar with a colour picked from the name.
-class NameAvatar extends StatelessWidget {
-  const NameAvatar(this.name, {super.key, this.size = 36});
-  final String name;
-  final double size;
-
-  static const _palette = [
-    Color(0xffffe8a3),
-    Color(0xffc9e4ff),
-    Color(0xffd8f0c8),
-    Color(0xffffd8c2),
-    Color(0xffe6dcff),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final initial = name.characters.isEmpty ? '?' : name.characters.first;
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: _palette[name.hashCode.abs() % _palette.length],
-      ),
-      child: Text(
-        initial,
-        style: TextStyle(
-          fontSize: size * .42,
-          fontWeight: FontWeight.w800,
-          color: onBrandYellow,
-        ),
-      ),
-    );
-  }
-}
-
 class CheckLine extends StatelessWidget {
   const CheckLine(this.text, {super.key});
   final String text;
@@ -291,7 +251,7 @@ class CheckLine extends StatelessWidget {
       children: [
         const Padding(
           padding: EdgeInsets.only(top: 1),
-          child: Icon(Icons.check_circle_rounded, size: 18, color: yellowText),
+          child: Icon(Icons.check_circle_rounded, size: 18, color: slateBlue),
         ),
         const SizedBox(width: 8),
         Expanded(child: Text(text, style: const TextStyle(fontSize: 14))),

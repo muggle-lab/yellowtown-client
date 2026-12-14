@@ -130,6 +130,7 @@ Deno.serve(async (request) => {
   });
   if (!saved.ok) {
     const error = await saved.json().catch(() => ({}));
+    if (error.hint === "already_verified") return json(409, { error: "already_verified" });
     if (error.hint === "limit") return json(409, { error: "neighborhood_limit" });
     if (error.code === "P0002") return json(404, { error: "replace_not_found" });
     console.error("verify_neighborhood failed", saved.status, error.code);

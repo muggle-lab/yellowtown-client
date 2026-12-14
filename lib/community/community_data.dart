@@ -10,6 +10,10 @@ import '../profile_name.dart';
 /// expires; moving means replacing one of them.
 const maxNeighborhoods = 2;
 
+class AlreadyVerifiedException implements Exception {
+  const AlreadyVerifiedException();
+}
+
 const postTopics = ['유치원', '놀이·체험', '병원', '나눔', '일반'];
 
 /// One city community. General districts (일반구) of a city share one
@@ -121,6 +125,7 @@ class CommunityPost {
   final String id;
   final String communityId;
   final String topic;
+  bool get hasTopicTag => topic != '일반' && topic.isNotEmpty;
 
   /// District the post is about; null means the whole city.
   final String? district;
@@ -164,6 +169,11 @@ class CommunityComment {
 /// them and never stores them (see supabase/community-regions.md).
 abstract class CommunityApi {
   String? get currentUserId;
+  User? get profileUser;
+  Future<Map<String, ImageProvider>> authorPhotos(
+    String postId,
+    Set<String> ids,
+  );
 
   Future<AreaLookup> lookup(NLatLng position);
   Future<List<Neighborhood>> myNeighborhoods();
@@ -183,6 +193,8 @@ abstract class CommunityApi {
     List<Uint8List> photos = const [],
   });
   Future<void> deletePost(CommunityPost post);
+  Future<void> reportPost(CommunityPost post);
+  Future<void> blockAuthor(CommunityPost post);
   Future<void> setLiked(CommunityPost post, bool liked);
 
   Future<List<CommunityComment>> comments(CommunityPost post);
@@ -206,10 +218,22 @@ class DemoCommunityApi implements CommunityApi {
     LocatedArea? area,
     bool seed = true,
   }) : _userId = currentUserId ?? _supabaseUserId,
+       _useSessionProfile = currentUserId == null,
        _userName = currentUserName ?? _supabaseUserName,
        demoArea = area ?? _defaultArea {
     if (seed) _seed();
   }
+
+  @override
+  Future<Map<String, ImageProvider>> authorPhotos(
+    String postId,
+    Set<String> ids,
+  ) async => {};
+
+  final bool _useSessionProfile;
+  @override
+  User? get profileUser =>
+      _useSessionProfile ? Supabase.instance.client.auth.currentUser : null;
 
   final String? Function() _userId;
   final String Function() _userName;
@@ -234,6 +258,19 @@ class DemoCommunityApi implements CommunityApi {
   );
 
   final _neighborhoods = <Neighborhood>[];
+  final _blocked = <(String?, String)>{};
+  final _reports = <(String, String)>{};
+
+  @override
+  Future<void> reportPost(CommunityPost post) async {
+    _reports.add((_requireUser(), post.id));
+  }
+
+  @override
+  Future<void> blockAuthor(CommunityPost post) async {
+    _blocked.add((_requireUser(), post.authorId));
+  }
+
   final _posts = <CommunityPost>[];
   final _comments = <CommunityComment>[];
   final _alerts = <String>{};
@@ -383,14 +420,10 @@ class DemoCommunityApi implements CommunityApi {
       dong: area.dong,
       verifiedAt: DateTime.now(),
     );
-    final sameCommunity = _neighborhoods.indexWhere(
-      (n) => n.community == area.community,
-    );
-    final index = sameCommunity >= 0
-        ? sameCommunity
-        : replacing == null
-        ? -1
-        : _neighborhoods.indexOf(replacing);
+    if (_neighborhoods.any((n) => n.community == area.community)) {
+      throw const AlreadyVerifiedException();
+    }
+    final index = replacing == null ? -1 : _neighborhoods.indexOf(replacing);
     if (index >= 0) {
       _neighborhoods[index] = verified;
     } else if (_neighborhoods.length < maxNeighborhoods) {
@@ -408,7 +441,13 @@ class DemoCommunityApi implements CommunityApi {
 
   @override
   Future<List<CommunityPost>> posts(Community community) async =>
-      _posts.where((p) => p.communityId == community.id).toList()
+      _posts
+          .where(
+            (p) =>
+                p.communityId == community.id &&
+                !_blocked.contains((currentUserId, p.authorId)),
+          )
+          .toList()
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
   @override
@@ -457,7 +496,13 @@ class DemoCommunityApi implements CommunityApi {
 
   @override
   Future<List<CommunityComment>> comments(CommunityPost post) async =>
-      _comments.where((c) => c.postId == post.id).toList()
+      _comments
+          .where(
+            (c) =>
+                c.postId == post.id &&
+                !_blocked.contains((currentUserId, c.authorId)),
+          )
+          .toList()
         ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
   @override

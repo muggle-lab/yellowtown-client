@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../town_loading_indicator.dart';
 
 import '../app_sheet.dart';
 import '../catalog.dart';
@@ -119,14 +120,14 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
           _gate = null;
         });
       }
-      await _reloadMine();
+      await withoutLoadingOverlay(_reloadMine);
       if (!mounted) return false;
       final fix = await widget.services.locate();
       if (!mounted) return false;
       AreaLookup? area;
       if (fix case GotLocation(:final position)) {
         try {
-          area = await _api.lookup(position);
+          area = await withoutLoadingOverlay(() => _api.lookup(position));
         } catch (_) {}
         if (!mounted) return false;
       }
@@ -173,7 +174,8 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
       _postsFailed = false;
       _district = null;
     });
-    await _loadPosts();
+    // The feed already displays its own loading indicator.
+    await withoutLoadingOverlay(_loadPosts);
   }
 
   Future<void> _loadPosts() async {
@@ -261,6 +263,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
           post: post,
           verified: _verifiedHere,
           ensureWriter: _ensureWriter,
+          signIn: widget.services.signIn,
         ),
       ),
     );
@@ -355,7 +358,6 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
       return Scaffold(
         // 어느 커뮤니티를 열지 정해지기 전에는 제목을 비워 둔다.
         appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
       );
     }
     if (community == null) {
@@ -375,6 +377,8 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         title: InkWell(
           key: const Key('community-switcher'),
@@ -413,7 +417,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: noticeAccent,
+                        color: slateBlue,
                       ),
                     ),
                   ),
@@ -424,23 +428,36 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
         ),
       ),
       // 인증하지 않았고 지금 위치 동네도 아니면(위치가 바뀐 경우) 글쓰기 버튼을 숨긴다.
+      floatingActionButtonAnimator: FloatingActionButtonAnimator.noAnimation,
       floatingActionButton: verified == null && !nearby
           ? null
-          : FloatingActionButton.extended(
+          : ElevatedButton.icon(
               key: const Key('write-post'),
-              heroTag: 'write-post',
-              backgroundColor: brandYellow,
-              foregroundColor: onBrandYellow,
-              shape: const StadiumBorder(),
               onPressed: _write,
-              icon: const Icon(Icons.add_rounded),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xff232e3d),
+                surfaceTintColor: Colors.transparent,
+                shadowColor: Colors.black38,
+                minimumSize: const Size(0, 56),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                side: const BorderSide(color: brandYellow, width: 3),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                animationDuration: Duration.zero,
+                splashFactory: NoSplash.splashFactory,
+              ).copyWith(elevation: const WidgetStatePropertyAll(6)),
+              icon: const Icon(Icons.edit_rounded, color: slateBlue),
               label: const Text(
                 '글쓰기',
-                style: TextStyle(fontWeight: FontWeight.w800),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
               ),
             ),
       body: RefreshIndicator(
-        onRefresh: _loadPosts,
+        color: slateBlue,
+        strokeWidth: 2.5,
+        onRefresh: () => withoutLoadingOverlay(_loadPosts),
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
@@ -501,7 +518,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
       ];
     }
     if (posts == null) {
-      return [_centered(const CircularProgressIndicator())];
+      return [_centered(const TownLoadingIndicator())];
     }
     final shown = posts
         .where((p) => _district == null || p.district == _district)
@@ -538,82 +555,116 @@ class _PostTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final meta = TextStyle(fontSize: 13, color: colors.onSurfaceVariant);
     return InkWell(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: colors.outlineVariant)),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TopicTag(post.topic),
-                  const SizedBox(height: 6),
-                  Text(
-                    post.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 96),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          post.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 5, bottom: 16),
+                          child: Text(
+                            post.body,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          post.dong,
+                          style: const TextStyle(fontSize: 13, color: slateBlue),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    post.body,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: colors.onSurfaceVariant,
+                ),
+                if (post.photos.isNotEmpty) ...[
+                  const SizedBox(width: 14),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Stack(
+                      children: [
+                        Image(
+                          image: post.photos.first,
+                          width: 96,
+                          height: 96,
+                          fit: BoxFit.cover,
+                        ),
+                        if (post.photos.length > 1)
+                          Positioned(
+                            top: 6,
+                            right: 6,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: const ShapeDecoration(
+                                color: Colors.black54,
+                                shape: StadiumBorder(),
+                              ),
+                              child: Text(
+                                '+${post.photos.length - 1}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      DongBadge(post.dong),
-                      Text(' · ${timeAgo(post.createdAt)}', style: meta),
-                      const Spacer(),
-                      if (post.likes > 0) ...[
-                        Icon(
-                          Icons.favorite_border_rounded,
-                          size: 15,
-                          color: colors.onSurfaceVariant,
-                        ),
-                        Text(' ${post.likes}', style: meta),
-                        const SizedBox(width: 8),
-                      ],
-                      if (post.comments > 0) ...[
-                        Icon(
-                          Icons.chat_bubble_outline_rounded,
-                          size: 15,
-                          color: colors.onSurfaceVariant,
-                        ),
-                        Text(' ${post.comments}', style: meta),
-                      ],
-                    ],
                   ),
                 ],
-              ),
+              ],
             ),
-            if (post.photos.isNotEmpty) ...[
-              const SizedBox(width: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image(
-                  image: post.photos.first,
-                  width: 72,
-                  height: 72,
-                  fit: BoxFit.cover,
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(
+                  post.liked
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
+                  size: 19,
+                  color: post.liked ? brandYellow : colors.onSurface,
                 ),
-              ),
-            ],
+                const SizedBox(width: 6),
+                Text('${post.likes}', semanticsLabel: '좋아요 ${post.likes}개'),
+                const SizedBox(width: 16),
+                Icon(Icons.chat_outlined, size: 19, color: colors.onSurface),
+                const SizedBox(width: 6),
+                Text(
+                  '${post.comments}',
+                  semanticsLabel: '댓글 ${post.comments}개',
+                ),
+              ],
+            ),
           ],
         ),
       ),

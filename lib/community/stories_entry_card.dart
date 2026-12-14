@@ -141,7 +141,7 @@ class _StoriesEntryCardState extends State<StoriesEntryCard>
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
-                              color: noticeAccent,
+                              color: slateBlue,
                             ),
                           ),
                           const SizedBox(height: 4),

@@ -1,6 +1,11 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import '../town_loading_indicator.dart';
+
+import '../catalog.dart';
 import '../confirmation_sheet.dart';
+import '../profile_avatar.dart';
 import 'community_data.dart';
 import 'community_widgets.dart';
 
@@ -10,9 +15,11 @@ class PostDetailScreen extends StatefulWidget {
     required this.api,
     required this.post,
     required this.ensureWriter,
+    required this.signIn,
     this.verified,
   });
 
+  final Future<bool> Function(BuildContext) signIn;
   final CommunityApi api;
   final CommunityPost post;
 
@@ -37,6 +44,27 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   CommunityComment? _replyTo;
 
   CommunityPost get _post => widget.post;
+  final _photos = <String, ImageProvider>{};
+
+  Future<void> _loadPhotos(List<CommunityComment> comments) async {
+    final authors = {_post.authorId, for (final c in comments) c.authorId}
+      ..remove(widget.api.currentUserId)
+      ..removeAll(_photos.keys);
+    if (authors.isEmpty) return;
+    final photos = await withoutLoadingOverlay(
+      () => widget.api.authorPhotos(_post.id, authors),
+    );
+    if (mounted && photos.isNotEmpty) setState(() => _photos.addAll(photos));
+  }
+
+  Widget _avatar(String authorId, double size) {
+    final user = widget.api.profileUser;
+    if (user?.id == authorId) {
+      return ProfileAvatar(user: user, size: size, blur: true);
+    }
+    return AvatarImage(image: _photos[authorId], size: size, blur: true);
+  }
+
   bool get _mine => _post.authorId == widget.api.currentUserId;
 
   @override
@@ -55,7 +83,9 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
   Future<void> _load() async {
     try {
-      final comments = await widget.api.comments(_post);
+      final comments = await withoutLoadingOverlay(
+        () => widget.api.comments(_post),
+      );
       if (mounted) {
         setState(() {
           _comments = comments;
@@ -65,6 +95,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
+    if (mounted) unawaited(_loadPhotos(_comments ?? const []));
   }
 
   Future<Neighborhood?> _writer() async {
@@ -116,6 +147,52 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     } catch (_) {}
   }
 
+  bool _moderating = false;
+
+  Future<void> _moderate({required bool block}) async {
+    if (_moderating) return;
+    _moderating = true;
+    try {
+      if (widget.api.currentUserId == null) {
+        if (!await widget.signIn(context) || !mounted) return;
+        setState(() {});
+        if (_mine || widget.api.currentUserId == null) return;
+      }
+      final confirmed = await showConfirmationSheet(
+        context: context,
+        title: block ? '이 사용자를 차단할까요?' : '이 게시글을 신고할까요?',
+        message: block
+            ? '이 사용자의 게시글, 댓글, 후기가 숨겨져요. 계정 관리에서 차단을 해제할 수 있어요.'
+            : '욕설, 비방, 개인정보 노출 등 문제가 있는 게시글을 운영팀에 신고해 주세요.',
+        action: block ? '차단하기' : '신고하기',
+      );
+      if (confirmed != true || !mounted) return;
+      if (block) {
+        await widget.api.blockAuthor(_post);
+      } else {
+        await widget.api.reportPost(_post);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(block ? '사용자를 차단했어요.' : '신고가 접수됐어요.')),
+      );
+      if (block && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            block ? '차단하지 못했어요. 다시 시도해 주세요.' : '신고하지 못했어요. 다시 시도해 주세요.',
+          ),
+        ),
+      );
+    } finally {
+      _moderating = false;
+    }
+  }
+
   Future<void> _delete() async {
     final confirmed = await showConfirmationSheet(
       context: context,
@@ -141,19 +218,32 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     final colors = Theme.of(context).colorScheme;
     final muted = TextStyle(fontSize: 13, color: colors.onSurfaceVariant);
     final comments = _comments;
+    final showEmpty = !_failed && comments != null && comments.isEmpty;
     final top = comments?.where((c) => c.parentId == null) ?? const [];
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: colors.surface,
+        scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         actions: [
-          if (_mine)
-            PopupMenuButton<void>(
-              tooltip: '더보기',
-              icon: const Icon(Icons.more_horiz_rounded),
-              itemBuilder: (_) => [
-                PopupMenuItem(onTap: _delete, child: const Text('삭제')),
+          PopupMenuButton<void>(
+            tooltip: '더보기',
+            icon: const Icon(Icons.more_horiz_rounded),
+            itemBuilder: (_) => [
+              if (_mine)
+                PopupMenuItem(onTap: _delete, child: const Text('삭제'))
+              else ...[
+                PopupMenuItem(
+                  onTap: () => _moderate(block: false),
+                  child: const Text('신고하기'),
+                ),
+                PopupMenuItem(
+                  onTap: () => _moderate(block: true),
+                  child: const Text('사용자 차단'),
+                ),
               ],
-            ),
+            ],
+          ),
         ],
       ),
       body: Column(
@@ -166,7 +256,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                   child: Row(
                     children: [
-                      NameAvatar(_post.authorName, size: 40),
+                      _avatar(_post.authorId, 40),
                       const SizedBox(width: 10),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,14 +287,17 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Wrap(
-                        spacing: 4,
-                        children: [
-                          TopicTag(_post.topic),
-                          if (_post.district != null) TopicTag(_post.district!),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
+                      if (_post.hasTopicTag || _post.district != null) ...[
+                        Wrap(
+                          spacing: 4,
+                          children: [
+                            if (_post.hasTopicTag) TopicTag(_post.topic),
+                            if (_post.district != null)
+                              TopicTag(_post.district!),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                      ],
                       Text(
                         _post.title,
                         style: const TextStyle(
@@ -236,33 +329,38 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                         key: const Key('like-post'),
                         onPressed: _toggleLike,
                         style: TextButton.styleFrom(
-                          foregroundColor: _post.liked
-                              ? yellowText
-                              : colors.onSurfaceVariant,
+                          foregroundColor: colors.onSurfaceVariant,
                         ),
                         icon: Icon(
                           _post.liked
                               ? Icons.favorite_rounded
                               : Icons.favorite_border_rounded,
+                          color: _post.liked ? brandYellow : null,
                           size: 18,
                         ),
                         label: Text('공감 ${_post.likes}'),
                       ),
-                      TextButton.icon(
-                        onPressed: () => _startComment(),
-                        style: TextButton.styleFrom(
-                          foregroundColor: colors.onSurfaceVariant,
+                      if (!showEmpty)
+                        TextButton.icon(
+                          onPressed: () => _startComment(),
+                          style: TextButton.styleFrom(
+                            foregroundColor: colors.onSurfaceVariant,
+                          ),
+                          icon: const Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            size: 18,
+                          ),
+                          label: Text(
+                            '댓글 ${comments?.length ?? _post.comments}',
+                          ),
                         ),
-                        icon: const Icon(
-                          Icons.chat_bubble_outline_rounded,
-                          size: 18,
-                        ),
-                        label: Text('댓글 ${comments?.length ?? _post.comments}'),
-                      ),
                     ],
                   ),
                 ),
-                Divider(height: 1, color: colors.outlineVariant),
+                if (showEmpty)
+                  Container(height: 8, color: colors.surfaceContainerLow)
+                else
+                  Divider(height: 1, color: colors.outlineVariant),
                 if (_failed)
                   Center(
                     child: TextButton(
@@ -273,25 +371,60 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                 else if (comments == null)
                   const Padding(
                     padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator()),
+                    child: Center(child: TownLoadingIndicator()),
                   )
-                else if (comments.isEmpty)
+                else if (showEmpty)
                   Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Text(
-                      '첫 댓글을 남겨 보세요.',
-                      textAlign: TextAlign.center,
-                      style: muted,
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+                    child: Column(
+                      children: [
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            '댓글 0',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        Text(
+                          '첫 댓글을 남겨보세요.',
+                          style: muted.copyWith(fontSize: 16),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: () => _startComment(),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: colors.surfaceContainerHigh,
+                            foregroundColor: colors.onSurface,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.drive_file_rename_outline,
+                            size: 19,
+                          ),
+                          label: const Text(
+                            '댓글 쓰기',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 for (final c in top) ...[
                   _CommentTile(
+                    avatar: _avatar(c.authorId, 34),
                     comment: c,
                     byAuthor: c.authorId == _post.authorId,
                     onReply: () => _startComment(c),
                   ),
                   for (final r in comments!.where((r) => r.parentId == c.id))
                     _CommentTile(
+                      avatar: _avatar(r.authorId, 28),
                       comment: r,
                       reply: true,
                       byAuthor: r.authorId == _post.authorId,
@@ -376,7 +509,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                 IconButton(
                   key: const Key('send-comment'),
                   tooltip: '댓글 보내기',
-                  color: yellowText,
+                  color: slateBlue,
                   onPressed: _input.text.trim().isEmpty || _sending
                       ? null
                       : _send,
@@ -393,12 +526,14 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
 class _CommentTile extends StatelessWidget {
   const _CommentTile({
+    required this.avatar,
     required this.comment,
     required this.onReply,
     this.reply = false,
     this.byAuthor = false,
   });
 
+  final Widget avatar;
   final CommunityComment comment;
   final VoidCallback onReply;
   final bool reply;
@@ -415,7 +550,7 @@ class _CommentTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          NameAvatar(comment.authorName, size: reply ? 28 : 34),
+          avatar,
           const SizedBox(width: 10),
           Expanded(
             child: Column(

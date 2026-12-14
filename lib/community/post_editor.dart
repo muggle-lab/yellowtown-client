@@ -5,7 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'community_data.dart';
 import 'community_widgets.dart';
 
-const maxPostPhotos = 10;
+const maxPostPhotos = 3;
 
 class PostEditor extends StatefulWidget {
   const PostEditor({
@@ -67,7 +67,11 @@ class _PostEditorState extends State<PostEditor> {
       final bytes = [
         for (final file in files.take(left)) await file.readAsBytes(),
       ];
-      if (mounted) setState(() => _photos.addAll(bytes));
+      if (mounted) {
+        setState(
+          () => _photos.addAll(bytes.take(maxPostPhotos - _photos.length)),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       final code = e is PlatformException ? e.code : null;
@@ -126,6 +130,8 @@ class _PostEditorState extends State<PostEditor> {
       canPop: !_saving,
       child: Scaffold(
         appBar: AppBar(
+          backgroundColor: colors.surface,
+          scrolledUnderElevation: 0,
           surfaceTintColor: Colors.transparent,
           leading: IconButton(
             tooltip: '닫기',
@@ -145,9 +151,7 @@ class _PostEditorState extends State<PostEditor> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: _ready && !_saving
-                      ? yellowText
-                      : colors.outlineVariant,
+                  color: _ready && !_saving ? slateBlue : colors.outlineVariant,
                 ),
               ),
             ),
@@ -174,7 +178,7 @@ class _PostEditorState extends State<PostEditor> {
                         const Icon(
                           Icons.verified_user_rounded,
                           size: 16,
-                          color: yellowText,
+                          color: slateBlue,
                         ),
                         const SizedBox(width: 6),
                         Expanded(
@@ -195,7 +199,7 @@ class _PostEditorState extends State<PostEditor> {
                             ),
                             style: const TextStyle(
                               fontSize: 13,
-                              color: noticeAccent,
+                              color: slateBlue,
                             ),
                           ),
                         ),

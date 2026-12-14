@@ -62,6 +62,7 @@ class MemoryReviewStore implements ReviewStore {
 }
 
 void main() {
+  final profilePosts = <Map<String, dynamic>>[];
   final profileRows = <Map<String, dynamic>>[];
   final profileRequests = <Uri>[];
   var deletionStatus = 502;
@@ -74,6 +75,19 @@ void main() {
       url: 'https://test.supabase.co',
       publishableKey: 'test',
       httpClient: MockClient((request) async {
+        if (request.url.path == '/rest/v1/community_feed') {
+          expect(request.url.queryParameters['author_id'], 'eq.user-a');
+          expect(
+            request.url.queryParameters['order'],
+            startsWith('created_at.desc'),
+          );
+          return http.Response.bytes(
+            utf8.encode(jsonEncode(profilePosts)),
+            200,
+            request: request,
+            headers: {'content-type': 'application/json'},
+          );
+        }
         if (request.url.path == '/rest/v1/reviews' &&
             request.url.queryParameters.containsKey('author_id')) {
           profileRequests.add(request.url);
@@ -398,6 +412,34 @@ void main() {
     expect(find.text('위치 정보 사용 설정'), findsNothing);
     expect(stories, findsOneWidget);
     expect(find.byKey(const Key('community-switcher')), findsNothing);
+  });
+
+  testWidgets('한쪽에만 safe area가 있어도 동네이야기 카드는 현위치 버튼과 같은 여백으로 붙는다', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2622, 1206);
+    tester.view.devicePixelRatio = 3;
+    tester.view.padding = const FakeViewPadding(right: 180, bottom: 63);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      YellowTown(
+        store: MemoryReviewStore(),
+        community: CommunityServices(
+          api: DemoCommunityApi(currentUserId: () => null),
+          locate: () async => const LocationDenied(),
+          hasLocationPermission: () async => false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final screen = tester.getSize(find.byType(Scaffold).first);
+    final location = tester.getRect(
+      find.widgetWithIcon(FloatingActionButton, Icons.my_location_rounded),
+    );
+    final stories = tester.getRect(
+      find.byKey(const Key('open-neighborhood-stories')),
+    );
+    expect(screen.width - stories.right, location.left);
   });
 
   testWidgets('Android 로그인 화면에는 애플 로그인이 없다', (tester) async {
@@ -876,6 +918,43 @@ void main() {
     }
     expect(buttons, findsNothing);
   });
+  testWidgets('내 게시글은 최근 세 개를 보여주고 더보기에서 전체를 표시한다', (tester) async {
+    await Supabase.instance.client.auth.signInWithPassword(
+      email: 'qa@example.test',
+      password: 'fixture',
+    );
+    addTearDown(profilePosts.clear);
+    for (var i = 1; i <= 4; i++) {
+      profilePosts.add({
+        'id': 'post-$i',
+        'community_id': 'anyang',
+        'topic': '일상',
+        'title': '동네 글 $i',
+        'body': '본문',
+        'author_id': 'user-a',
+        'nickname': '보호자',
+        'dong_name': '안양6동',
+        'created_at': '2026-12-0${5 - i}T00:00:00Z',
+        'photo_paths': [],
+        'like_count': 0,
+        'comment_count': 0,
+      });
+    }
+    await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('내 프로필'));
+    await tester.pumpAndSettle();
+    expect(find.text('내가 작성한 게시글'), findsOneWidget);
+    expect(find.text('동네 글 3'), findsOneWidget);
+    expect(find.text('동네 글 4'), findsNothing);
+    final more = find.widgetWithText(TextButton, '더보기').last;
+    await tester.ensureVisible(more);
+    await tester.pumpAndSettle();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.text('동네 글 4'), findsOneWidget);
+  });
+
   testWidgets('상세에서 찜한 유치원을 프로필에서 다시 열고 해제한다', (tester) async {
     await Supabase.instance.client.auth.signInWithPassword(
       email: 'qa@example.test',
@@ -895,6 +974,7 @@ void main() {
     await tester.tap(find.text('찜한 유치원'));
     await tester.pumpAndSettle();
     expect(find.text('나의 후기'), findsOneWidget);
+    expect(find.text('아직 작성한 게시글이 없어요.'), findsOneWidget);
     await tester.tap(find.text('햇살유치원').hitTestable());
     await tester.pumpAndSettle();
     expect(find.text('한눈에 보기'), findsOneWidget);
