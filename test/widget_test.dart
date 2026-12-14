@@ -257,11 +257,11 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
-    expect(find.text('위치 권한을 허용해 주세요'), findsOneWidget);
+    expect(find.text('내 위치에서 가까운 곳부터\n지도에서 찾아보세요'), findsOneWidget);
     expect(find.byType(TownLoadingIndicator), findsNothing);
     pending.complete(false);
     await tester.pumpAndSettle();
-    expect(find.text('위치 권한을 허용해 주세요'), findsOneWidget);
+    expect(find.text('내 위치에서 가까운 곳부터\n지도에서 찾아보세요'), findsOneWidget);
   });
 
   for (final granted in [false, true]) {
@@ -281,16 +281,44 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final title = find.text('위치 권한을 허용해 주세요');
+      final title = find.text('내 위치에서 가까운 곳부터\n지도에서 찾아보세요');
       expect(title, granted ? findsNothing : findsOneWidget);
       if (!granted) {
-        await tester.tap(find.text('나중에'));
+        await tester.tap(find.text('위치 없이 둘러보기'));
         await tester.pumpAndSettle();
         expect(title, findsNothing);
       }
       expect(checks, 1);
     });
   }
+
+  testWidgets('작은 화면에서도 마커 세 개와 위치 권한 선택지를 표시한다', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      YellowTown(
+        useNaverMap: true,
+        store: MemoryReviewStore(),
+        community: CommunityServices(
+          api: DemoCommunityApi(currentUserId: () => null),
+          hasLocationPermission: () async => false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.image(const AssetImage('assets/kindergarten-marker.png')),
+      findsNWidgets(3),
+    );
+    expect(find.text('위치 권한 허용하기'), findsOneWidget);
+    final skip = find.text('위치 없이 둘러보기');
+    await tester.ensureVisible(skip);
+    await tester.pumpAndSettle();
+    await tester.tap(skip);
+    await tester.pumpAndSettle();
+    expect(skip, findsNothing);
+  });
 
   testWidgets('백그라운드 복귀 시 미허용이면 한 번만 다시 안내한다', (tester) async {
     var granted = true;
@@ -320,16 +348,16 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    final title = find.text('위치 권한을 허용해 주세요');
+    final title = find.text('내 위치에서 가까운 곳부터\n지도에서 찾아보세요');
     granted = false;
     lifecycle(AppLifecycleState.inactive);
     lifecycle(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(title, findsOneWidget);
-    expect(find.text('설정에서 위치 권한 허용하기'), findsOneWidget);
+    expect(find.text('위치 권한 허용하기'), findsOneWidget);
     await resume();
     expect(title, findsOneWidget);
-    await tester.tap(find.text('나중에'));
+    await tester.tap(find.text('위치 없이 둘러보기'));
     await tester.pumpAndSettle();
     expect(title, findsNothing);
     await resume();
