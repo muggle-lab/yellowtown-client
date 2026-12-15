@@ -151,11 +151,13 @@ class CommunityComment {
     required this.body,
     required this.createdAt,
     this.parentId,
+    this.replyToCommentId,
   });
 
   final String id;
   final String postId;
   final String? parentId;
+  final String? replyToCommentId;
   final String authorId;
   final String authorName;
   final String dong;
@@ -203,6 +205,7 @@ abstract class CommunityApi {
     required Neighborhood author,
     required String body,
     String? parentId,
+    String? replyToCommentId,
   });
 
   /// Asks to be told when [area] gets a community.
@@ -511,11 +514,13 @@ class DemoCommunityApi implements CommunityApi {
     required Neighborhood author,
     required String body,
     String? parentId,
+    String? replyToCommentId,
   }) async {
     final comment = CommunityComment(
       id: _id(),
       postId: post.id,
       parentId: parentId,
+      replyToCommentId: replyToCommentId,
       authorId: _requireUser(),
       authorName: _userName(),
       dong: author.dong,

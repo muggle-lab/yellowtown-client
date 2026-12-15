@@ -1,3 +1,4 @@
+import 'community/community_push.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -254,6 +255,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         TextButton(
                           onPressed: () async {
                             try {
+                              await communityPush.detach();
                               await auth.signOut();
                             } catch (_) {
                               if (mounted) {

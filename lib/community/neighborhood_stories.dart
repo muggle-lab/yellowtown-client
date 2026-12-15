@@ -1,3 +1,4 @@
+import 'community_push.dart';
 import 'package:flutter/material.dart';
 import '../town_loading_indicator.dart';
 
@@ -252,7 +253,10 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
         ),
       ),
     );
-    if (created != null && mounted) await _loadPosts();
+    if (created != null && mounted) {
+      await _loadPosts();
+      if (mounted) await communityPush.sync(afterWrite: true);
+    }
   }
 
   Future<void> _openPost(CommunityPost post) async {

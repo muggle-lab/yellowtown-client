@@ -11,3 +11,7 @@ verify_jwt = false
 [functions.community-avatars]
 # Public posts support anonymous readers. Both views enforce caller visibility.
 verify_jwt = false
+
+[functions.community-push]
+# Invoked by cron with a separate shared secret.
+verify_jwt = false

@@ -1,0 +1,166 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { importPKCS8, SignJWT } from "npm:jose@6";
+
+const env = (name: string) => Deno.env.get(name);
+const db = createClient(
+  env("SUPABASE_URL")!,
+  env("SUPABASE_SERVICE_ROLE_KEY")!,
+);
+const environment = new Map([
+  ["https://hlygonavhxobsprxridh.supabase.co", "dev"],
+  ["https://zykviymtkudfsxogtfez.supabase.co", "prod"],
+]).get(env("SUPABASE_URL")!);
+const oauth = "https://oauth2.googleapis.com/token";
+type Job = {
+  event_id: string;
+  generation: string;
+  token: string;
+  attempt: number;
+  post_id: string;
+  comment_id: string;
+  kind: "post_comment" | "comment_reply";
+};
+
+async function authorize() {
+  const account = JSON.parse(env("FCM_SERVICE_ACCOUNT")!);
+  if (
+    !environment || account.project_id !== "yellowtown-e4967" ||
+    account.client_email !==
+      "community-push-" + environment +
+        "@yellowtown-e4967.iam.gserviceaccount.com"
+  ) {
+    throw Error("Wrong environment");
+  }
+  const key = await importPKCS8(account.private_key, "RS256");
+  const assertion = await new SignJWT({
+    scope: "https://www.googleapis.com/auth/firebase.messaging",
+  })
+    .setProtectedHeader({ alg: "RS256" }).setIssuer(account.client_email)
+    .setAudience(oauth).setIssuedAt().setExpirationTime("10m").sign(key);
+  const res = await fetch(oauth, {
+    method: "POST",
+    signal: AbortSignal.timeout(8000),
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion,
+    }),
+  });
+  if (!res.ok) throw Error("OAuth failed");
+  return {
+    project: account.project_id,
+    access: (await res.json()).access_token,
+  };
+}
+
+async function send(job: Job, auth: Awaited<ReturnType<typeof authorize>>) {
+  const { token, attempt: _, ...data } = job;
+  const body = data.kind === "post_comment"
+    ? "내 글에 새 댓글이 달렸어요."
+    : "내 댓글에 답글이 달렸어요.";
+  try {
+    const response = await fetch(
+      "https://fcm.googleapis.com/v1/projects/" + auth.project +
+        "/messages:send",
+      {
+        method: "POST",
+        signal: AbortSignal.timeout(8000),
+        headers: {
+          Authorization: "Bearer " + auth.access,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message: {
+            token,
+            data: { ...data, environment },
+            notification: { title: "동네 이야기", body },
+            android: { ttl: "3600s", notification: { tag: data.event_id } },
+            apns: {
+              headers: {
+                "apns-collapse-id": data.event_id,
+                "apns-expiration": String(Math.floor(Date.now() / 1000) + 3600),
+              },
+              payload: { aps: { sound: "default" } },
+            },
+          },
+        }),
+      },
+    );
+    if (response.ok) {
+      await response.body?.cancel();
+      return "sent";
+    }
+    const failure = (await response.json()).error;
+    if (
+      failure?.details?.some((x: { errorCode: string }) =>
+        x.errorCode === "UNREGISTERED"
+      )
+    ) return "invalid";
+    return response.status === 400 ? "failed" : "retry";
+  } catch {
+    return "retry";
+  }
+}
+
+Deno.serve(async (req) => {
+  const secret = env("COMMUNITY_PUSH_SECRET");
+  if (
+    req.method !== "POST" || !secret ||
+    req.headers.get("x-push-secret") !== secret
+  ) return new Response(null, { status: 403 });
+  if (environment === "dev" && req.headers.get("x-validate-only") === "true") {
+    try {
+      const auth = await authorize();
+      const res = await fetch(
+        "https://fcm.googleapis.com/v1/projects/" + auth.project +
+          "/messages:send",
+        {
+          method: "POST",
+          signal: AbortSignal.timeout(8000),
+          headers: {
+            Authorization: "Bearer " + auth.access,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            validate_only: true,
+            message: {
+              topic: "yellowtown-dev-validation",
+              data: { environment },
+            },
+          }),
+        },
+      );
+      return Response.json({ validated: res.ok, status: res.status });
+    } catch {
+      return Response.json({ validated: false }, { status: 503 });
+    }
+  }
+  if (env("COMMUNITY_PUSH_ENABLED") !== "true") {
+    return Response.json({ disabled: true });
+  }
+  try {
+    const auth = await authorize();
+    const { data, error } = await db.rpc("claim_community_push");
+    if (error) throw error;
+    const counts: Record<string, number> = {};
+    const results = await Promise.allSettled(
+      (data as Job[]).map(async (job) => {
+        const result = await send(job, auth);
+        counts[result] = (counts[result] ?? 0) + 1;
+        const { error } = await db.rpc("finish_community_push", {
+          p_event: job.event_id,
+          p_attempt: job.attempt,
+          p_token: job.token,
+          p_result: result,
+        });
+        if (error) throw error;
+      }),
+    );
+    if (results.some((x) => x.status === "rejected")) throw Error("ack failed");
+    console.info("community-push", counts);
+    return Response.json(counts);
+  } catch {
+    return Response.json({ error: "community push worker failed" }, {
+      status: 503,
+    });
+  }
+});

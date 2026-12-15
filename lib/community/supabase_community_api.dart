@@ -229,6 +229,15 @@ class SupabaseCommunityApi implements CommunityApi {
     return [for (final row in rows) _post(row)];
   }
 
+  Future<CommunityPost?> postById(String id) async {
+    final row = await _client
+        .from('community_feed')
+        .select(_postColumns)
+        .eq('id', id)
+        .maybeSingle();
+    return row == null ? null : _post(row);
+  }
+
   Future<Community?> communityById(String id) async => (await _byId())[id];
 
   Future<List<CommunityPost>> myPosts({required bool preview}) async {
@@ -389,12 +398,14 @@ class SupabaseCommunityApi implements CommunityApi {
     required Neighborhood author,
     required String body,
     String? parentId,
+    String? replyToCommentId,
   }) async {
     final row = await _client
         .from('community_comments')
         .insert({
           'post_id': post.id,
           'parent_id': parentId,
+          if (replyToCommentId != null) 'reply_to_comment_id': replyToCommentId,
           'body': body,
           'nickname': _nickname,
         })
@@ -404,6 +415,7 @@ class SupabaseCommunityApi implements CommunityApi {
         .single();
     post.comments++;
     return CommunityComment(
+      replyToCommentId: replyToCommentId,
       id: row['id'] as String,
       postId: row['post_id'] as String,
       parentId: row['parent_id'] as String?,

@@ -1,3 +1,4 @@
+import 'community/community_push.dart';
 import 'app_env.dart';
 import 'app_sheet.dart';
 import 'dart:async';
@@ -58,6 +59,15 @@ Future<void> main() async {
             layoutDirection: TextDirection.ltr,
             child: app,
           ),
+  );
+  unawaited(
+    communityPush.start(openPushPost, () async {
+      await communityPush.navigator.currentState?.push<void>(
+        MaterialPageRoute(
+          builder: (_) => NeighborhoodStoriesScreen(services: app.community),
+        ),
+      );
+    }),
   );
 }
 
@@ -126,6 +136,8 @@ class YellowTown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: communityPush.navigator,
+    scaffoldMessengerKey: communityPush.messenger,
     builder: (_, navigator) => StartupSplash(child: navigator!),
     title: '노란동네',
     debugShowCheckedModeBanner: false,

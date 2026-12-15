@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:yellow_town/community/post_detail.dart';
+import 'package:yellow_town/community/community_push.dart';
 
 import 'package:yellow_town/town_loading_indicator.dart';
 
@@ -162,6 +164,56 @@ void main() {
     await tester.tap(find.byKey(const Key('like-post')));
     await tester.pumpAndSettle();
     expect(find.text('공감 4'), findsOneWidget);
+  });
+
+  testWidgets('대댓글에서 답글을 누르면 표시용 부모와 직접 수신 대상을 따로 저장한다', (tester) async {
+    final api = _api();
+    await _open(tester, api);
+    await tester.tap(find.text('병설유치원 2027 추첨 결과 나왔나요?'));
+    await tester.pumpAndSettle();
+    final post = tester
+        .widget<PostDetailScreen>(find.byType(PostDetailScreen))
+        .post;
+    final before = await api.comments(post);
+    await tester.tap(find.text('답글 달기').at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-verify')));
+    await tester.pumpAndSettle();
+    expect(find.text('햇살맘님에게 답글'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('comment-input')), '직접 답글');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('send-comment')));
+    await tester.pumpAndSettle();
+    final saved = (await api.comments(post)).last;
+    expect(saved.parentId, before.first.id);
+    expect(saved.replyToCommentId, before[1].id);
+  });
+
+  testWidgets('알림으로 연 글은 해당 댓글까지 이동하고 실시간 알림에 새 댓글을 표시한다', (tester) async {
+    final api = _api();
+    final post = (await api.posts(api.demoArea.community)).first;
+    final author = await api.verify(api.demoArea);
+    for (var i = 0; i < 15; i++) {
+      await api.addComment(post, author: author, body: '댓글 번호 $i');
+    }
+    final id = (await api.comments(post)).last.id;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PostDetailScreen(
+          api: api,
+          post: post,
+          focusCommentId: id,
+          ensureWriter: () async => author,
+          signIn: (_) async => true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('댓글 번호 14').hitTestable(), findsOneWidget);
+    await api.addComment(post, author: author, body: '새 소식');
+    communityPush.updates.add(post.id);
+    await tester.pumpAndSettle();
+    expect(find.text('새 소식'), findsOneWidget);
   });
 
   const sanbon = LocatedArea(community: _gunpo, district: null, dong: '산본동');

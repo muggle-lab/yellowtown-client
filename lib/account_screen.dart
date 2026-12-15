@@ -1,3 +1,5 @@
+import 'community/community_push.dart';
+import 'notification_settings_screen.dart';
 import 'blocked_users_screen.dart';
 import 'confirmation_sheet.dart';
 import 'favorites.dart';
@@ -42,10 +44,12 @@ class _AccountScreenState extends State<AccountScreen> {
         try {
           await SchoolFavorites.instance.clearForUser(user.id);
         } finally {
-          if (client.auth.currentUser?.id == user.id)
+          if (client.auth.currentUser?.id == user.id) {
             await client.auth.signOut();
+          }
         }
       } else {
+        await communityPush.detach();
         await client.auth.signOut();
       }
       if (mounted) {
@@ -133,6 +137,26 @@ class _AccountScreenState extends State<AccountScreen> {
                     ),
                   ),
                   const Divider(height: 1),
+                  if (communityPush.ready && user != null) ...[
+                    ListTile(
+                      title: const Text('알림'),
+                      trailing: Transform.translate(
+                        offset: const Offset(8, 0),
+                        child: const Icon(Icons.chevron_right),
+                      ),
+                      onTap: busy
+                          ? null
+                          : () => Navigator.of(context).push<void>(
+                              MaterialPageRoute(
+                                builder: (_) => NotificationSettingsScreen(
+                                  load: communityPush.loadPreferences,
+                                  save: communityPush.save,
+                                ),
+                              ),
+                            ),
+                    ),
+                    const Divider(height: 1),
+                  ],
                   ListTile(
                     title: const Text('차단한 사용자'),
                     // 아이콘 안쪽 여백만큼 옮겨 앱버전 숫자와 오른쪽 끝을 맞춘다.

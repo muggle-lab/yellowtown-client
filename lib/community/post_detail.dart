@@ -1,3 +1,4 @@
+import 'community_push.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -17,11 +18,13 @@ class PostDetailScreen extends StatefulWidget {
     required this.ensureWriter,
     required this.signIn,
     this.verified,
+    this.focusCommentId,
   });
 
   final Future<bool> Function(BuildContext) signIn;
   final CommunityApi api;
   final CommunityPost post;
+  final String? focusCommentId;
 
   /// The user's verified neighborhood in the post's community, if any.
   final Neighborhood? verified;
@@ -35,6 +38,37 @@ class PostDetailScreen extends StatefulWidget {
 }
 
 class _PostDetailScreenState extends State<PostDetailScreen> {
+  final _target = GlobalKey();
+  bool _focused = false;
+  ModalRoute<dynamic>? _route;
+  late final StreamSubscription<String> _updates;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+    if (_route != null) ActivePost.routes[_route!] = _post.id;
+  }
+
+  void _focusTarget() {
+    if (_focused || widget.focusCommentId == null) return;
+    _focused = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final target = _target.currentContext;
+      if (target == null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('더 이상 볼 수 없는 댓글이에요.')));
+      } else {
+        Scrollable.ensureVisible(
+          target,
+          alignment: 0.4,
+          duration: const Duration(milliseconds: 300),
+        );
+      }
+    });
+  }
+
   final _input = TextEditingController();
   final _focus = FocusNode();
   late Neighborhood? _author = widget.verified;
@@ -70,12 +104,17 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _updates = communityPush.updates.stream.listen((id) {
+      if (mounted && _route?.isCurrent == true && id == _post.id) _load();
+    });
     _load();
     _input.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
+    _updates.cancel();
+    ActivePost.routes.remove(_route);
     _input.dispose();
     _focus.dispose();
     super.dispose();
@@ -91,6 +130,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
           _comments = comments;
           _failed = false;
         });
+        _focusTarget();
       }
     } catch (_) {
       if (mounted) setState(() => _failed = true);
@@ -123,11 +163,14 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
         author: author,
         body: body,
         parentId: _replyTo?.parentId ?? _replyTo?.id,
+        replyToCommentId: _replyTo?.id,
       );
+      if (!mounted) return;
       _input.clear();
       _replyTo = null;
       _focus.unfocus();
       await _load();
+      if (mounted) unawaited(communityPush.sync(afterWrite: true));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -249,8 +292,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: 16),
+            child: _content(
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -417,6 +459,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   ),
                 for (final c in top) ...[
                   _CommentTile(
+                    key: widget.focusCommentId == c.id ? _target : null,
                     avatar: _avatar(c.authorId, 34),
                     comment: c,
                     byAuthor: c.authorId == _post.authorId,
@@ -424,6 +467,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   ),
                   for (final r in comments!.where((r) => r.parentId == c.id))
                     _CommentTile(
+                      key: widget.focusCommentId == r.id ? _target : null,
                       avatar: _avatar(r.authorId, 28),
                       comment: r,
                       reply: true,
@@ -436,6 +480,21 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
           ),
           _inputBar(colors),
         ],
+      ),
+    );
+  }
+
+  Widget _content({required List<Widget> children}) {
+    const padding = EdgeInsets.only(bottom: 16);
+    if (widget.focusCommentId == null) {
+      return ListView(padding: padding, children: children);
+    }
+    // An off-screen target must be laid out before ensureVisible can find it.
+    return SingleChildScrollView(
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
       ),
     );
   }
@@ -526,6 +585,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
 class _CommentTile extends StatelessWidget {
   const _CommentTile({
+    super.key,
     required this.avatar,
     required this.comment,
     required this.onReply,

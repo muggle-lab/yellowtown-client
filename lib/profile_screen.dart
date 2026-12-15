@@ -1,3 +1,4 @@
+import 'community/community_push.dart';
 import 'community/community_data.dart';
 import 'community/community_widgets.dart';
 import 'community/neighborhood_verification.dart';
@@ -397,33 +398,6 @@ class _MyPostsState extends State<_MyPosts> {
   void reload() =>
       setState(() => pending = api.myPosts(preview: !widget.showAll));
 
-  Future<Neighborhood?> ensureWriter(
-    BuildContext detail,
-    CommunityPost post,
-  ) async {
-    try {
-      final mine = await api.myNeighborhoods();
-      for (final area in mine) {
-        if (area.community.id == post.communityId) return area;
-      }
-      final community = await api.communityById(post.communityId);
-      if (!detail.mounted || community == null) return null;
-      return await verifyCurrentLocation(
-        detail,
-        CommunityServices(api: api),
-        reason: VerifyReason.write,
-        wanted: community,
-      );
-    } catch (_) {
-      if (detail.mounted) {
-        ScaffoldMessenger.of(detail).showSnackBar(
-          const SnackBar(content: Text('동네를 확인하지 못했어요. 다시 시도해 주세요.')),
-        );
-      }
-      return null;
-    }
-  }
-
   static const heading = '내가 작성한 게시글';
 
   Future<void> open([CommunityPost? post]) async {
@@ -441,7 +415,7 @@ class _MyPostsState extends State<_MyPosts> {
               return PostDetailScreen(
                 api: api,
                 post: post,
-                ensureWriter: () => ensureWriter(detail, post),
+                ensureWriter: () => ensurePostWriter(api, detail, post),
                 signIn: signInWithSupabase,
               );
             }
@@ -700,5 +674,71 @@ class _FavoritesScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+Future<void> openPushPost(String owner, String postId, String commentId) async {
+  final api = SupabaseCommunityApi();
+  final auth = Supabase.instance.client.auth;
+  try {
+    final post = await api.postById(postId);
+    if (api.currentUserId != owner) return;
+    if (post == null) {
+      communityPush.messenger.currentState?.showSnackBar(
+        const SnackBar(content: Text('더 이상 볼 수 없는 글이에요.')),
+      );
+      return;
+    }
+    await communityPush.navigator.currentState?.push<void>(
+      MaterialPageRoute(
+        builder: (detail) => StreamBuilder<AuthState>(
+          stream: auth.onAuthStateChange,
+          builder: (_, _) => api.currentUserId != owner
+              ? Scaffold(
+                  appBar: AppBar(),
+                  body: const Center(child: Text('로그인이 필요해요.')),
+                )
+              : PostDetailScreen(
+                  api: api,
+                  post: post,
+                  focusCommentId: commentId,
+                  ensureWriter: () => ensurePostWriter(api, detail, post),
+                  signIn: signInWithSupabase,
+                ),
+        ),
+      ),
+    );
+  } catch (_) {
+    communityPush.messenger.currentState?.showSnackBar(
+      const SnackBar(content: Text('글을 불러오지 못했어요.')),
+    );
+  }
+}
+
+Future<Neighborhood?> ensurePostWriter(
+  SupabaseCommunityApi api,
+  BuildContext detail,
+  CommunityPost post,
+) async {
+  try {
+    final mine = await api.myNeighborhoods();
+    for (final area in mine) {
+      if (area.community.id == post.communityId) return area;
+    }
+    final community = await api.communityById(post.communityId);
+    if (!detail.mounted || community == null) return null;
+    return await verifyCurrentLocation(
+      detail,
+      CommunityServices(api: api),
+      reason: VerifyReason.write,
+      wanted: community,
+    );
+  } catch (_) {
+    if (detail.mounted) {
+      ScaffoldMessenger.of(detail).showSnackBar(
+        const SnackBar(content: Text('동네를 확인하지 못했어요. 다시 시도해 주세요.')),
+      );
+    }
+    return null;
   }
 }
