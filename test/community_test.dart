@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/services.dart';
 import 'dart:async';
 import 'package:yellow_town/community/post_detail.dart';
 import 'package:yellow_town/community/community_push.dart';
@@ -32,6 +34,17 @@ DemoCommunityApi _api({LocatedArea? area}) => DemoCommunityApi(
   area: area,
 );
 
+// Decode the real offline map in the test zone without starting a worker isolate.
+class _MapAssets extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) => rootBundle.load(key);
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async =>
+      key == 'assets/community_map.json'
+      ? File(key).readAsStringSync()
+      : super.loadString(key, cache: cache);
+}
+
 Future<void> _open(
   WidgetTester tester,
   CommunityApi api, {
@@ -41,13 +54,16 @@ Future<void> _open(
 }) async {
   final queue = [...?fixes];
   await tester.pumpWidget(
-    MaterialApp(
-      home: NeighborhoodStoriesScreen(
-        question: question,
-        services: CommunityServices(
-          api: api,
-          locate: () async => queue.isEmpty ? fix : queue.removeAt(0),
-          signIn: (_) async => true,
+    DefaultAssetBundle(
+      bundle: _MapAssets(),
+      child: MaterialApp(
+        home: NeighborhoodStoriesScreen(
+          question: question,
+          services: CommunityServices(
+            api: api,
+            locate: () async => queue.isEmpty ? fix : queue.removeAt(0),
+            signIn: (_) async => true,
+          ),
         ),
       ),
     ),
@@ -57,6 +73,28 @@ Future<void> _open(
 
 void main() {
   setUpAll(() => StoriesEntryCard.animateBorder = false);
+  testWidgets('인증 전 지도에서 전국과 내 동네를 전환하고 피드로 돌아온다', (tester) async {
+    await _open(tester, _api());
+    final map = find.text('전체 지도 보기');
+    expect(
+      tester.getCenter(map).dy,
+      lessThan(tester.getCenter(find.byKey(const Key('write-post'))).dy),
+    );
+    await tester.tap(map);
+    await tester.pumpAndSettle();
+    expect(find.text('경기도 안양시'), findsOneWidget);
+    expect(find.textContaining('만안구 · 동안구'), findsOneWidget);
+    await tester.tap(find.text('전국 보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('전국 동네 이야기'), findsOneWidget);
+    await tester.tap(find.text('내 동네'));
+    await tester.pumpAndSettle();
+    expect(find.text('경기도 안양시'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('동네 이야기 - 안양시'), findsOneWidget);
+  });
+
   test('받침에 맞는 조사를 붙인다', () {
     expect(josa('안양7동', '을', '를'), '안양7동을');
     expect(josa('종로1가', '을', '를'), '종로1가를');
@@ -295,6 +333,13 @@ void main() {
     await _open(tester, api, fixes: [const LocationDenied()]);
     expect(find.text('위치 정보 사용 설정'), findsOneWidget);
     expect(find.text('내 위치 확인을 위해 설정에서 위치 정보 사용을 허용해 주세요.'), findsOneWidget);
+    await tester.tap(find.text('전체 지도 보기').last);
+    await tester.pumpAndSettle();
+    expect(find.text('전국 동네 이야기'), findsOneWidget);
+    expect(find.text('내 동네'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const Key('location-permission-cancel')));
     await tester.pumpAndSettle();
     // 첫 화면이라 닫을 수 없을 때만 안내 화면이 남는다.

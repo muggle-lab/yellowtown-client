@@ -6,6 +6,7 @@ import '../app_sheet.dart';
 import '../catalog.dart';
 import '../highlight_message.dart';
 import 'community_data.dart';
+import 'community_map.dart';
 import 'community_widgets.dart';
 import 'neighborhood_settings_sheet.dart';
 import 'neighborhood_verification.dart';
@@ -372,6 +373,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
           ),
         ),
+        floatingActionButton: const CommunityMapButton(),
         body: _gateView(),
       );
     }
@@ -433,9 +435,14 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
       ),
       // 인증하지 않았고 지금 위치 동네도 아니면(위치가 바뀐 경우) 글쓰기 버튼을 숨긴다.
       floatingActionButtonAnimator: FloatingActionButtonAnimator.noAnimation,
-      floatingActionButton: verified == null && !nearby
-          ? null
-          : ElevatedButton.icon(
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          CommunityMapButton(communityId: community.id),
+          if (verified != null || nearby) ...[
+            const SizedBox(height: 10),
+            ElevatedButton.icon(
               key: const Key('write-post'),
               onPressed: _write,
               style: ElevatedButton.styleFrom(
@@ -458,6 +465,9 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
               ),
             ),
+          ],
+        ],
+      ),
       body: RefreshIndicator(
         color: slateBlue,
         strokeWidth: 2.5,
@@ -539,7 +549,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
     }
     return [
       SliverPadding(
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: const EdgeInsets.only(bottom: 144),
         sliver: SliverList.list(
           children: [
             for (final post in shown)
@@ -602,7 +612,10 @@ class _PostTile extends StatelessWidget {
                         ),
                         Text(
                           post.dong,
-                          style: const TextStyle(fontSize: 13, color: slateBlue),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: slateBlue,
+                          ),
                         ),
                       ],
                     ),

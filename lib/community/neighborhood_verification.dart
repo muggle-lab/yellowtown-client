@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app_sheet.dart';
 import '../login_screen.dart';
 import 'community_data.dart';
+import 'community_map.dart';
 import 'community_widgets.dart';
 import 'supabase_community_api.dart';
 
@@ -182,7 +183,8 @@ Future<Neighborhood?> verifyCurrentLocation(
   if (!context.mounted) return null;
   switch (fix) {
     case LocationDenied():
-      if (await showLocationPermissionSheet(context) && context.mounted) {
+      if (await showLocationPermissionSheet(context, showMap: false) &&
+          context.mounted) {
         return verifyCurrentLocation(
           context,
           services,
@@ -488,18 +490,21 @@ class _ReplaceSheet extends StatelessWidget {
 
 /// 위치 권한이 없을 때 띄우는 시트. "설정"을 누르면 위치 설정으로 보내고,
 /// 그 자리에서 권한을 받았으면(Android) true를 돌려준다. "취소"는 닫기만 한다.
-Future<bool> showLocationPermissionSheet(BuildContext context) async {
+Future<bool> showLocationPermissionSheet(
+  BuildContext context, {
+  bool showMap = true,
+}) async {
   if (locationPermissionFlowActive(context)) return false;
   final navigator = Navigator.of(context);
   _permissionSheets[navigator] = true;
   try {
-    return await _showLocationPermissionSheet(context);
+    return await _showLocationPermissionSheet(context, showMap);
   } finally {
     _permissionSheets[navigator] = null;
   }
 }
 
-Future<bool> _showLocationPermissionSheet(BuildContext context) async {
+Future<bool> _showLocationPermissionSheet(BuildContext context, bool showMap) async {
   final settings = await showAppSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -517,6 +522,10 @@ Future<bool> _showLocationPermissionSheet(BuildContext context) async {
               '내 위치 확인을 위해 설정에서 위치 정보 사용을 허용해 주세요.',
               style: TextStyle(fontSize: 15, height: 1.5),
             ),
+            if (showMap) ...[
+              const SizedBox(height: 16),
+              const CommunityMapButton(),
+            ],
             const SizedBox(height: 24),
             Row(
               children: [

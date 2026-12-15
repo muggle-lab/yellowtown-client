@@ -21,6 +21,7 @@ import 'institution_badge.dart';
 import 'institution_search.dart';
 import 'institution_sheet.dart';
 import 'public_map.dart';
+import 'map_auth.dart';
 import 'login_screen.dart';
 import 'location_permission_screen.dart';
 import 'profile_screen.dart';
@@ -44,8 +45,10 @@ Future<void> main() async {
     clientId: _mapClientId,
     onAuthFailed: (_) {
       _mapAuthFailed.value = true;
+      naverMapAvailable.value = false;
     },
   );
+  naverMapAvailable.value = !_mapAuthFailed.value;
   final publicMap = await PublicMapData.load(rootBundle, includeCatalog: false);
   final app = YellowTown(publicMap: publicMap, useNaverMap: true);
   // dev 빌드가 스토어에 섞이지 않도록 화면 모서리에 표시한다.
