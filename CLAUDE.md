@@ -31,5 +31,5 @@ main에는 머지 커밋을 만들지 않는다. 작업 커밋만 선형으로 �
 - 스키마 변경은 `supabase migration new <이름>`으로 `supabase/migrations/`에 만든다. 파일 버전은 운영 `supabase_migrations.schema_migrations` 기록과 일치한다.
 - 앱의 연결 대상은 `lib/app_env.dart`가 정한다. 기본은 dev이고 `--dart-define=APP_ENV=prod`일 때만 prod다. 스토어용 빌드 명령에는 이 옵션을 반드시 넣는다.
 - 스키마 변경 순서: dev에 `db push` → 앱을 dev로 확인 → main 반영 → 승인 후 prod에 `db push`.
-- dev의 pg_cron 작업은 모두 꺼져 있다(`active = false`). 마이그레이션이 새 작업을 등록하면 dev에서 다시 꺼 둔다. Vault 시크릿도 dev에는 없다.
+- dev에서는 댓글·답글 푸시용 `community-push`만 활성화한다. Vault에 community_push_url과 community_push_secret이 있다. 다른 예약 작업은 기존대로 꺼 둔다.
 - dev 데이터는 `supabase/seed.sql`(안양시 유치원·추가모집, `tool/build_dev_seed.py`로 생성)이다. 사용자 데이터는 prod에서 가져오지 않는다.

@@ -52,7 +52,14 @@ async function authorize() {
   };
 }
 
-async function send(job: Job, auth: Awaited<ReturnType<typeof authorize>>) {
+async function send(
+  job: Job,
+  auth: Awaited<ReturnType<typeof authorize>>,
+  errors: Record<string, number>,
+) {
+  const record = (code: string) => {
+    errors[code] = (errors[code] ?? 0) + 1;
+  };
   const { token, attempt: _, ...data } = job;
   const body = data.kind === "post_comment"
     ? "내 글에 새 댓글이 달렸어요."
@@ -90,13 +97,22 @@ async function send(job: Job, auth: Awaited<ReturnType<typeof authorize>>) {
       return "sent";
     }
     const failure = (await response.json()).error;
+    // Never return FCM messages, tokens or payloads.
+    const codes = (failure?.details ?? []).flatMap(
+      (detail: { errorCode?: string; reason?: string }) =>
+        [detail.errorCode, detail.reason],
+    ).filter((code: unknown) =>
+      typeof code === "string" && /^[A-Za-z_]{1,48}$/.test(code)
+    );
+    record([response.status, ...codes].join("_"));
     if (
       failure?.details?.some((x: { errorCode: string }) =>
         x.errorCode === "UNREGISTERED"
       )
     ) return "invalid";
     return response.status === 400 ? "failed" : "retry";
-  } catch {
+  } catch (error) {
+    record(error instanceof DOMException ? "timeout_or_abort" : "request_error");
     return "retry";
   }
 }
@@ -142,9 +158,10 @@ Deno.serve(async (req) => {
     const { data, error } = await db.rpc("claim_community_push");
     if (error) throw error;
     const counts: Record<string, number> = {};
+    const errors: Record<string, number> = {};
     const results = await Promise.allSettled(
       (data as Job[]).map(async (job) => {
-        const result = await send(job, auth);
+        const result = await send(job, auth, errors);
         counts[result] = (counts[result] ?? 0) + 1;
         const { error } = await db.rpc("finish_community_push", {
           p_event: job.event_id,
@@ -157,7 +174,7 @@ Deno.serve(async (req) => {
     );
     if (results.some((x) => x.status === "rejected")) throw Error("ack failed");
     console.info("community-push", counts);
-    return Response.json(counts);
+    return Response.json(environment === "dev" ? { ...counts, errors } : counts);
   } catch {
     return Response.json({ error: "community push worker failed" }, {
       status: 503,
