@@ -32,6 +32,8 @@ dev_dependencies:
   flutter_lints: ^2.0.3
 
 flutter:
+  config:
+    enable-lldb-debugging: false
   uses-material-design: true
   assets:
     - assets/recruitment-label.png

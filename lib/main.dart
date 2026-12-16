@@ -43,7 +43,8 @@ Future<void> main() async {
   );
   await FlutterNaverMap().init(
     clientId: _mapClientId,
-    onAuthFailed: (_) {
+    onAuthFailed: (error) {
+      debugPrint('Naver Map auth failed: $error');
       _mapAuthFailed.value = true;
       naverMapAvailable.value = false;
     },
@@ -367,6 +368,7 @@ class _MapHomeState extends State<MapHome>
     if (!_areaChanged) setState(() => _areaChanged = true);
   }
 
+  Timer? _mapLoadDeadline;
   bool _mapLoaded = false;
   bool _initialSearchStarted = false;
 
@@ -377,7 +379,7 @@ class _MapHomeState extends State<MapHome>
     double sy,
   ) async {
     final controller = _naver;
-    if (controller == null || !_mapLoaded || _initialSearchStarted) return;
+    if (controller == null || _initialSearchStarted) return;
     _initialSearchStarted = true;
     final revision = _revision;
     if (_initialTarget case final position?) {
@@ -567,6 +569,7 @@ class _MapHomeState extends State<MapHome>
 
   @override
   void dispose() {
+    _mapLoadDeadline?.cancel();
     _mapAuthFailed.removeListener(_onMapAuthChanged);
     _finishMapLoad?.call();
     _pulse.dispose();
@@ -729,13 +732,47 @@ class _MapHomeState extends State<MapHome>
                               }
                             },
                             onMapLoaded: () {
+                              debugPrint('Naver Map loaded');
+                              _mapLoadDeadline?.cancel();
                               _mapLoaded = true;
                               _finishMapLoad?.call();
                               _loadInitialArea(bounds.biggest, origin, sx, sy);
                             },
                             onMapReady: (controller) {
+                              debugPrint('Naver Map ready');
+                              // Tile loading can stall even with a usable controller.
+                              if (!_mapLoaded) {
+                                _mapLoadDeadline?.cancel();
+                                _mapLoadDeadline = Timer(
+                                  const Duration(seconds: 12),
+                                  () {
+                                    if (!mounted ||
+                                        _mapAuthFailed.value ||
+                                        _naver != controller) {
+                                      return;
+                                    }
+                                    debugPrint(
+                                      'Naver Map tile loading timed out',
+                                    );
+                                    _finishMapLoad?.call();
+                                    _loadInitialArea(
+                                      bounds.biggest,
+                                      origin,
+                                      sx,
+                                      sy,
+                                    );
+                                  },
+                                );
+                              }
                               setState(() => _naver = controller);
-                              _loadInitialArea(bounds.biggest, origin, sx, sy);
+                              if (_mapLoaded) {
+                                _loadInitialArea(
+                                  bounds.biggest,
+                                  origin,
+                                  sx,
+                                  sy,
+                                );
+                              }
                             },
                           ),
                   )
