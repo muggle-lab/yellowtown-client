@@ -75,6 +75,11 @@ void main() {
       url: 'https://test.supabase.co',
       publishableKey: 'test',
       httpClient: MockClient((request) async {
+        if (request.url.path == '/rest/v1/community_comment_list') {
+          return http.Response('[]', 200, request: request, headers: {
+            'content-type': 'application/json',
+          });
+        }
         if (request.url.path == '/rest/v1/community_feed') {
           expect(request.url.queryParameters['author_id'], 'eq.user-a');
           expect(
@@ -918,7 +923,7 @@ void main() {
     }
     expect(buttons, findsNothing);
   });
-  testWidgets('내 게시글은 최근 세 개를 보여주고 더보기에서 전체를 표시한다', (tester) async {
+  testWidgets('내 게시글 미리보기와 더보기에서 상세를 열고 뒤로 가면 목록으로 돌아온다', (tester) async {
     await Supabase.instance.client.auth.signInWithPassword(
       email: 'qa@example.test',
       password: 'fixture',
@@ -946,6 +951,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('내가 작성한 게시글'), findsOneWidget);
     expect(find.text('동네 글 3'), findsOneWidget);
+
+    Future<void> checkBackNavigation(String title) async {
+      await tester.ensureVisible(find.text(title));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      expect(find.text('본문'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+    }
+
+    await checkBackNavigation('동네 글 3');
     expect(find.text('동네 글 4'), findsNothing);
     final more = find.widgetWithText(TextButton, '더보기').last;
     await tester.ensureVisible(more);
@@ -953,6 +971,10 @@ void main() {
     await tester.tap(more);
     await tester.pumpAndSettle();
     expect(find.text('동네 글 4'), findsOneWidget);
+    await checkBackNavigation('동네 글 4');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('동네 글 3'), findsOneWidget);
   });
 
   testWidgets('상세에서 찜한 유치원을 프로필에서 다시 열고 해제한다', (tester) async {

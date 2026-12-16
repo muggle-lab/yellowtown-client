@@ -395,8 +395,12 @@ class _MyPostsState extends State<_MyPosts> {
     preview: !widget.showAll,
   );
 
-  void reload() =>
-      setState(() => pending = api.myPosts(preview: !widget.showAll));
+  void reload() {
+    final request = api.myPosts(preview: !widget.showAll);
+    setState(() {
+      pending = request;
+    });
+  }
 
   static const heading = '내가 작성한 게시글';
 
@@ -420,7 +424,12 @@ class _MyPostsState extends State<_MyPosts> {
               );
             }
             return Scaffold(
-              appBar: profileAppBar(detail, heading),
+              backgroundColor: Theme.of(detail).colorScheme.surfaceContainerLow,
+              appBar: profileAppBar(
+                detail,
+                heading,
+                titleStyle: _favoritesHeading(detail, 28),
+              ),
               body: const SafeArea(child: _MyPosts(showAll: true)),
             );
           },
@@ -441,7 +450,7 @@ class _MyPostsState extends State<_MyPosts> {
     subtitle: Text(
       '${post.dong} · ${timeAgo(post.createdAt)} · 댓글 ${post.comments}',
     ),
-    trailing: const Icon(Icons.chevron_right, size: 20),
+    trailing: const Icon(Icons.chevron_right),
     onTap: () => open(post),
   );
 
@@ -462,12 +471,13 @@ class _MyPostsState extends State<_MyPosts> {
           ? const _ProfileSkeleton(heading)
           : const Text('아직 작성한 게시글이 없어요.');
       if (widget.showAll) {
-        if (posts.isEmpty) return Center(child: status);
-        return ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          itemCount: posts.length,
-          separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (_, index) => row(posts[index]),
+        return ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            _ProfileSection(
+              rows: [if (posts.isEmpty) status, ...posts.map(row)],
+            ),
+          ],
         );
       }
       return _ProfileSection(

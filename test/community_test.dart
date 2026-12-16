@@ -309,6 +309,7 @@ void main() {
 
     // 지금 위치(안양)는 내 동네가 아니므로 첫 번째 내 동네를 연다.
     expect(find.text('동네 이야기 - 군포시'), findsOneWidget);
+    expect(find.text('전체'), findsNothing);
     await tester.tap(find.byKey(const Key('community-switcher')));
     await tester.pumpAndSettle();
     expect(find.text('내 동네 설정'), findsOneWidget);

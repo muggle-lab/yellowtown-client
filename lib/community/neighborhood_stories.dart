@@ -477,17 +477,17 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverList.list(
-              children: [
-                const SizedBox(height: 6),
-                PillRow(
-                  children: [
-                    Pill(
-                      label: '전체',
-                      selected: _district == null,
-                      onTap: () => setState(() => _district = null),
-                    ),
-                    if (community.hasDistricts)
+            if (community.hasDistricts)
+              SliverList.list(
+                children: [
+                  const SizedBox(height: 6),
+                  PillRow(
+                    children: [
+                      Pill(
+                        label: '전체',
+                        selected: _district == null,
+                        onTap: () => setState(() => _district = null),
+                      ),
                       for (final d in community.districts)
                         Pill(
                           label: d,
@@ -496,11 +496,11 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
                             () => _district = _district == d ? null : d,
                           ),
                         ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-              ],
-            ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
             ..._feed(),
           ],
         ),
