@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_naver_map/flutter_naver_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yellow_town/community/community_data.dart';
+import 'package:yellow_town/community/community_map.dart';
 import 'package:yellow_town/community/community_widgets.dart';
 
 import 'package:yellow_town/community/neighborhood_settings_sheet.dart';
@@ -73,23 +74,41 @@ Future<void> _open(
 
 void main() {
   setUpAll(() => StoriesEntryCard.animateBorder = false);
-  testWidgets('인증 전 지도에서 전국과 내 동네를 전환하고 피드로 돌아온다', (tester) async {
+  testWidgets('지도 공개 설정에 따라 진입 버튼을 표시하고 글쓰기를 유지한다', (tester) async {
     await _open(tester, _api());
     final map = find.text('전체 지도 보기');
+    if (!showCommunityMap) {
+      expect(map, findsNothing);
+      expect(find.byKey(const Key('write-post')), findsOneWidget);
+      return;
+    }
     expect(
       tester.getCenter(map).dy,
       lessThan(tester.getCenter(find.byKey(const Key('write-post'))).dy),
     );
     await tester.tap(map);
     await tester.pumpAndSettle();
-    expect(find.text('경기도 안양시'), findsOneWidget);
-    expect(find.textContaining('만안구 · 동안구'), findsOneWidget);
-    await tester.tap(find.text('전국 보기'));
+    final canvas = find.byKey(const Key('community-map-canvas'));
+    expect(canvas, findsOneWidget);
+    for (final label in ['경기도 안양시', '전국 보기', '내 동네', '선택한 동네']) {
+      expect(find.text(label), findsNothing);
+    }
+    expect(find.byTooltip('확대'), findsNothing);
+    expect(find.byTooltip('축소'), findsNothing);
+    expect(
+      tester.getBottomLeft(canvas).dy,
+      tester.getSize(find.byType(Scaffold).last).height,
+    );
+    await tester.drag(canvas, const Offset(60, 40));
     await tester.pumpAndSettle();
-    expect(find.text('전국 동네 이야기'), findsOneWidget);
-    await tester.tap(find.text('내 동네'));
+    await tester.tap(find.text('동네 이야기 지도'));
     await tester.pumpAndSettle();
-    expect(find.text('경기도 안양시'), findsOneWidget);
+    expect(
+      tester.widget<SelectableText>(find.byType(SelectableText)).data,
+      contains('통계청 SGIS'),
+    );
+    Navigator.of(tester.element(find.byType(AboutDialog))).pop();
+    await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('동네 이야기 - 안양시'), findsOneWidget);
@@ -333,13 +352,16 @@ void main() {
     await _open(tester, api, fixes: [const LocationDenied()]);
     expect(find.text('위치 정보 사용 설정'), findsOneWidget);
     expect(find.text('내 위치 확인을 위해 설정에서 위치 정보 사용을 허용해 주세요.'), findsOneWidget);
-    await tester.tap(find.text('전체 지도 보기').last);
-    await tester.pumpAndSettle();
-    expect(find.text('전국 동네 이야기'), findsOneWidget);
-    expect(find.text('내 동네'), findsNothing);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-
+    if (showCommunityMap) {
+      await tester.tap(find.text('전체 지도 보기').last);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('community-map-canvas')), findsOneWidget);
+      expect(find.text('내 동네'), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    } else {
+      expect(find.text('전체 지도 보기', skipOffstage: false), findsNothing);
+    }
     await tester.tap(find.byKey(const Key('location-permission-cancel')));
     await tester.pumpAndSettle();
     // 첫 화면이라 닫을 수 없을 때만 안내 화면이 남는다.

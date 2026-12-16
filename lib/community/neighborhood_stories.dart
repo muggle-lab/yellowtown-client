@@ -373,7 +373,9 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
           ),
         ),
-        floatingActionButton: const CommunityMapButton(),
+        floatingActionButton: showCommunityMap
+            ? const CommunityMapButton()
+            : null,
         body: _gateView(),
       );
     }
@@ -439,9 +441,9 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          CommunityMapButton(communityId: community.id),
+          if (showCommunityMap) CommunityMapButton(communityId: community.id),
           if (verified != null || nearby) ...[
-            const SizedBox(height: 10),
+            if (showCommunityMap) const SizedBox(height: 10),
             ElevatedButton.icon(
               key: const Key('write-post'),
               onPressed: _write,
@@ -549,7 +551,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
     }
     return [
       SliverPadding(
-        padding: const EdgeInsets.only(bottom: 144),
+        padding: const EdgeInsets.only(bottom: showCommunityMap ? 144 : 96),
         sliver: SliverList.list(
           children: [
             for (final post in shown)

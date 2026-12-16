@@ -47,6 +47,8 @@ for key, districts in groups.items():
     borders = [coords(line) for a, b in combinations(areas, 2)
                for line in get_parts(line_merge(a.boundary.intersection(b.boundary)))
                if line.geom_type == 'LineString']
-    result[key] = dict(name=names[key], labels=labels, polygons=rings, overview=overview, borders=borders)
+    # Use an interior point of the largest connected land area, even for islands.
+    center = polylabel(polygons[0], 10)
+    result[key] = dict(name=names[key], center=[round(center.x), round(center.y)], labels=labels, polygons=rings, overview=overview, borders=borders)
 assert result.keys() == names.keys()
 (root/'assets/community_map.json').write_text(json.dumps(result, ensure_ascii=False, separators=(',', ':')))

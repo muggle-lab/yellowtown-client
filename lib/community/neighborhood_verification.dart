@@ -504,7 +504,10 @@ Future<bool> showLocationPermissionSheet(
   }
 }
 
-Future<bool> _showLocationPermissionSheet(BuildContext context, bool showMap) async {
+Future<bool> _showLocationPermissionSheet(
+  BuildContext context,
+  bool showMap,
+) async {
   final settings = await showAppSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -522,7 +525,7 @@ Future<bool> _showLocationPermissionSheet(BuildContext context, bool showMap) as
               '내 위치 확인을 위해 설정에서 위치 정보 사용을 허용해 주세요.',
               style: TextStyle(fontSize: 15, height: 1.5),
             ),
-            if (showMap) ...[
+            if (showCommunityMap && showMap) ...[
               const SizedBox(height: 16),
               const CommunityMapButton(),
             ],
