@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
     req.method !== "POST" || !secret ||
     req.headers.get("x-push-secret") !== secret
   ) return new Response(null, { status: 403 });
-  if (environment === "dev" && req.headers.get("x-validate-only") === "true") {
+  if (req.headers.get("x-validate-only") === "true") {
     try {
       const auth = await authorize();
       const res = await fetch(
@@ -139,7 +139,7 @@ Deno.serve(async (req) => {
           body: JSON.stringify({
             validate_only: true,
             message: {
-              topic: "yellowtown-dev-validation",
+              topic: "yellowtown-" + environment + "-validation",
               data: { environment },
             },
           }),

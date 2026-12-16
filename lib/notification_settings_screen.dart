@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'catalog.dart';
 import 'community/community_push.dart';
 import 'profile_app_bar.dart';
 
@@ -89,10 +90,15 @@ class _NotificationSettingsScreenState
         onTap: busy ? null : load,
       );
     }
+    const track = WidgetStatePropertyAll(Color(0xfff2f4f6));
+    const outline = WidgetStatePropertyAll(Colors.transparent);
     return Column(
       children: [
         SwitchListTile(
           title: const Text('내 글에 달린 댓글'),
+          trackColor: track,
+          activeThumbColor: brandYellow,
+          trackOutlineColor: outline,
           value: v.comments,
           onChanged: busy
               ? null
@@ -101,6 +107,9 @@ class _NotificationSettingsScreenState
         const Divider(height: 1),
         SwitchListTile(
           title: const Text('내 댓글에 달린 답글'),
+          trackColor: track,
+          activeThumbColor: brandYellow,
+          trackOutlineColor: outline,
           value: v.replies,
           onChanged: busy
               ? null

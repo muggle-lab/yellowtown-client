@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -41,6 +42,56 @@ PushDestination? pushDestination(RemoteMessage message, String? generation) {
   return (post: post, comment: comment);
 }
 
+Future<RemoteMessage?> initialPush(
+  Future<RemoteMessage?> Function() firebase,
+  Future<Map<String, String>?> Function()? nativeData,
+) async {
+  RemoteMessage? message;
+  try {
+    message = await firebase().timeout(const Duration(seconds: 3));
+  } catch (_) {
+    debugPrint('시작 알림 복원 실패');
+  }
+  if (nativeData == null) return message;
+  try {
+    final data = await nativeData();
+    if (data != null && (message == null || message.data.isEmpty)) {
+      return RemoteMessage(data: data);
+    }
+  } on PlatformException {
+    debugPrint('기기 시작 알림 읽기 실패');
+  } on MissingPluginException {
+    debugPrint('기기 시작 알림 채널 없음');
+  }
+  return message;
+}
+
+// Only the most recent tap matters while the session is being restored.
+class PendingPushTap {
+  RemoteMessage? _message;
+  bool contains(RemoteMessage message) => identical(_message, message);
+  String? _user;
+  void remember(RemoteMessage message, String? user) {
+    _message = message;
+    _user = user;
+  }
+
+  void clear() {
+    _message = null;
+    _user = null;
+  }
+
+  RemoteMessage? take(String? user, String? generation) {
+    final message = _message;
+    if (message == null || user == null || generation == null) return null;
+    final matches =
+        (_user == null || _user == user) &&
+        pushDestination(message, generation) != null;
+    clear();
+    return matches ? message : null;
+  }
+}
+
 PushSettings pushPreferences(Map<String, dynamic> data) =>
     (comments: data['comments'] != false, replies: data['replies'] != false);
 
@@ -55,6 +106,7 @@ class CommunityPush with WidgetsBindingObserver {
   final navigator = GlobalKey<NavigatorState>();
   final messenger = GlobalKey<ScaffoldMessengerState>();
   final updates = StreamController<String>.broadcast(sync: true);
+  final _waiting = PendingPushTap();
   final _seen = <String>{};
   late final String _install;
   late final SharedPreferences _local;
@@ -87,7 +139,11 @@ class CommunityPush with WidgetsBindingObserver {
         await _fcm.deleteToken();
       }
       if (!await _local.setString(lastEnv, appEnv)) return;
-      if (isProd && !const bool.fromEnvironment('ENABLE_PROD_PUSH')) return;
+      const prodPush = bool.fromEnvironment(
+        'ENABLE_PROD_PUSH',
+        defaultValue: true,
+      );
+      if (isProd && !prodPush) return;
       const key = 'push.install.$appEnv';
       _install = _local.getString(key) ?? const Uuid().v4();
       await _local.setString(key, _install);
@@ -95,9 +151,12 @@ class CommunityPush with WidgetsBindingObserver {
       WidgetsBinding.instance.addObserver(this);
       _db.auth.onAuthStateChange.listen((state) {
         if (state.event == AuthChangeEvent.signedOut) {
+          _waiting.clear();
           _owner = _generation = _leaving = null;
           messenger.currentState?.clearSnackBars();
-        } else if (state.event == AuthChangeEvent.signedIn) {
+        } else if (state.event == AuthChangeEvent.signedIn ||
+            state.event == AuthChangeEvent.initialSession ||
+            state.event == AuthChangeEvent.tokenRefreshed) {
           _leaving = null;
           sync();
         }
@@ -105,7 +164,12 @@ class CommunityPush with WidgetsBindingObserver {
       _fcm.onTokenRefresh.listen((_) => sync(), onError: (_) {});
       FirebaseMessaging.onMessage.listen((m) => _receive(m, false));
       FirebaseMessaging.onMessageOpenedApp.listen(_tap);
-      final initial = await _fcm.getInitialMessage();
+      final initial = await initialPush(
+        _fcm.getInitialMessage,
+        () => const MethodChannel(
+          'yellowtown/push',
+        ).invokeMapMethod<String, String>('initialData'),
+      );
       final registration = sync();
       if (initial != null) await _tap(initial);
       await registration;
@@ -138,6 +202,7 @@ class CommunityPush with WidgetsBindingObserver {
           if (_user != user || _leaving == user) return;
           final effective = pushPreferences(prefs);
           if (!effective.comments && !effective.replies) {
+            _waiting.clear();
             _owner = _generation = null;
             return;
           }
@@ -210,10 +275,12 @@ class CommunityPush with WidgetsBindingObserver {
     if (user != _user || _leaving == user) return;
     _generation = result['generation'] as String?;
     _owner = user;
+    await _openWaiting();
   }
 
   Future<void> detach() async {
     if (!ready || _user == null) return;
+    _waiting.clear();
     _leaving = _user;
     _generation = _owner = null;
     try {
@@ -228,12 +295,32 @@ class CommunityPush with WidgetsBindingObserver {
 
   Future<void> _tap(RemoteMessage message) async {
     if (message.data['generation'] != null) {
+      if (message.data['environment'] != appEnv || _leaving != null) return;
+      _waiting.remember(message, _user);
       await _pending;
+      await _openWaiting();
+      if (_waiting.contains(message) && _user != null) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        if (_waiting.contains(message) && _user != null) {
+          await sync();
+        }
+      }
+      return;
     }
     if (navigator.currentState == null) {
       await WidgetsBinding.instance.endOfFrame;
     }
     _receive(message, true);
+  }
+
+  Future<void> _openWaiting() async {
+    if (_owner == null || _owner != _user) return;
+    if (navigator.currentState == null) {
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (navigator.currentState == null || _owner != _user) return;
+    final message = _waiting.take(_owner, _generation);
+    if (message != null) _receive(message, true);
   }
 
   void _receive(RemoteMessage message, bool tapped) {
