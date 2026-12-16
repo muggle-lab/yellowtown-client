@@ -2,6 +2,7 @@ import 'community/community_push.dart';
 import 'app_env.dart';
 import 'app_sheet.dart';
 import 'dart:async';
+import 'dart:math' as math;
 import 'recruitment_dates.dart';
 
 import 'admission_notice.dart';
@@ -687,6 +688,10 @@ class _MapHomeState extends State<MapHome>
         resizeToAvoidBottomInset: false,
         body: LayoutBuilder(
           builder: (context, bounds) {
+            final insets = MediaQuery.paddingOf(context);
+            final leftMargin = math.max(14.0, insets.left);
+            final rightMargin = math.max(14.0, insets.right);
+            final buttonMargin = math.max(leftMargin, rightMargin);
             final origin = isPublic
                 ? Offset(11, bounds.maxHeight * .07)
                 : Offset.zero;
@@ -712,9 +717,7 @@ class _MapHomeState extends State<MapHome>
                               logoAlign: NLogoAlign.leftBottom,
                               scaleBarEnable: false,
                               logoMargin: EdgeInsets.only(
-                                left: MediaQuery.paddingOf(
-                                  context,
-                                ).left.clamp(14.0, double.infinity),
+                                left: leftMargin,
                                 bottom: MediaQuery.paddingOf(
                                   context,
                                 ).bottom.clamp(12.0, double.infinity),
@@ -994,46 +997,53 @@ class _MapHomeState extends State<MapHome>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            FloatingActionButton.small(
-                              tooltip: isPublic
-                                  ? '현재 위치에서 조회'
-                                  : '안양천서로 177 예시 위치로 이동',
-                              backgroundColor: colors.surface,
-                              foregroundColor: colors.onSurface,
-                              shape: const CircleBorder(),
-                              onPressed: () {
-                                if (isPublic && widget.useNaverMap) {
-                                  _locateFromMap?.call();
-                                  return;
-                                }
-                                _camera.value = publicMap == null
-                                    ? Matrix4.identity()
-                                    : Matrix4.translationValues(
-                                        bounds.maxWidth / 2 -
-                                            origin.dx -
-                                            publicMap.anchor.dx * sx,
-                                        bounds.maxHeight / 2 -
-                                            origin.dy -
-                                            publicMap.anchor.dy * sy,
-                                        0,
-                                      );
-                              },
-                              child: const Icon(Icons.my_location_rounded),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: StoriesEntryCard(
-                                  key: const Key('open-neighborhood-stories'),
-                                  onOpen: () => _openStories(),
-                                  onAsk: _openStories,
+                        // 버튼만 좌우 여백을 맞추고 지도 로고와 축척은 그대로 둔다.
+                        Padding(
+                          padding: EdgeInsets.only(
+                            left: buttonMargin - leftMargin,
+                            right: buttonMargin - rightMargin,
+                          ),
+                          child: Row(
+                            children: [
+                              FloatingActionButton.small(
+                                tooltip: isPublic
+                                    ? '현재 위치에서 조회'
+                                    : '안양천서로 177 예시 위치로 이동',
+                                backgroundColor: colors.surface,
+                                foregroundColor: colors.onSurface,
+                                shape: const CircleBorder(),
+                                onPressed: () {
+                                  if (isPublic && widget.useNaverMap) {
+                                    _locateFromMap?.call();
+                                    return;
+                                  }
+                                  _camera.value = publicMap == null
+                                      ? Matrix4.identity()
+                                      : Matrix4.translationValues(
+                                          bounds.maxWidth / 2 -
+                                              origin.dx -
+                                              publicMap.anchor.dx * sx,
+                                          bounds.maxHeight / 2 -
+                                              origin.dy -
+                                              publicMap.anchor.dy * sy,
+                                          0,
+                                        );
+                                },
+                                child: const Icon(Icons.my_location_rounded),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: StoriesEntryCard(
+                                    key: const Key('open-neighborhood-stories'),
+                                    onOpen: () => _openStories(),
+                                    onAsk: _openStories,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 10),
                         if (isPublic && widget.useNaverMap)

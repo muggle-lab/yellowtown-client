@@ -424,7 +424,6 @@ void main() {
   ) async {
     tester.view.physicalSize = const Size(2622, 1206);
     tester.view.devicePixelRatio = 3;
-    tester.view.padding = const FakeViewPadding(right: 180, bottom: 63);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       YellowTown(
@@ -438,13 +437,20 @@ void main() {
     );
     await tester.pumpAndSettle();
     final screen = tester.getSize(find.byType(Scaffold).first);
-    final location = tester.getRect(
-      find.widgetWithIcon(FloatingActionButton, Icons.my_location_rounded),
+    final location = find.widgetWithIcon(
+      FloatingActionButton,
+      Icons.my_location_rounded,
     );
-    final stories = tester.getRect(
-      find.byKey(const Key('open-neighborhood-stories')),
-    );
-    expect(screen.width - stories.right, location.left);
+    final stories = find.byKey(const Key('open-neighborhood-stories'));
+    for (final padding in const [
+      FakeViewPadding(right: 180, bottom: 63),
+      FakeViewPadding(left: 180, bottom: 63),
+    ]) {
+      tester.view.padding = padding;
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(location).dx, 60);
+      expect(screen.width - tester.getTopRight(stories).dx, 60);
+    }
   });
 
   testWidgets('Android 로그인 화면에는 애플 로그인이 없다', (tester) async {
