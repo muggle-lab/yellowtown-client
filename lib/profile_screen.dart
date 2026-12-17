@@ -1,3 +1,4 @@
+import 'profile_chevron.dart';
 import 'community/community_push.dart';
 import 'community/community_data.dart';
 import 'community/community_widgets.dart';
@@ -226,10 +227,7 @@ class _MyReviewsState extends State<_MyReviews> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    semanticLabel: '프로필 수정',
-                  ),
+                  trailing: profileChevron(context, semanticLabel: '프로필 수정'),
                   onTap: () => showProfileSheet(context, widget.user),
                 ),
               ),
@@ -351,7 +349,7 @@ class _MyReviewsState extends State<_MyReviews> {
                   '${date.month.toString().padLeft(2, "0")}. ${date.day.toString().padLeft(2, "0")}.',
                   style: TextStyle(color: muted),
                 ),
-                Icon(Icons.chevron_right, size: 20, color: muted),
+                profileChevron(context),
               ],
             ),
             if (review.rating != null) ...[
@@ -450,7 +448,7 @@ class _MyPostsState extends State<_MyPosts> {
     subtitle: Text(
       '${post.dong} · ${timeAgo(post.createdAt)} · 댓글 ${post.comments}',
     ),
-    trailing: const Icon(Icons.chevron_right),
+    trailing: profileChevron(context),
     onTap: () => open(post),
   );
 
@@ -617,7 +615,7 @@ class _FavoriteSchoolRow extends StatelessWidget {
       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
     ),
     subtitle: Text('${school.operator} · ${school.fullAddress}'),
-    trailing: const Icon(Icons.chevron_right),
+    trailing: profileChevron(context),
     onTap: onTap,
   );
 }

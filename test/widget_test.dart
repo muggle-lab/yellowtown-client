@@ -768,17 +768,32 @@ void main() {
     await tester.tap(find.byTooltip('계정 관리'));
     await tester.pumpAndSettle();
     final rows = tester.widgetList<ListTile>(find.byType(ListTile));
-    expect(rows.map((row) => (row.title as Text).data), [
-      '로그인정보',
+    final login = find.text('로그인 정보');
+    final email = find.text('qa@example.test');
+    final center = tester.getCenter(find.byWidget(rows.first)).dy;
+    final textCenter =
+        (tester.getTopLeft(login).dy + tester.getBottomLeft(email).dy) / 2;
+    expect(textCenter, closeTo(center, 0.5));
+    expect(
+      tester.getCenter(find.byWidget(rows.first.leading!)).dy,
+      closeTo(center, 0.5),
+    );
+    expect(rows.skip(1).map((row) => (row.title as Text).data), [
       '차단한 사용자',
-      '앱버전',
-      '로그아웃',
+      '앱 버전',
     ]);
-    expect(find.text('1.2.3'), findsOneWidget);
+    expect(find.text('qa@example.test'), findsOneWidget);
+    expect(find.text('활동 설정'), findsOneWidget);
+    expect(find.text('앱 정보'), findsOneWidget);
+    final version = tester.widget<Text>(find.text('1.2.3'));
+    expect(version.style?.fontSize, 15);
+    expect(version.style?.fontWeight, FontWeight.w500);
+    expect(version.style?.color, const Color(0xff657183));
+    expect((rows.elementAt(1).trailing as Icon).color, const Color(0xff97a1ad));
     for (final action in ['회원탈퇴', '로그아웃']) {
       await tester.tap(find.text(action));
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(BottomSheet, '${action}할까요?'), findsOneWidget);
+      expect(find.widgetWithText(BottomSheet, '$action할까요?'), findsOneWidget);
       final dismiss = find.widgetWithText(FilledButton, '괜찮아요');
       expect(
         tester.getSize(dismiss),

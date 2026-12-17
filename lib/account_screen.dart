@@ -1,3 +1,4 @@
+import 'profile_chevron.dart';
 import 'community/community_push.dart';
 import 'notification_settings_screen.dart';
 import 'blocked_users_screen.dart';
@@ -83,6 +84,17 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    final background = dark
+        ? colors.surfaceContainerLow
+        : const Color(0xfff3f5f8);
+    final muted = dark ? colors.onSurfaceVariant : const Color(0xff677384);
+    final detailStyle = Theme.of(context).textTheme.bodyMedium!.copyWith(
+      color: muted,
+      fontSize: 14,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -0.45,
+    );
     final user = Supabase.instance.client.auth.currentUser;
     final provider = user?.appMetadata['provider'];
     final method = switch (provider) {
@@ -91,15 +103,39 @@ class _AccountScreenState extends State<AccountScreen> {
       'email' => '이메일',
       _ => provider?.toString(),
     };
+    final email = user?.email;
+    final kakao = provider == 'kakao';
+    Widget card(List<Widget> children) => Material(
+      color: colors.surface,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: children),
+    );
+
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(4, 26, 4, 10),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+          color: muted,
+        ),
+      ),
+    );
+
+    final arrow = profileChevron(context);
     return Scaffold(
-      backgroundColor: colors.surfaceContainerLow,
+      backgroundColor: background,
       appBar: AppBar(
         title: const Text(
           '계정 관리',
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+          style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
         ),
         centerTitle: false,
-        backgroundColor: colors.surfaceContainerLow,
+        titleSpacing: 0,
+        leading: const BackButton(),
+        backgroundColor: background,
         scrolledUnderElevation: 0,
       ),
       bottomNavigationBar: SafeArea(
@@ -108,8 +144,8 @@ class _AccountScreenState extends State<AccountScreen> {
           heightFactor: 1,
           child: TextButton(
             style: TextButton.styleFrom(
-              foregroundColor: colors.onSurface,
-              textStyle: Theme.of(context).textTheme.bodySmall,
+              foregroundColor: muted,
+              textStyle: detailStyle,
               minimumSize: const Size(64, 48),
             ),
             onPressed: busy || user == null ? null : () => leave(delete: true),
@@ -118,80 +154,140 @@ class _AccountScreenState extends State<AccountScreen> {
         ),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Material(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(17),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  ListTile(
-                    title: const Text('로그인정보'),
-                    subtitle: Text(
-                      [
-                        if (method != null) method,
-                        if (user?.email?.isNotEmpty == true) user!.email!,
-                      ].join(' · '),
+        child: ListTileTheme(
+          data: ListTileThemeData(
+            minTileHeight: 65,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+            horizontalTitleGap: 13,
+            minLeadingWidth: 0,
+            iconColor: colors.onSurface,
+            titleTextStyle: TextStyle(
+              fontFamily: Theme.of(context).textTheme.titleMedium?.fontFamily,
+              color: colors.onSurface,
+              fontSize: 17,
+              letterSpacing: -0.45,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          child: ListView(
+            padding: const EdgeInsets.all(19),
+            children: [
+              card([
+                ListTile(
+                  minTileHeight: 88,
+                  titleAlignment: ListTileTitleAlignment.center,
+                  leading: Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: kakao
+                          ? const Color(0xfffee500)
+                          : colors.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: Icon(
+                      switch (provider) {
+                        'kakao' => Icons.chat_bubble_rounded,
+                        'apple' => Icons.apple,
+                        'email' => Icons.mail_outline_rounded,
+                        _ => Icons.person_outline_rounded,
+                      },
+                      color: kakao ? const Color(0xff391b1b) : colors.onSurface,
                     ),
                   ),
-                  const Divider(height: 1),
-                  if (communityPush.ready && user != null) ...[
-                    ListTile(
-                      title: const Text('알림'),
-                      trailing: Transform.translate(
-                        offset: const Offset(8, 0),
-                        child: const Icon(Icons.chevron_right),
+                  title: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        method == null || method.isEmpty
+                            ? '로그인 정보'
+                            : '$method 로그인',
                       ),
-                      onTap: busy
-                          ? null
-                          : () => Navigator.of(context).push<void>(
-                              MaterialPageRoute(
-                                builder: (_) => NotificationSettingsScreen(
-                                  load: communityPush.loadPreferences,
-                                  save: communityPush.save,
-                                ),
-                              ),
-                            ),
-                    ),
-                    const Divider(height: 1),
-                  ],
+                      if (email != null && email.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(email, style: detailStyle),
+                      ],
+                    ],
+                  ),
+                ),
+              ]),
+              heading('활동 설정'),
+              card([
+                if (communityPush.ready && user != null) ...[
                   ListTile(
-                    title: const Text('차단한 사용자'),
-                    // 아이콘 안쪽 여백만큼 옮겨 앱버전 숫자와 오른쪽 끝을 맞춘다.
-                    trailing: Transform.translate(
-                      offset: const Offset(8, 0),
-                      child: const Icon(Icons.chevron_right),
-                    ),
-                    onTap: busy || user == null
+                    leading: const Icon(Icons.notifications_none_rounded),
+                    title: const Text('알림'),
+                    trailing: arrow,
+                    onTap: busy
                         ? null
                         : () => Navigator.of(context).push<void>(
                             MaterialPageRoute(
-                              builder: (_) => const BlockedUsersScreen(),
+                              builder: (_) => NotificationSettingsScreen(
+                                load: communityPush.loadPreferences,
+                                save: communityPush.save,
+                              ),
                             ),
                           ),
                   ),
-                  const Divider(height: 1),
-                  ListTile(
-                    title: const Text('앱버전'),
-                    trailing: FutureBuilder<PackageInfo>(
-                      future: version,
-                      builder: (_, snapshot) =>
-                          Text(snapshot.data?.version ?? '—'),
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    title: const Text('로그아웃'),
-                    onTap: busy || user == null
-                        ? null
-                        : () => leave(delete: false),
+                  Divider(
+                    height: 1,
+                    color: dark
+                        ? colors.outlineVariant
+                        : const Color(0xffeff1f4),
                   ),
                 ],
+                ListTile(
+                  leading: const Icon(Icons.block_rounded),
+                  title: const Text('차단한 사용자'),
+                  trailing: arrow,
+                  onTap: busy || user == null
+                      ? null
+                      : () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => const BlockedUsersScreen(),
+                          ),
+                        ),
+                ),
+              ]),
+              heading('앱 정보'),
+              card([
+                ListTile(
+                  leading: const Icon(Icons.info_outline_rounded),
+                  title: const Text('앱 버전'),
+                  trailing: FutureBuilder<PackageInfo>(
+                    future: version,
+                    builder: (_, snapshot) => Text(
+                      snapshot.data?.version ?? '—',
+                      style: detailStyle.copyWith(
+                        fontSize: 15,
+                        color: dark ? muted : const Color(0xff657183),
+                      ),
+                    ),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 18),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  backgroundColor: colors.surface,
+                  foregroundColor: colors.onSurface,
+                  minimumSize: const Size(0, 55),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  textStyle: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                icon: const Icon(Icons.logout_rounded, size: 22),
+                label: const Text('로그아웃'),
+                onPressed: busy || user == null
+                    ? null
+                    : () => leave(delete: false),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
