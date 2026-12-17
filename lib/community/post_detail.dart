@@ -10,6 +10,30 @@ import '../profile_avatar.dart';
 import 'community_data.dart';
 import 'community_widgets.dart';
 
+// 일반 프로필은 서버에서 이미 모자이크되므로 운영팀만 앱 로고를 사용한다.
+const _teamAuthorId = '936a5706-3f35-4685-9840-9f9e46c7e3df';
+
+class _TeamBadge extends StatelessWidget {
+  const _TeamBadge();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFFEB98),
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: const Text(
+      '운영자',
+      style: TextStyle(
+        color: Color(0xFF614300),
+        fontSize: 11,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+  );
+}
+
 class PostDetailScreen extends StatefulWidget {
   const PostDetailScreen({
     super.key,
@@ -82,6 +106,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
   Future<void> _loadPhotos(List<CommunityComment> comments) async {
     final authors = {_post.authorId, for (final c in comments) c.authorId}
+      ..remove(_teamAuthorId)
       ..remove(widget.api.currentUserId)
       ..removeAll(_photos.keys);
     if (authors.isEmpty) return;
@@ -92,6 +117,12 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   }
 
   Widget _avatar(String authorId, double size) {
+    if (authorId == _teamAuthorId) {
+      return AvatarImage(
+        image: const AssetImage('assets/community-team.png'),
+        size: size,
+      );
+    }
     final user = widget.api.profileUser;
     if (user?.id == authorId) {
       return ProfileAvatar(user: user, size: size, blur: true);
@@ -300,26 +331,37 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     children: [
                       _avatar(_post.authorId, 40),
                       const SizedBox(width: 10),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _post.authorName,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 6,
+                              children: [
+                                Text(
+                                  _post.authorName,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                if (_post.authorId == _teamAuthorId)
+                                  const _TeamBadge(),
+                              ],
                             ),
-                          ),
-                          Row(
-                            children: [
-                              DongBadge(_post.dong),
-                              Text(
-                                ' · ${timeAgo(_post.createdAt)}',
-                                style: muted,
-                              ),
-                            ],
-                          ),
-                        ],
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                DongBadge(_post.dong),
+                                Text(
+                                  ' · ${timeAgo(_post.createdAt)}',
+                                  style: muted,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -627,6 +669,7 @@ class _CommentTile extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                    if (comment.authorId == _teamAuthorId) const _TeamBadge(),
                     DongBadge(comment.dong, fontSize: 12.5),
                     Text(
                       [

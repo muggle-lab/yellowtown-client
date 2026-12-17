@@ -1,3 +1,4 @@
+import 'package:yellow_town/profile_avatar.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'dart:async';
@@ -73,6 +74,41 @@ Future<void> _open(
 }
 
 void main() {
+  for (final isTeam in [true, false]) {
+    testWidgets('같은 운영팀 닉네임이라도 계정 ID로 로고를 구분한다 (운영팀 $isTeam)', (tester) async {
+      final api = _api();
+      final post = CommunityPost(
+        id: 'welcome',
+        communityId: api.demoArea.community.id,
+        topic: '일반',
+        district: null,
+        title: '반가워요',
+        body: '환영합니다',
+        authorId: isTeam ? '936a5706-3f35-4685-9840-9f9e46c7e3df' : 'other',
+        authorName: '노란동네 운영팀',
+        dong: '안양시',
+        createdAt: DateTime.now(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PostDetailScreen(
+            api: api,
+            post: post,
+            ensureWriter: () async => null,
+            signIn: (_) async => true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final avatar = tester.widget<AvatarImage>(find.byType(AvatarImage).first);
+      expect(find.text('운영자'), isTeam ? findsOneWidget : findsNothing);
+      expect(avatar.blur, !isTeam);
+      expect(
+        avatar.image == const AssetImage('assets/community-team.png'),
+        isTeam,
+      );
+    });
+  }
   setUpAll(() => StoriesEntryCard.animateBorder = false);
   testWidgets('지도 공개 설정에 따라 진입 버튼을 표시하고 글쓰기를 유지한다', (tester) async {
     await _open(tester, _api());

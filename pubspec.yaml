@@ -41,6 +41,7 @@ flutter:
     - assets/kindergarten-marker.png
     - assets/review-diary.png
     - assets/loading-icon.png
+    - assets/community-team.png
     - assets/login-house.png
     - assets/neighborhood-map.webp
     - assets/community_map.json
