@@ -161,8 +161,12 @@ void main() {
       '90 사이즈 겨울옷이에요.',
     );
     await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
     await tester.tap(find.byKey(const Key('submit-post')));
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isFalse);
     await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isFalse);
 
     expect(find.text('아기 옷 나눔해요'), findsOneWidget);
     expect(find.byKey(const Key('verify-banner')), findsNothing);

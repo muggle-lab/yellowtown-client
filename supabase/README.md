@@ -45,3 +45,15 @@ select q.*, r.nickname from private.review_slack_queue q
 join public.reviews r on r.id = q.review_id
 where q.sent_at is null order by q.queued_at;
 ```
+
+## 동네 이야기 Slack 알림
+
+[마이그레이션](migrations/20261217000355_community_post_slack.sql) 적용 후 새 글마다 기존 후기 채널로 지역, 주제, 등록 시각(KST), 제목과 본문 앞 500자를 보냅니다. 작성자 정보와 사진은 첨부하지 않습니다. 기존 글과 수정, 댓글은 제외하며 발송 전 삭제된 글은 큐에서 제거합니다.
+
+`yellowtown-community-post-slack` 작업은 매분 최대 20건을 처리하고 총 5회까지 시도합니다. dev에서는 다른 작업처럼 비활성화합니다. 실패 내역은 아래 쿼리로 확인합니다.
+
+```sql
+select post_id, queued_at, attempts, last_error
+from private.community_post_slack_queue
+where sent_at is null and attempts > 0 order by queued_at;
+```

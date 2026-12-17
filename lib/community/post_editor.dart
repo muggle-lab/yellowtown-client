@@ -89,6 +89,7 @@ class _PostEditorState extends State<PostEditor> {
 
   Future<void> _submit() async {
     if (_saving || !_ready) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       _saving = true;
       _error = null;
