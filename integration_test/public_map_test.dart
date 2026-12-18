@@ -25,7 +25,7 @@ void main() {
     await tester.tap(find.text('학부모 후기'));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
-    await tester.tap(find.text('후기 등록하기'));
+    await tester.tap(find.textContaining('후기 작성하기'));
     await tester.pumpAndSettle();
     if (Supabase.instance.client.auth.currentSession == null) {
       expect(find.text('카카오 로그인'), findsOneWidget);
@@ -35,7 +35,7 @@ void main() {
       await tester.tap(find.byTooltip('후기 작성 닫기'));
     }
     await tester.pumpAndSettle();
-    expect(find.text('후기 등록하기'), findsOneWidget);
+    expect(find.textContaining('후기 작성하기'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('예시 지도 보기'), findsNothing);

@@ -31,7 +31,8 @@ void main() {
       final stamp = DateTime.now().microsecondsSinceEpoch;
       final first = 'A의 시뮬레이터 후기 $stamp';
       Future<void> login(String email, String password) async {
-        await tap('후기 등록하기');
+        await tester.tap(find.textContaining('후기 작성하기').last);
+        await tester.pumpAndSettle();
         expect(find.text('카카오 로그인'), findsOneWidget);
         await Supabase.instance.client.auth.signInWithPassword(
           email: email,
@@ -52,7 +53,8 @@ void main() {
       );
       await write(first);
       expect(find.text(first), findsOneWidget);
-      await tap('후기 등록하기');
+      await tester.tap(find.textContaining('후기 작성하기').last);
+      await tester.pumpAndSettle();
       expect(find.text('후기 작성'), findsOneWidget);
       await tester.tap(find.byTooltip('후기 작성 닫기'));
       await tester.pumpAndSettle();

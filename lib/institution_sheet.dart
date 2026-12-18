@@ -39,7 +39,7 @@ String? _regionLabel(Institution institution) {
 
 class _InstitutionSheetState extends State<InstitutionSheet>
     with WidgetsBindingObserver, SeoulDateObserver<InstitutionSheet> {
-  late Future<List<Review>?> _reviews;
+  late Future<List<Review>> _reviews;
   bool _registered = false;
 
   @override
@@ -51,16 +51,8 @@ class _InstitutionSheetState extends State<InstitutionSheet>
   bool get _shared =>
       widget.store is DeviceReviewStore && !widget.institution.isExample;
 
-  Future<List<Review>?> _readReviews() async {
+  Future<List<Review>> _readReviews() async {
     final own = await widget.store.read(widget.institution.id);
-    if (own.isEmpty) {
-      final otherInstitutions = await Future.wait([
-        for (final institution in widget.catalog)
-          if (institution.id != widget.institution.id)
-            widget.store.read(institution.id),
-      ]);
-      if (!otherInstitutions.any((reviews) => reviews.isNotEmpty)) return null;
-    }
     return [...own, ...?sampleReviews[widget.institution.id]];
   }
 
@@ -94,7 +86,7 @@ class _InstitutionSheetState extends State<InstitutionSheet>
   Widget _reviewPanel(Institution institution, ColorScheme colors) {
     return _shared
         ? SharedReviews(institution: institution)
-        : FutureBuilder<List<Review>?>(
+        : FutureBuilder<List<Review>>(
             future: _reviews,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
@@ -114,13 +106,7 @@ class _InstitutionSheetState extends State<InstitutionSheet>
                   ),
                 );
               }
-              final reviews = snapshot.data;
-              if (reviews == null) {
-                return _LockedReviews(
-                  onWrite: _write,
-                  isExample: institution.isExample,
-                );
-              }
+              final reviews = snapshot.requireData;
               if (reviews.isEmpty) return EmptyReviews(onWrite: _write);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -222,8 +208,7 @@ class _InstitutionSheetState extends State<InstitutionSheet>
                               height: 1.2,
                             ),
                           ),
-                          if (_regionLabel(institution)
-                              case final label?) ...[
+                          if (_regionLabel(institution) case final label?) ...[
                             const SizedBox(height: 5),
                             Text(
                               label,
@@ -347,66 +332,6 @@ class _InstitutionSheetState extends State<InstitutionSheet>
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LockedReviews extends StatelessWidget {
-  const _LockedReviews({required this.onWrite, required this.isExample});
-
-  final bool isExample;
-
-  final VoidCallback onWrite;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircleAvatar(
-              radius: 28,
-              backgroundColor: colors.surfaceContainerLow,
-              foregroundColor: colors.onSurfaceVariant,
-              child: const Icon(Icons.lock_outline_rounded, size: 27),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              '첫 후기를 남겨주세요',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              isExample
-                  ? '후기 1건을 등록하면 다른 보호자의 후기를 읽을 수 있어요.'
-                  : '작성한 후기는 이 기기에 유치원별로 저장돼요.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 18),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(160, 48),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 12,
-                ),
-              ),
-              onPressed: onWrite,
-              child: const Text('후기 작성하기'),
-            ),
-          ],
         ),
       ),
     );

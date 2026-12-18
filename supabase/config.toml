@@ -15,3 +15,7 @@ verify_jwt = false
 [functions.community-push]
 # Invoked by cron with a separate shared secret.
 verify_jwt = false
+
+[functions.naver-reviews]
+# Guest search. Validate the publishable key through the public catalog API.
+verify_jwt = false

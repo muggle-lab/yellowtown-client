@@ -2,7 +2,7 @@
 
 Flutter 앱은 muggle-lab 조직의 서울 리전 Supabase 프로젝트 yellowtown을 사용한다. 실제 기관의 회원가입, 로그인과 후기 저장은 앱 기본 실행 경로에서 동작한다. 앱에는 프로젝트 URL과 공개 키만 들어간다. 예시 지도는 별도 기기 저장소를 사용한다.
 
-운영 DB에 적용한 yellowtown_shared_reviews 마이그레이션은 [SQL](migrations/20261130225001_shared_reviews.sql)에 있다. 후기는 `public.kindergartens`의 유치원코드를 참조한다(초기에는 만안구 15곳이었으나 지금은 전국 수집 대상 전체). 계정 소유권과 열람 권한은 PostgreSQL RLS로 검사한다. 본인 후기가 하나 이상 있어야 다른 후기를 볼 수 있다. 본인 후기 수정·삭제와 작성자 차단을 지원한다. 신고용 `review_reports` 테이블은 있지만 현재 앱은 신고를 저장하지 않는다. 이후 변경은 `migrations/`에 있다.
+운영 DB에 적용한 yellowtown_shared_reviews 마이그레이션은 [SQL](migrations/20261130225001_shared_reviews.sql)에 있다. 후기는 `public.kindergartens`의 유치원코드를 참조한다(초기에는 만안구 15곳이었으나 지금은 전국 수집 대상 전체). 계정 소유권과 열람 권한은 PostgreSQL RLS로 검사한다. 비회원도 작성자 ID를 제외한 후기 내용을 읽을 수 있다. 본인 후기 수정·삭제와 작성자 차단을 지원한다. 신고용 `review_reports` 테이블은 있지만 현재 앱은 신고를 저장하지 않는다. 이후 변경은 `migrations/`에 있다.
 
 운영 앱은 Supabase에 직접 접속한다.
 
@@ -57,3 +57,9 @@ select post_id, queued_at, attempts, last_error
 from private.community_post_slack_queue
 where sent_at is null and attempts > 0 order by queued_at;
 ```
+
+## 네이버 블로그·카페 검색
+
+[네이버 클라우드 콘솔](https://guide.ncloud-docs.com/docs/apihub-application)의 Application Services → NAVER API HUB → Application에서 이용 신청 후 노란동네 Application을 등록하고 검색 API의 블로그와 카페를 사용한다. 인증 정보에서 발급한 Client ID와 Client Secret은 대상 프로젝트의 Edge Functions → Secrets에서 각각 `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`으로 저장한다. 앱이나 저장소에 넣지 않는다.
+
+`naver-reviews`를 프로젝트별로 배포한다. 함수는 앱의 공개 키로 유치원 코드를 조회하고 유치원명을 큰따옴표로 감싸 검색한다. 같은 이름이 있으면 시·군을 붙이고 같은 시에 중복이 있으면 구까지 붙인다. 학부모 후기 탭 하단에서 네이버 카페 연관 후기 최대 5건과 전체 보기를 확인한다. 카페 최대 30건과 블로그 최대 5건을 동시에 조회하며 전체 탭에서는 두 출처를 번갈아 표시한다. 카페·블로그 필터와 원문 이동도 확인한다. 검색 결과는 별도 저장하지 않는다. [검색 API 약관](https://www.ncloud.com/support/notice/all/2243)에 따라 결과 화면에는 광고를 넣지 않는다.

@@ -3,12 +3,16 @@ import 'package:flutter/material.dart';
 PreferredSizeWidget profileAppBar(
   BuildContext context,
   String title, {
+  Color? backgroundColor,
+  Color? foregroundColor,
   TextStyle? titleStyle,
   List<Widget>? actions,
 }) {
-  final background = Theme.of(context).colorScheme.surfaceContainerLow;
+  final background =
+      backgroundColor ?? Theme.of(context).colorScheme.surfaceContainerLow;
   final bar = AppBar(
     backgroundColor: background,
+    foregroundColor: foregroundColor,
     elevation: 0,
     scrolledUnderElevation: 0,
     surfaceTintColor: Colors.transparent,

@@ -5,6 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:yellow_town/shared_reviews.dart';
+import 'package:yellow_town/empty_reviews.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -68,6 +69,8 @@ void main() {
   var deletionStatus = 502;
   final mapRequests = <Uri>[];
   final mapRows = <Map<String, dynamic>>[];
+  String? profileSearchCode;
+  var cafeCalls = 0;
   setUpAll(() async {
     StoriesEntryCard.animateBorder = false;
     SharedPreferences.setMockInitialValues({});
@@ -75,10 +78,59 @@ void main() {
       url: 'https://test.supabase.co',
       publishableKey: 'test',
       httpClient: MockClient((request) async {
+        if (request.url.path == '/functions/v1/naver-reviews') {
+          final body = jsonDecode(request.body);
+          if (body['code'] == 'empty' ||
+              body['code'] == profileSearchCode ||
+              (body['code'] == 'blog-only' &&
+                  body['source'] == 'cafearticle')) {
+            return http.Response(
+              '{"items":[]}',
+              200,
+              headers: {'content-type': 'application/json'},
+              request: request,
+            );
+          }
+          expect(body['code'], anyOf('school-a', 'blog-only'));
+          expect(body['source'], anyOf('blog', 'cafearticle'));
+          final blog = body['source'] == 'blog';
+          if (!blog) cafeCalls++;
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'query': '안양시 "테스트 유치원"',
+                'items': [
+                  {
+                    'title': '<b>유치원</b> &amp; 후기',
+                    'description': blog ? '블로그 내용' : '카페 내용',
+                    'link': blog
+                        ? 'https://example.org/blog'
+                        : 'https://example.org/post',
+                    if (blog) 'bloggername': '별맘' else 'cafename': '동네모임',
+                  },
+                  if (!blog)
+                    for (var i = 2; i <= 30; i++)
+                      {
+                        'title': '글 $i',
+                        'description': '내용 $i',
+                        'link': 'https://example.org/$i',
+                        'cafename': '카페 $i',
+                      },
+                ],
+              }),
+            ),
+            200,
+            request: request,
+            headers: {'content-type': 'application/json'},
+          );
+        }
         if (request.url.path == '/rest/v1/community_comment_list') {
-          return http.Response('[]', 200, request: request, headers: {
-            'content-type': 'application/json',
-          });
+          return http.Response(
+            '[]',
+            200,
+            request: request,
+            headers: {'content-type': 'application/json'},
+          );
         }
         if (request.url.path == '/rest/v1/community_feed') {
           expect(request.url.queryParameters['author_id'], 'eq.user-a');
@@ -98,6 +150,23 @@ void main() {
           profileRequests.add(request.url);
           return http.Response.bytes(
             utf8.encode(jsonEncode(profileRows)),
+            200,
+            request: request,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/rest/v1/reviews' ||
+            request.url.path == '/rest/v1/visible_reviews') {
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode([
+                {
+                  'body': '공개된 학부모 후기',
+                  'created_at': '2026-12-01T00:00:00Z',
+                  'rating': 4,
+                },
+              ]),
+            ),
             200,
             request: request,
             headers: {'content-type': 'application/json'},
@@ -171,6 +240,57 @@ void main() {
   const body = Key('review-body');
   const cameraKey = Key('example-map');
 
+  Future<void> waitForSearch(WidgetTester tester, String label) async {
+    for (var i = 0; i < 100 && find.text(label).evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text(label), findsOneWidget);
+    await tester.pumpAndSettle();
+  }
+
+  for (final code in ['empty', 'school-a', 'blog-only']) {
+    testWidgets('학부모 후기 0건 연관 후기 표시 $code', (tester) async {
+      final school = Institution.publicRecord(
+        name: '테스트 유치원',
+        code: code,
+        timing: '20262',
+        hours: '',
+        address: '',
+        position: null,
+        operator: '',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: buildLoadingOverlay(
+            Scaffold(
+              body: EmptyReviews(school: school, onWrite: () {}),
+            ),
+            visible: true,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(TownLoadingIndicator), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await waitForSearch(tester, code == 'empty' ? '네이버에서 직접 검색 ↗' : '전체 보기');
+      expect(find.byType(TownLoadingIndicator), findsNothing);
+      expect(find.text('첫 후기 작성하기'), findsOneWidget);
+      expect(find.text('네이버 블로그 · 별맘'), findsNothing);
+      expect(
+        find.textContaining('네이버 카페 ·'),
+        findsNWidgets(code == 'school-a' ? 5 : 0),
+      );
+      expect(find.text('아직 학부모 후기가 없어요'), findsOneWidget);
+      expect(
+        find.text('전체 보기'),
+        code == 'empty' ? findsNothing : findsOneWidget,
+      );
+    });
+  }
   testWidgets('검색 화면은 입력 전까지 기관 목록을 요청하지 않는다', (tester) async {
     final data = (await tester.runAsync(() => PublicMapData.load(rootBundle)))!;
     final before = mapRequests.length;
@@ -534,9 +654,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('학부모 후기'));
     await tester.pumpAndSettle();
-    expect(find.text('첫 후기를 남겨주세요'), findsOneWidget);
     final otherReview = sampleReviews['sun']!.first.body;
-    expect(find.text(otherReview), findsNothing);
+    expect(find.text(otherReview), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
@@ -544,7 +663,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('학부모 후기'));
     await tester.pumpAndSettle();
-    expect(find.text('첫 후기를 남겨주세요'), findsOneWidget);
+    expect(find.text('아직 학부모 후기가 없어요'), findsOneWidget);
     await tester.tap(find.text('후기 작성하기'));
     await tester.pumpAndSettle();
     final submit = find.widgetWithText(FilledButton, '작성 완료');
@@ -655,7 +774,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(school.fullAddress), findsOneWidget);
   });
-  testWidgets('후기 잠금 화면은 로그인 후 후기 등록을 안내한다', (tester) async {
+  testWidgets('비회원도 후기를 읽고 외부 검색을 할 수 있으며 작성 시 로그인한다', (tester) async {
+    final beforeSearch = cafeCalls;
     final school = Institution.publicRecord(
       name: '테스트 유치원',
       code: 'school-a',
@@ -667,30 +787,80 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: SharedReviews(institution: school)),
+        home: buildLoadingOverlay(
+          Scaffold(body: SharedReviews(institution: school)),
+          visible: true,
+        ),
       ),
     );
-    final login = find.text('로그인하기');
-    expect(find.text('로그인하고 후기를 한 건 남기면'), findsOneWidget);
-    final register = find.text('후기 등록하기');
-    expect(find.byType(TextField), findsNothing);
-    await tester.tap(login);
+    await waitForSearch(tester, '전체 보기');
+    expect(find.byType(TownLoadingIndicator), findsNothing);
+    expect(find.text('공개된 학부모 후기'), findsOneWidget);
+    expect(find.byTooltip('후기 더보기'), findsNothing);
+    expect(
+      tester.getTopLeft(find.text('연관 후기')).dy,
+      greaterThan(tester.getTopLeft(find.text('공개된 학부모 후기')).dy),
+    );
+    expect(find.text('네이버 카페 · 동네모임'), findsOneWidget);
+    expect(find.text('네이버 블로그 · 별맘'), findsNothing);
+    expect(find.textContaining('네이버 카페 ·'), findsNWidgets(5));
+    expect(find.text('글 5'), findsOneWidget);
+    expect(find.text('글 6'), findsNothing);
+    await tester.tap(find.text('전체 보기'));
+    await tester.pumpAndSettle();
+    void expectWhiteBar() {
+      final material = find
+          .descendant(of: find.byType(AppBar), matching: find.byType(Material))
+          .first;
+      final bar = tester.widget<Material>(material);
+      expect(bar.color, Colors.white);
+      expect(bar.elevation, 0);
+      expect(bar.surfaceTintColor, Colors.transparent);
+    }
+
+    expectWhiteBar();
+    expect(find.text('유치원 & 후기'), findsNWidgets(2));
+    await tester.tap(find.text('블로그'));
+    await tester.pumpAndSettle();
+    expect(find.text('네이버 블로그 · 별맘'), findsOneWidget);
+    expect(find.text('네이버 카페 · 동네모임'), findsNothing);
+    await tester.tap(find.text('카페'));
+    await tester.pumpAndSettle();
+    expect(find.text('네이버 블로그 · 별맘'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('글 30'),
+      350,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    expectWhiteBar();
+    final barBottom = tester.getBottomLeft(find.byType(AppBar)).dy;
+    for (final label in ['전체', '카페', '블로그']) {
+      final chip = find.widgetWithText(ChoiceChip, label);
+      expect(tester.getTopLeft(chip).dy, closeTo(barBottom, 1));
+      expect(chip.hitTestable(), findsOneWidget);
+    }
+    await tester.tap(find.text('블로그'));
+    await tester.pumpAndSettle();
+    expect(find.text('네이버 블로그 · 별맘'), findsOneWidget);
+    expect(cafeCalls - beforeSearch, 1);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    final register = find.text('후기 작성하기');
+    await tester.tap(register);
     await tester.pumpAndSettle();
     expect(find.text('카카오 로그인'), findsOneWidget);
     await tester.tap(find.byType(CloseButton));
     await tester.pumpAndSettle();
-    expect(login, findsOneWidget);
-    expect(find.text('후기 작성'), findsNothing);
-    await tester.tap(login);
+    expect(find.text('공개된 학부모 후기'), findsOneWidget);
+    await tester.tap(register);
     await tester.pumpAndSettle();
     await Supabase.instance.client.auth.signInWithPassword(
       email: 'qa@example.test',
       password: 'fixture',
     );
     await tester.pumpAndSettle();
-    expect(find.text('내 후기 한 건으로'), findsOneWidget);
-    await tester.tap(register);
-    await tester.pumpAndSettle();
+
     expect(find.text('후기 작성'), findsOneWidget);
     expect(find.text('카카오 로그인'), findsNothing);
   });
@@ -701,6 +871,7 @@ void main() {
     );
     final data = (await tester.runAsync(() => PublicMapData.load(rootBundle)))!;
     final school = data.institutions.first;
+    profileSearchCode = school.id.substring('kindergarten:'.length);
     for (final body in ['첫 번째 후기', '두 번째 후기']) {
       profileRows.add({
         'body': body,
@@ -730,7 +901,7 @@ void main() {
     expect(profileRequests.single.queryParameters['author_id'], 'eq.user-a');
     expect(find.text('첫 번째 후기'), findsOneWidget);
     await tester.tap(find.text('두 번째 후기'));
-    await tester.pumpAndSettle();
+    await waitForSearch(tester, '네이버에서 직접 검색 ↗');
     expect(find.text(school.name).hitTestable(), findsOneWidget);
     expect(
       DefaultTabController.of(tester.element(find.text('학부모 후기'))).index,
