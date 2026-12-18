@@ -39,3 +39,45 @@ PreferredSizeWidget profileAppBar(
     ),
   );
 }
+
+class ProfileSettingsButton extends StatelessWidget {
+  const ProfileSettingsButton({
+    super.key,
+    required this.tooltip,
+    required this.onPressed,
+  });
+  final String tooltip;
+  final VoidCallback onPressed;
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(right: 11),
+      child: IconButton(
+        tooltip: tooltip,
+        padding: const EdgeInsets.all(5),
+        icon: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: colors.surface,
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x1414273c),
+                blurRadius: 4,
+                offset: Offset(0, 1),
+              ),
+            ],
+          ),
+          child: Icon(
+            Icons.settings_outlined,
+            size: 22,
+            color: colors.onSurface,
+          ),
+        ),
+        onPressed: onPressed,
+      ),
+    );
+  }
+}

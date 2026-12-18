@@ -6,6 +6,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'town_loading_indicator.dart';
 
+Color noticeSurface(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? const Color(0xff403722)
+    : const Color(0xfffff8dc);
+
 class AdmissionNotice extends StatefulWidget {
   const AdmissionNotice({super.key});
   @override
@@ -61,7 +66,7 @@ class _AdmissionNoticeState extends State<AdmissionNotice> {
     final ink = dark ? const Color(0xfffff4ca) : const Color(0xff302e2b);
     final accent = dark ? const Color(0xffffde87) : const Color(0xff775516);
     return Material(
-      color: dark ? const Color(0xff403722) : const Color(0xfffff8dc),
+      color: noticeSurface(context),
       elevation: 3,
       shadowColor: Colors.black26,
       borderRadius: BorderRadius.circular(16),
@@ -70,48 +75,38 @@ class _AdmissionNoticeState extends State<AdmissionNotice> {
         onTap: () => Navigator.of(context).push<void>(
           MaterialPageRoute(builder: (_) => _NoticeDetail(row: row)),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: const Color(0xffffdf6b),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.campaign_outlined,
-                  size: 23,
-                  color: Color(0xff624609),
-                ),
+              Row(
+                children: [
+                  Icon(Icons.campaign_outlined, size: 16, color: accent),
+                  const SizedBox(width: 4),
+                  Text(
+                    '공지',
+                    style: TextStyle(
+                      color: accent,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '공지',
-                      style: TextStyle(
-                        color: accent,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      row['title'] as String,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: ink,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 2),
+              Text(
+                row['title'] as String,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: -.35,
                 ),
               ),
             ],

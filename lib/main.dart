@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'recruitment_dates.dart';
 
 import 'admission_notice.dart';
+import 'community/inbox.dart';
 import 'profile_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +26,7 @@ import 'public_map.dart';
 import 'map_auth.dart';
 import 'login_screen.dart';
 import 'location_permission_screen.dart';
+import 'notification_permission_screen.dart';
 import 'profile_screen.dart';
 import 'splash.dart';
 import 'town_loading_indicator.dart';
@@ -158,12 +160,15 @@ class YellowTown extends StatelessWidget {
 }
 
 class MapHome extends StatefulWidget {
+  final PushOnboarding? pushOnboarding;
+
   const MapHome({
     super.key,
     required this.store,
     this.publicMap,
     required this.useNaverMap,
     required this.community,
+    this.pushOnboarding,
   });
 
   final ReviewStore store;
@@ -234,10 +239,10 @@ class _MapHomeState extends State<MapHome>
   int _activation = 0;
   VoidCallback? _locateFromMap;
 
-  Future<bool> _showPermissionScreen() async {
+  Future<bool> _showPermissionScreen({bool initial = false}) async {
     final route = MaterialPageRoute<bool>(
       fullscreenDialog: true,
-      builder: (_) => const LocationPermissionScreen(),
+      builder: (_) => LocationPermissionScreen(continueOnDenial: initial),
     );
     _permissionRoute = route;
     try {
@@ -259,13 +264,14 @@ class _MapHomeState extends State<MapHome>
   }
 
   Future<void> _checkPermissionOnResume(int activation) async {
+    final route = _permissionRoute;
     final granted = await _readPermission();
     if (!mounted ||
+        route != _permissionRoute ||
         activation != _activation ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
     }
-    final route = _permissionRoute;
     if (route != null) {
       if (granted && route.isActive) {
         Navigator.of(context).removeRoute(route, true);
@@ -293,18 +299,42 @@ class _MapHomeState extends State<MapHome>
       .readLocationPermission()
       .timeout(const Duration(seconds: 3), onTimeout: () => false);
 
+  Future<void> _showNotificationIntro() async {
+    final push = widget.pushOnboarding ?? communityPush;
+    try {
+      final show = await push.shouldShowIntro().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => false,
+      );
+      if (!mounted || !show || ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      await hideLoadingWhile(
+        () => Navigator.of(context).push<bool>(
+          MaterialPageRoute(
+            fullscreenDialog: true,
+            builder: (_) => NotificationPermissionScreen(
+              request: push.requestNotifications,
+            ),
+          ),
+        ),
+      );
+      await push.finishIntro();
+    } catch (_) {
+      debugPrint('알림 권한 안내를 건너뜁니다.');
+    }
+  }
+
   Future<void> _resolveInitialTarget() async {
     try {
       var granted = await _readPermission();
       if (!mounted) return;
       if (!granted) {
-        _finishMapLoad?.call();
-        granted = await _showPermissionScreen();
+        granted = await _showPermissionScreen(initial: true);
         if (!mounted) return;
-        if (widget.publicMap != null && !_mapAuthFailed.value) {
-          _finishMapLoad = beginLoading();
-        }
       }
+      await _showNotificationIntro();
+      if (!mounted) return;
       _initialPermissionGranted = granted;
       if (granted && widget.publicMap != null && !_mapAuthFailed.value) {
         final tracker = NDefaultMyLocationTracker();
@@ -446,9 +476,12 @@ class _MapHomeState extends State<MapHome>
     var moved = false;
     try {
       final tracker = NDefaultMyLocationTracker();
-      final permission = await tracker.requestLocationPermission();
+      final granted = Theme.of(context).platform == TargetPlatform.android
+          ? await requestAndroidMapLocation() == MapLocationPermission.granted
+          : await tracker.requestLocationPermission() ==
+                NDefaultMyLocationTrackerPermissionStatus.granted;
       if (!mounted || revision != _revision) return;
-      if (permission == NDefaultMyLocationTrackerPermissionStatus.granted) {
+      if (granted) {
         final position = await tracker.getCurrentPositionOnce().timeout(
           const Duration(seconds: 12),
         );
@@ -909,7 +942,13 @@ class _MapHomeState extends State<MapHome>
                             ],
                           ),
                           const SizedBox(height: 5),
-                          const AdmissionNotice(),
+                          const Row(
+                            children: [
+                              Expanded(child: AdmissionNotice()),
+                              SizedBox(width: 8),
+                              InboxButton(openPost: openPushPost),
+                            ],
+                          ),
                           const SizedBox(height: 5),
                           if (_areaChanged)
                             Center(

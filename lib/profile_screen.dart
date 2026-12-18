@@ -46,14 +46,10 @@ class ProfileScreen extends StatelessWidget {
             '내 프로필',
             actions: [
               if (user != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: IconButton(
-                    tooltip: '계정 관리',
-                    icon: const Icon(Icons.settings_outlined),
-                    onPressed: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(builder: (_) => const AccountScreen()),
-                    ),
+                ProfileSettingsButton(
+                  tooltip: '계정 관리',
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(builder: (_) => const AccountScreen()),
                   ),
                 ),
             ],

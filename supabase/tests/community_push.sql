@@ -12,6 +12,9 @@ create table public.user_blocks(blocker_id uuid,blocked_id uuid);
 create table public.community_posts(id uuid primary key,author_id uuid);
 create table public.community_comments(id uuid primary key, post_id uuid, author_id uuid,parent_id uuid);
 \ir ../migrations/20261214131034_community_push.sql
+alter table community_comments add column nickname text default '이웃', add column body text default '댓글', add column created_at timestamptz default now();
+
+\ir ../migrations/20261217145802_community_inbox.sql
 do $$
 declare
  a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid();
@@ -29,6 +32,21 @@ begin
  insert into community_comments values(gen_random_uuid(),p,a,r,t);
  insert into community_comments values(gen_random_uuid(),p,a,null,null),(gen_random_uuid(),p,b,r,r),(gen_random_uuid(),p,c,r,null);
  assert (select count(*)=3 from private.push_jobs);
+ perform set_config('test.uid',a::text,true);
+ assert public.community_inbox(a)='1'::jsonb;
+ assert public.community_inbox(a,true)->0->>'id'=r::text;
+ assert public.community_inbox(a,false,array[t])='1'::jsonb;
+ assert public.community_inbox(a,false,array[r])='0'::jsonb;
+ perform set_config('test.uid',b::text,true);
+ assert public.community_inbox(b,true)->0->>'id'=t::text;
+ assert public.community_inbox(b)='1'::jsonb;
+ begin
+   perform public.community_inbox(a);
+   raise exception 'wrong account accepted';
+ exception when insufficient_privilege then null; end;
+ perform set_config('test.uid',c::text,true);
+ assert public.community_inbox(c)='1'::jsonb;
+ assert not has_function_privilege('anon','public.community_inbox(uuid,boolean,uuid[])','execute');
  begin
    insert into community_comments values(gen_random_uuid(),p,b,t,r);
    raise exception 'bad target accepted';
@@ -66,4 +84,6 @@ begin
  assert not exists(select from claim_community_push());
  assert not has_function_privilege('authenticated','public.claim_community_push()','execute');
 end $$;
+set local role authenticated;
+select public.community_inbox(current_setting('test.uid')::uuid);
 rollback;

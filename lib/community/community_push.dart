@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../app_env.dart';
+import 'push_banner.dart';
 import 'push_firebase_options.dart';
 
 final communityPush = CommunityPush();
@@ -102,10 +103,68 @@ bool shouldAskForPush({
   required bool enabling,
 }) => !authorized && (enabling || (afterWrite && !asked));
 
-class CommunityPush with WidgetsBindingObserver {
+abstract interface class PushOnboarding {
+  Future<bool> shouldShowIntro();
+  Future<void> requestNotifications();
+  Future<void> finishIntro();
+}
+
+bool needsNotificationIntro(
+  AuthorizationStatus status, {
+  required bool androidRuntimePermission,
+  required bool shown,
+  required bool asked,
+}) =>
+    !shown &&
+    !asked &&
+    (status == AuthorizationStatus.notDetermined ||
+        (androidRuntimePermission && status == AuthorizationStatus.denied));
+
+class CommunityPush with WidgetsBindingObserver implements PushOnboarding {
+  static const _introKey = 'push.introDone.$appEnv';
+  static const _askedKey = 'push.osAsked.$appEnv';
+  final _initialized = Completer<void>();
+
+  @override
+  Future<bool> shouldShowIntro() async {
+    if (!Platform.isIOS && !Platform.isAndroid) return false;
+    await _initialized.future;
+    if (!ready) return false;
+    final status = (await _fcm.getNotificationSettings()).authorizationStatus;
+    // Android 13+ reports denied even before the first permission dialog.
+    final androidRuntime =
+        Platform.isAndroid &&
+        status == AuthorizationStatus.denied &&
+        await const MethodChannel(
+              'yellowtown/settings',
+            ).invokeMethod<bool>('canRequestNotifications') ==
+            true;
+    return needsNotificationIntro(
+      status,
+      androidRuntimePermission: androidRuntime,
+      shown: _local.getBool(_introKey) == true,
+      asked: _local.getBool(_askedKey) == true,
+    );
+  }
+
+  @override
+  Future<void> requestNotifications() async {
+    await _fcm.requestPermission();
+    await _local.setBool(_askedKey, true);
+    // Signed-out users register via the existing sign-in listener later.
+    unawaited(sync());
+  }
+
+  @override
+  Future<void> finishIntro() async {
+    await _local.setBool(_introKey, true);
+  }
+
   final navigator = GlobalKey<NavigatorState>();
   final messenger = GlobalKey<ScaffoldMessengerState>();
+  final inboxChanges = StreamController<void>.broadcast();
   final updates = StreamController<String>.broadcast(sync: true);
+  final _banner = PushBanner();
   final _waiting = PendingPushTap();
   final _seen = <String>{};
   late final String _install;
@@ -148,11 +207,13 @@ class CommunityPush with WidgetsBindingObserver {
       _install = _local.getString(key) ?? const Uuid().v4();
       await _local.setString(key, _install);
       ready = true;
+      _initialized.complete();
       WidgetsBinding.instance.addObserver(this);
       _db.auth.onAuthStateChange.listen((state) {
         if (state.event == AuthChangeEvent.signedOut) {
           _waiting.clear();
           _owner = _generation = _leaving = null;
+          _banner.clear();
           messenger.currentState?.clearSnackBars();
         } else if (state.event == AuthChangeEvent.signedIn ||
             state.event == AuthChangeEvent.initialSession ||
@@ -175,6 +236,8 @@ class CommunityPush with WidgetsBindingObserver {
       await registration;
     } catch (_) {
       debugPrint('동네 이야기 알림 초기화 실패');
+    } finally {
+      if (!_initialized.isCompleted) _initialized.complete();
     }
   }
 
@@ -228,7 +291,7 @@ class CommunityPush with WidgetsBindingObserver {
     final enable = change == null || change.comments || change.replies;
     String? token;
     if (enable) {
-      const key = 'push.osAsked.$appEnv';
+      const key = _askedKey;
       bool allowed(NotificationSettings settings) =>
           settings.authorizationStatus == AuthorizationStatus.authorized ||
           settings.authorizationStatus == AuthorizationStatus.provisional;
@@ -281,6 +344,7 @@ class CommunityPush with WidgetsBindingObserver {
   Future<void> detach() async {
     if (!ready || _user == null) return;
     _waiting.clear();
+    _banner.clear();
     _leaving = _user;
     _generation = _owner = null;
     try {
@@ -323,6 +387,21 @@ class CommunityPush with WidgetsBindingObserver {
     if (message != null) _receive(message, true);
   }
 
+  Future<void> markPushRead(String owner, String comment) async {
+    try {
+      await _db.rpc(
+        'community_inbox',
+        params: {
+          'p_owner': owner,
+          'p_read': [comment],
+        },
+      );
+      inboxChanges.add(null);
+    } catch (_) {
+      debugPrint('푸시 알림 읽음 처리 실패');
+    }
+  }
+
   void _receive(RemoteMessage message, bool tapped) {
     final data = message.data;
     final destination = pushDestination(message, _generation);
@@ -333,12 +412,14 @@ class CommunityPush with WidgetsBindingObserver {
     final event = data['event_id'] ?? message.messageId;
     if (event is String && !_seen.add(event)) return;
     if (_seen.length > 128) _seen.remove(_seen.first);
+    inboxChanges.add(null);
     void open() {
       if (post == null || comment == null) {
         unawaited(_openFeed());
       } else if (owner != null &&
           _user == owner &&
           _generation == data['generation']) {
+        unawaited(markPushRead(owner, comment));
         unawaited(_open(owner, post, comment));
       }
     }
@@ -351,26 +432,16 @@ class CommunityPush with WidgetsBindingObserver {
       updates.add(post);
       return;
     }
-    messenger.currentState?.showSnackBar(
-      SnackBar(
-        content: InkWell(
-          onTap: () {
-            messenger.currentState?.hideCurrentSnackBar();
-            open();
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Text(
-              post == null
-                  ? '동네 이야기 보기'
-                  : data['kind'] == 'comment_reply'
-                  ? '내 댓글에 답글이 달렸어요.'
-                  : '내 글에 새 댓글이 달렸어요.',
-            ),
-          ),
-        ),
-        action: SnackBarAction(label: '보기', onPressed: open),
-      ),
+    final overlay = navigator.currentState?.overlay;
+    if (overlay == null) return;
+    _banner.show(
+      overlay,
+      post == null
+          ? '동네 이야기 보기'
+          : data['kind'] == 'comment_reply'
+          ? '내 댓글에 답글이 달렸어요.'
+          : '내 글에 새 댓글이 달렸어요.',
+      open,
     );
   }
 
