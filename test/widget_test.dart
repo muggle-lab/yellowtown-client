@@ -71,6 +71,7 @@ void main() {
   final mapRows = <Map<String, dynamic>>[];
   String? profileSearchCode;
   var cafeCalls = 0;
+  var eligible = false;
   setUpAll(() async {
     StoriesEntryCard.animateBorder = false;
     SharedPreferences.setMockInitialValues({});
@@ -119,6 +120,14 @@ void main() {
                 ],
               }),
             ),
+            200,
+            request: request,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/rest/v1/rpc/can_read_reviews') {
+          return http.Response(
+            jsonEncode(eligible),
             200,
             request: request,
             headers: {'content-type': 'application/json'},
@@ -774,7 +783,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(school.fullAddress), findsOneWidget);
   });
-  testWidgets('비회원도 후기를 읽고 외부 검색을 할 수 있으며 작성 시 로그인한다', (tester) async {
+  testWidgets('비회원은 연관 후기만 볼 수 있으며 작성 시 로그인한다', (tester) async {
     final beforeSearch = cafeCalls;
     final school = Institution.publicRecord(
       name: '테스트 유치원',
@@ -795,11 +804,11 @@ void main() {
     );
     await waitForSearch(tester, '전체 보기');
     expect(find.byType(TownLoadingIndicator), findsNothing);
-    expect(find.text('공개된 학부모 후기'), findsOneWidget);
+    expect(find.text('공개된 학부모 후기'), findsNothing);
     expect(find.byTooltip('후기 더보기'), findsNothing);
     expect(
       tester.getTopLeft(find.text('연관 후기')).dy,
-      greaterThan(tester.getTopLeft(find.text('공개된 학부모 후기')).dy),
+      greaterThan(tester.getTopLeft(find.text('로그인하고 후기를 한 건 남기면')).dy),
     );
     expect(find.text('네이버 카페 · 동네모임'), findsOneWidget);
     expect(find.text('네이버 블로그 · 별맘'), findsNothing);
@@ -852,7 +861,7 @@ void main() {
     expect(find.text('카카오 로그인'), findsOneWidget);
     await tester.tap(find.byType(CloseButton));
     await tester.pumpAndSettle();
-    expect(find.text('공개된 학부모 후기'), findsOneWidget);
+    expect(find.text('공개된 학부모 후기'), findsNothing);
     await tester.tap(register);
     await tester.pumpAndSettle();
     await Supabase.instance.client.auth.signInWithPassword(
@@ -864,6 +873,44 @@ void main() {
     expect(find.text('후기 작성'), findsOneWidget);
     expect(find.text('카카오 로그인'), findsNothing);
   });
+  for (final hasReview in [false, true]) {
+    testWidgets('로그인 회원의 후기 작성 여부에 따른 열람 및 연관 후기 표시 $hasReview', (
+      tester,
+    ) async {
+      eligible = hasReview;
+      addTearDown(() {
+        eligible = false;
+      });
+      await Supabase.instance.client.auth.signInWithPassword(
+        email: 'qa@example.test',
+        password: 'fixture',
+      );
+      final school = Institution.publicRecord(
+        name: '테스트 유치원',
+        code: 'school-a',
+        timing: '20262',
+        hours: '',
+        address: '',
+        position: null,
+        operator: '',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: SharedReviews(institution: school)),
+        ),
+      );
+      await waitForSearch(tester, '전체 보기');
+      expect(
+        find.text('공개된 학부모 후기'),
+        hasReview ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text('내 후기 한 건으로'),
+        hasReview ? findsNothing : findsOneWidget,
+      );
+      expect(find.text('네이버 카페 · 동네모임'), findsOneWidget);
+    });
+  }
   testWidgets('내 후기에서 지도 영역 밖 유치원의 학부모 후기 탭을 연다', (tester) async {
     await Supabase.instance.client.auth.signInWithPassword(
       email: 'qa@example.test',

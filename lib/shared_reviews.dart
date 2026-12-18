@@ -1,4 +1,5 @@
 import 'app_sheet.dart';
+import 'highlight_message.dart';
 import 'profile_name.dart';
 import 'external_reviews.dart';
 import 'empty_reviews.dart';
@@ -30,18 +31,17 @@ class _SharedReviewsState extends State<SharedReviews>
   @override
   void initState() {
     super.initState();
-    run(load);
+    if (_client.auth.currentSession != null) run(load);
   }
 
   Future<void> load() async {
-    final guest = _client.auth.currentSession == null;
+    if (await _client.rpc('can_read_reviews') != true) {
+      rows = null;
+      return;
+    }
     final items = await _client
-        .from(guest ? 'reviews' : 'visible_reviews')
-        .select(
-          guest
-              ? 'body,created_at,nickname,rating'
-              : 'id,body,author_id,created_at,nickname,rating',
-        )
+        .from('visible_reviews')
+        .select('id,body,author_id,created_at,nickname,rating')
         .eq('kindergarten_code', widget.code)
         .order('created_at', ascending: false);
     rows = items;
@@ -216,8 +216,8 @@ class _SharedReviewsState extends State<SharedReviews>
   Widget build(BuildContext context) {
     super.build(context);
     final user = _client.auth.currentUser;
-    if (busy && rows == null) return const SizedBox.shrink();
-    if (rows?.isEmpty == true && error == null) {
+    if (busy && rows == null && user != null) return const SizedBox.shrink();
+    if (user != null && rows?.isEmpty == true && error == null) {
       return EmptyReviews(onWrite: writeReview, school: widget.institution);
     }
     return Column(
@@ -227,115 +227,122 @@ class _SharedReviewsState extends State<SharedReviews>
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              for (final row in rows ?? [])
-                ReviewTile(
-                  isMine: user != null && row['author_id'] == user.id,
-                  profileUser: user != null && row['author_id'] == user.id
-                      ? _client.auth.currentUser
-                      : null,
-                  showDivider: row != rows!.last,
-                  review: Review(
-                    row['body'],
-                    DateTime.parse(row['created_at']),
-                    author: row['nickname'] as String? ?? '익명 보호자',
-                    rating: row['rating'],
+              if ((user == null || rows == null) && error == null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: HighlightMessage(
+                    highlight: user == null
+                        ? '로그인하고 후기를 한 건 남기면'
+                        : '내 후기 한 건으로',
+                    message: '다른 보호자의 후기를 읽을 수 있어요.',
                   ),
-                  menu: user == null
-                      ? null
-                      : PopupMenuButton<String>(
-                          enabled: !busy,
-                          icon: const Icon(Icons.more_horiz),
-                          tooltip: '후기 더보기',
-                          onSelected: (action) async {
-                            switch (action) {
-                              case '수정':
-                                await writeReview(row);
-                                break;
-                              case '삭제':
-                                await deleteReview(row['id']);
-                                break;
-                              case '작성자 차단':
-                                await blockAuthor(row);
-                                break;
-                              case '신고하기':
-                                final confirmed = await showReviewConfirmation(
-                                  title: '이 후기를 신고할까요?',
-                                  message: '욕설이나 비방, 개인정보가 담긴 후기는 신고 대상이에요.',
-                                  action: '신고하기',
-                                  background: brandYellow,
-                                  foreground: onBrandYellow,
-                                );
-                                if (confirmed != true || !context.mounted) {
-                                  return;
-                                }
-                                await showAppSheet<void>(
-                                  context: context,
-                                  builder: (ctx) => SafeArea(
-                                    child: Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        20,
-                                        0,
-                                        20,
-                                        20,
-                                      ),
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          Text(
-                                            '신고가 완료되었어요',
-                                            style: Theme.of(
-                                              ctx,
-                                            ).textTheme.titleLarge,
-                                          ),
-                                          const SizedBox(height: 8),
-                                          const Text(
-                                            '운영팀이 신고 내용을 검토한 후, 해당 후기를 삭제하거나 그대로 유지할 예정이에요.',
-                                          ),
-                                          const SizedBox(height: 24),
-                                          FilledButton(
-                                            onPressed: () => Navigator.pop(ctx),
-                                            child: const Text('확인'),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                );
-                                break;
-                            }
-                          },
-                          itemBuilder: (_) => row['author_id'] == user.id
-                              ? [
-                                  const PopupMenuItem(
-                                    value: '수정',
-                                    child: Text('수정'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: '삭제',
-                                    child: Text(
-                                      '삭제',
-                                      style: TextStyle(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.error,
-                                      ),
-                                    ),
-                                  ),
-                                ]
-                              : const [
-                                  PopupMenuItem<String>(
-                                    value: '작성자 차단',
-                                    child: Text('작성자 차단'),
-                                  ),
-                                  PopupMenuItem<String>(
-                                    value: '신고하기',
-                                    child: Text('신고하기'),
-                                  ),
-                                ],
-                        ),
                 ),
+              if (user != null)
+                for (final row in rows ?? [])
+                  ReviewTile(
+                    isMine: row['author_id'] == user.id,
+                    profileUser: row['author_id'] == user.id
+                        ? _client.auth.currentUser
+                        : null,
+                    showDivider: row != rows!.last,
+                    review: Review(
+                      row['body'],
+                      DateTime.parse(row['created_at']),
+                      author: row['nickname'] as String? ?? '익명 보호자',
+                      rating: row['rating'],
+                    ),
+                    menu: PopupMenuButton<String>(
+                      enabled: !busy,
+                      icon: const Icon(Icons.more_horiz),
+                      tooltip: '후기 더보기',
+                      onSelected: (action) async {
+                        switch (action) {
+                          case '수정':
+                            await writeReview(row);
+                            break;
+                          case '삭제':
+                            await deleteReview(row['id']);
+                            break;
+                          case '작성자 차단':
+                            await blockAuthor(row);
+                            break;
+                          case '신고하기':
+                            final confirmed = await showReviewConfirmation(
+                              title: '이 후기를 신고할까요?',
+                              message: '욕설이나 비방, 개인정보가 담긴 후기는 신고 대상이에요.',
+                              action: '신고하기',
+                              background: brandYellow,
+                              foreground: onBrandYellow,
+                            );
+                            if (confirmed != true || !context.mounted) {
+                              return;
+                            }
+                            await showAppSheet<void>(
+                              context: context,
+                              builder: (ctx) => SafeArea(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    0,
+                                    20,
+                                    20,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text(
+                                        '신고가 완료되었어요',
+                                        style: Theme.of(
+                                          ctx,
+                                        ).textTheme.titleLarge,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      const Text(
+                                        '운영팀이 신고 내용을 검토한 후, 해당 후기를 삭제하거나 그대로 유지할 예정이에요.',
+                                      ),
+                                      const SizedBox(height: 24),
+                                      FilledButton(
+                                        onPressed: () => Navigator.pop(ctx),
+                                        child: const Text('확인'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                            break;
+                        }
+                      },
+                      itemBuilder: (_) => row['author_id'] == user.id
+                          ? [
+                              const PopupMenuItem(
+                                value: '수정',
+                                child: Text('수정'),
+                              ),
+                              PopupMenuItem(
+                                value: '삭제',
+                                child: Text(
+                                  '삭제',
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                              ),
+                            ]
+                          : const [
+                              PopupMenuItem<String>(
+                                value: '작성자 차단',
+                                child: Text('작성자 차단'),
+                              ),
+                              PopupMenuItem<String>(
+                                value: '신고하기',
+                                child: Text('신고하기'),
+                              ),
+                            ],
+                    ),
+                  ),
               ExternalReviews(widget.institution),
               if (error != null) ...[
                 Text(error!),
