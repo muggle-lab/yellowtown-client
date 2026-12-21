@@ -95,6 +95,10 @@ $F run -d <기기-ID> --dart-define=APP_ENV=prod  # 운영 프로젝트에 연�
 - Android 릴리스 빌드는 `android/key.properties`의 업로드 키로 서명한다. 이 파일은 저장소에 없다. 파일이 없으면 디버그 키로 대체해 빌드한다.
 - 스토어 이미지와 아이콘 시안은 `design/`에 있다.
 
+## 스토어 배포
+
+[배포 및 재개 방법](docs/release.md)을 참고한다. `./release.sh --check`로 연결을 확인하고 `./release.sh`로 Play 내부 테스트와 App Store Connect에 업로드한다.
+
 ## 검증
 
 ```sh
