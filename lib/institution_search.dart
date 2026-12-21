@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'public_map.dart';
 import 'catalog.dart';
+import 'institution_suggestions.dart';
 import 'highlight_message.dart';
 import 'institution_badge.dart';
 import 'town_loading_indicator.dart';
@@ -26,13 +27,6 @@ class InstitutionSearch extends StatefulWidget {
   State<InstitutionSearch> createState() => _InstitutionSearchState();
 }
 
-typedef _Entry = ({
-  String id,
-  String name,
-  String address,
-  InstitutionType type,
-});
-
 class _InstitutionSearchState extends State<InstitutionSearch> {
   static const _historyKey = 'institution-search-history.v1';
 
@@ -40,17 +34,26 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
   late final Future<SharedPreferences> _preferences;
   List<String> _recent = [];
 
-  List<_Entry> _entries = [];
+  List<SearchEntry> _entries = [];
   bool _indexReady = false;
   bool _loading = false;
   bool _failed = false;
+  bool _showAll = false;
+  static const _limit = 6;
+  late final _visible = widget.institutions
+      .map(
+        (i) => widget.databaseMap == null
+            ? i.id
+            : i.id.replaceFirst(RegExp(r'^kindergarten:'), ''),
+      )
+      .toSet();
   bool _opening = false;
 
-  static Future<List<_Entry>>? _cachedIndex;
+  static Future<List<SearchEntry>>? _cachedIndex;
   static DateTime? _indexTime;
 
-  static Future<List<_Entry>> _fetchIndex() async {
-    final entries = <_Entry>[];
+  static Future<List<SearchEntry>> _fetchIndex() async {
+    final entries = <SearchEntry>[];
     String? after;
     while (true) {
       var request = Supabase.instance.client
@@ -61,12 +64,14 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
       final rows = await request.order('code', ascending: true).limit(1000);
       if (rows.isEmpty) break;
       for (final row in rows) {
-        entries.add((
-          id: row['code'] as String,
-          name: row['name'] as String,
-          address: row['address'] as String,
-          type: InstitutionType.kindergarten,
-        ));
+        entries.add(
+          SearchEntry(
+            id: row['code'] as String,
+            name: row['name'] as String,
+            address: row['address'] as String,
+            type: InstitutionType.kindergarten,
+          ),
+        );
       }
       if (rows.length < 1000) break;
       after = entries.last.id;
@@ -88,11 +93,12 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
     final pending = _cachedIndex!;
     try {
       final entries = await pending;
-      if (mounted)
+      if (mounted) {
         setState(() {
           _entries = entries;
           _indexReady = true;
         });
+      }
     } catch (_) {
       if (identical(_cachedIndex, pending)) _cachedIndex = null;
       if (mounted) setState(() => _failed = true);
@@ -101,7 +107,7 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
     }
   }
 
-  Future<void> _select(_Entry entry) async {
+  Future<void> _select(SearchEntry entry) async {
     if (_opening) return;
     final text = _search.text;
     setState(() => _opening = true);
@@ -145,7 +151,12 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
     if (widget.databaseMap == null) {
       _entries = [
         for (final i in widget.institutions)
-          (id: i.id, name: i.name, address: i.fullAddress, type: i.type),
+          SearchEntry(
+            id: i.id,
+            name: i.name,
+            address: i.fullAddress,
+            type: i.type,
+          ),
       ];
     }
   }
@@ -177,12 +188,19 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
     _saveHistory(
       [
         entry,
-        ..._recent.where((value) => _normalize(value) != _normalize(entry)),
+        ..._recent.where((value) => compact(value) != compact(entry)),
       ].take(10).toList(),
     );
   }
 
+  void _submit(String text) {
+    FocusScope.of(context).unfocus();
+    setState(() => _showAll = true);
+    _remember(text);
+  }
+
   void _queryChanged(String text) {
+    _showAll = false;
     if (widget.databaseMap != null &&
         text.trim().isNotEmpty &&
         !_indexReady &&
@@ -202,9 +220,6 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
     _queryChanged(text);
   }
 
-  String _normalize(String value) =>
-      value.toLowerCase().replaceAll(RegExp(r'\s+'), '');
-
   @override
   void dispose() {
     _search.dispose();
@@ -215,16 +230,27 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final query = _normalize(_search.text);
-    final results = [
-      for (final institution in _entries)
-        if ((widget.databaseMap == null &&
-                _normalize(widget.region).contains(query)) ||
-            _normalize(
-              '${institution.name} ${institution.address} ${institution.type.label}',
-            ).contains(query))
-          institution,
-    ];
+    final query = compact(_search.text);
+    final matcher = InstitutionQuery(_search.text);
+    final results = matcher.search(_entries, _visible);
+    final limited = !_showAll && results.length > _limit;
+    Text highlighted(String value, {TextStyle? style}) => Text.rich(
+      TextSpan(
+        children: [
+          for (final part in matcher.fragments(value))
+            TextSpan(
+              text: part.text,
+              style: part.matched
+                  ? const TextStyle(
+                      backgroundColor: brandYellow,
+                      color: onBrandYellow,
+                    )
+                  : null,
+            ),
+        ],
+      ),
+      style: style,
+    );
     final dark = theme.brightness == Brightness.dark;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -248,7 +274,7 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                   autofocus: true,
                   textInputAction: TextInputAction.search,
                   onChanged: _queryChanged,
-                  onSubmitted: _remember,
+                  onSubmitted: _submit,
                   decoration: InputDecoration(
                     filled: true,
                     fillColor: colors.surfaceContainerHigh,
@@ -374,9 +400,15 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                         keyboardDismissBehavior:
                             ScrollViewKeyboardDismissBehavior.onDrag,
-                        itemCount: results.length,
+                        itemCount: limited ? _limit + 1 : results.length,
                         separatorBuilder: (_, _) => const Divider(height: 1),
                         itemBuilder: (context, index) {
+                          if (limited && index == _limit) {
+                            return TextButton(
+                              onPressed: () => _submit(_search.text),
+                              child: Text('검색 결과 전체 보기 (${results.length})'),
+                            );
+                          }
                           final institution = results[index];
                           return ListTile(
                             key: ValueKey('result-${institution.id}'),
@@ -388,13 +420,13 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                               institution.type,
                               size: 36,
                             ),
-                            title: Text(
+                            title: highlighted(
                               institution.name,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            subtitle: Text(
+                            subtitle: highlighted(
                               '${institution.address}\n${institution.type.label}',
                             ),
                             trailing: const Icon(
