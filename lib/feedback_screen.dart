@@ -96,83 +96,90 @@ class _FeedbackScreenState extends State<_FeedbackScreen> {
           child: SafeArea(
             child: AbsorbPointer(
               absorbing: sending,
-              child: CustomScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                    sliver: SliverList.list(
-                      children: [
-                        Image.asset(
-                          'assets/inbox-mailbox.png',
-                          height: 88,
-                          fit: BoxFit.contain,
-                          excludeFromSemantics: true,
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          '부모님의 이야기를 들려주세요',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 23,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '보내주신 의견은 운영자가 꼼꼼히 읽을게요.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 15,
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: colors.surface,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: dark
-                                  ? colors.outlineVariant
-                                  : const Color(0xffede6d1),
-                            ),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x10a17715),
-                                blurRadius: 18,
-                                offset: Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: CustomScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      slivers: [
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                          sliver: SliverList.list(
                             children: [
+                              Image.asset(
+                                'assets/inbox-mailbox.png',
+                                height: 88,
+                                fit: BoxFit.contain,
+                                excludeFromSemantics: true,
+                              ),
+                              const SizedBox(height: 12),
                               const Text(
-                                '노란동네 운영자에게',
+                                '부모님의 이야기를 들려주세요',
+                                textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 16,
+                                  fontSize: 23,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              const SizedBox(height: 14),
-                              TextField(
-                                controller: body,
-                                minLines: 7,
-                                maxLines: 7,
-                                maxLength: 1000,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  height: 1.5,
+                              const SizedBox(height: 8),
+                              Text(
+                                '보내주신 의견은 운영자가 꼼꼼히 읽을게요.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  color: colors.onSurfaceVariant,
                                 ),
-                                decoration: const InputDecoration(
-                                  hintText: '불편했던 점이나 바라는 기능을 자유롭게 적어주세요.',
-                                  hintMaxLines: 3,
-                                  border: InputBorder.none,
-                                  contentPadding: EdgeInsets.zero,
-                                  isDense: true,
+                              ),
+                              const SizedBox(height: 20),
+                              Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: colors.surface,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: dark
+                                        ? colors.outlineVariant
+                                        : const Color(0xffede6d1),
+                                  ),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0x10a17715),
+                                      blurRadius: 18,
+                                      offset: Offset(0, 6),
+                                    ),
+                                  ],
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      '노란동네 운영자에게',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    TextField(
+                                      controller: body,
+                                      minLines: 7,
+                                      maxLines: 7,
+                                      maxLength: 1000,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        height: 1.5,
+                                      ),
+                                      decoration: const InputDecoration(
+                                        hintText:
+                                            '불편했던 점이나 바라는 기능을 자유롭게 적어주세요.',
+                                        hintMaxLines: 3,
+                                        border: InputBorder.none,
+                                        contentPadding: EdgeInsets.zero,
+                                        isDense: true,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -181,41 +188,38 @@ class _FeedbackScreenState extends State<_FeedbackScreen> {
                       ],
                     ),
                   ),
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.lock_outline,
-                                size: 16,
-                                color: colors.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(
-                                  '운영자에게만 전달돼요.',
-                                  style: TextStyle(
-                                    color: colors.onSurfaceVariant,
-                                    fontSize: 14,
-                                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.lock_outline,
+                              size: 16,
+                              color: colors.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                '운영자에게만 전달돼요.',
+                                style: TextStyle(
+                                  color: colors.onSurfaceVariant,
+                                  fontSize: 14,
                                 ),
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          FilledButton(
-                            style: feedbackButtonStyle,
-                            onPressed: sending ? null : send,
-                            child: Text(sending ? '보내는 중…' : '의견 보내기'),
-                          ),
-                        ],
-                      ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          style: feedbackButtonStyle,
+                          onPressed: sending ? null : send,
+                          child: Text(sending ? '보내는 중…' : '의견 보내기'),
+                        ),
+                      ],
                     ),
                   ),
                 ],

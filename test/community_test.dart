@@ -286,6 +286,55 @@ void main() {
     expect(saved.replyToCommentId, before[1].id);
   });
 
+  testWidgets('키보드 위에 마지막 댓글 또는 선택한 답글 대상을 표시한다', (tester) async {
+    final api = _api();
+    final post = (await api.posts(api.demoArea.community)).first;
+    final author = await api.verify(api.demoArea);
+    for (var i = 0; i < 24; i++) {
+      await api.addComment(post, author: author, body: '댓글 번호 $i');
+    }
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PostDetailScreen(
+          api: api,
+          post: post,
+          verified: author,
+          ensureWriter: () async => author,
+          signIn: (_) async => true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final input = find.byKey(const Key('comment-input'));
+    await tester.tap(input);
+    addTearDown(tester.view.resetViewInsets);
+    for (final height in [120.0, 260.0]) {
+      tester.view.viewInsets = FakeViewPadding(
+        bottom: height * tester.view.devicePixelRatio,
+      );
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('댓글 번호 23').hitTestable(), findsOneWidget);
+    tester.widget<TextField>(input).focusNode!.unfocus();
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+
+    final actions = find.text('답글 달기').hitTestable();
+    for (final index in [22, 21]) {
+      await tester.tap(actions.at(actions.evaluate().length - 2));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = FakeViewPadding(
+        bottom: 300 * tester.view.devicePixelRatio,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+      expect(find.text('댓글 번호 $index').hitTestable(), findsOneWidget);
+      expect(find.text('댓글 번호 ${index + 1}').hitTestable(), findsNothing);
+      final bottom = tester.getBottomLeft(find.byType(ListView)).dy;
+      expect(tester.getBottomLeft(actions.last).dy, closeTo(bottom - 6, 1));
+    }
+  });
+
   testWidgets('알림으로 연 글은 해당 댓글까지 이동하고 실시간 알림에 새 댓글을 표시한다', (tester) async {
     final api = _api();
     final post = (await api.posts(api.demoArea.community)).first;

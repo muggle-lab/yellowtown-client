@@ -153,7 +153,16 @@ void main() {
     expect(find.textContaining('사진 첨부'), findsNothing);
     expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
     await tester.enterText(find.byType(TextField), '  지도 필터  ');
-    await tester.tap(find.widgetWithText(FilledButton, '의견 보내기'));
+    final submit = find.widgetWithText(FilledButton, '의견 보내기');
+    final initialBottom = tester.getBottomLeft(submit).dy;
+    addTearDown(tester.view.resetViewInsets);
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 280 * tester.view.devicePixelRatio,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(submit).dy, closeTo(initialBottom - 280, 1));
+    await tester.tap(submit);
+    tester.view.resetViewInsets();
     await tester.pumpAndSettle();
     expect(submitted, {'user_id': 'owner', 'category': '기타', 'body': '지도 필터'});
     expect(find.text('소중한 의견 고맙습니다!'), findsOneWidget);

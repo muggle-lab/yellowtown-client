@@ -2,6 +2,7 @@ import 'community_push.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import '../town_loading_indicator.dart';
 
 import '../catalog.dart';
@@ -63,12 +64,51 @@ class PostDetailScreen extends StatefulWidget {
 
 class _PostDetailScreenState extends State<PostDetailScreen> {
   final _target = GlobalKey();
+  final _replyTarget = GlobalKey();
+  final _scroll = ScrollController();
+  double _keyboardHeight = 0;
+
+  GlobalKey? _commentKey(String id) {
+    if (widget.focusCommentId == id) return _target;
+    return _replyTo?.id == id ? _replyTarget : null;
+  }
+
+  void _alignComment() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !_focus.hasFocus ||
+          _author == null ||
+          !_scroll.hasClients) {
+        return;
+      }
+      final reply = _replyTo;
+      if (reply != null) {
+        final tile = _commentKey(reply.id)?.currentContext;
+        if (tile != null) {
+          _scroll.position.ensureVisible(
+            tile.findRenderObject()!,
+            alignment: 1,
+          );
+        }
+        return;
+      }
+      final end = _scroll.position.maxScrollExtent;
+      if (_scroll.offset == end) return;
+      _scroll.jumpTo(end);
+      // A lazy list refines its estimated extent after laying out the last rows.
+      _alignComment();
+    });
+  }
+
   bool _focused = false;
   ModalRoute<dynamic>? _route;
   late final StreamSubscription<String> _updates;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final height = MediaQuery.viewInsetsOf(context).bottom;
+    if (height > _keyboardHeight) _alignComment();
+    _keyboardHeight = height;
     _route = ModalRoute.of(context);
     if (_route != null) ActivePost.routes[_route!] = _post.id;
   }
@@ -139,6 +179,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       if (mounted && _route?.isCurrent == true && id == _post.id) _load();
     });
     _load();
+    _focus.addListener(_alignComment);
     _input.addListener(() => setState(() {}));
   }
 
@@ -147,6 +188,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     _updates.cancel();
     ActivePost.routes.remove(_route);
     _input.dispose();
+    _scroll.dispose();
     _focus.dispose();
     super.dispose();
   }
@@ -181,6 +223,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     if (await _writer() == null || !mounted) return;
     setState(() => _replyTo = replyTo);
     _focus.requestFocus();
+    _alignComment();
   }
 
   Future<void> _send() async {
@@ -501,7 +544,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   ),
                 for (final c in top) ...[
                   _CommentTile(
-                    key: widget.focusCommentId == c.id ? _target : null,
+                    key: _commentKey(c.id),
                     avatar: _avatar(c.authorId, 34),
                     comment: c,
                     byAuthor: c.authorId == _post.authorId,
@@ -509,7 +552,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   ),
                   for (final r in comments!.where((r) => r.parentId == c.id))
                     _CommentTile(
-                      key: widget.focusCommentId == r.id ? _target : null,
+                      key: _commentKey(r.id),
                       avatar: _avatar(r.authorId, 28),
                       comment: r,
                       reply: true,
@@ -529,10 +572,19 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   Widget _content({required List<Widget> children}) {
     const padding = EdgeInsets.only(bottom: 16);
     if (widget.focusCommentId == null) {
-      return ListView(padding: padding, children: children);
+      return ListView(
+        controller: _scroll,
+        // Keep the tapped row mounted as the keyboard shrinks the viewport.
+        scrollCacheExtent: _replyTo == null
+            ? null
+            : ScrollCacheExtent.pixels(MediaQuery.sizeOf(context).height),
+        padding: padding,
+        children: children,
+      );
     }
     // An off-screen target must be laid out before ensureVisible can find it.
     return SingleChildScrollView(
+      controller: _scroll,
       padding: padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
