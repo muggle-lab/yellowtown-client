@@ -12,6 +12,7 @@ import 'package:yellow_town/community/inbox.dart';
 
 void main() {
   final unread = {'a', 'b', 'c'};
+  var ids = ['a', 'b', 'c'];
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
@@ -40,10 +41,11 @@ void main() {
           expect(request.url.path, '/rest/v1/rpc/community_inbox');
           final params = jsonDecode(request.body);
           expect(params['p_owner'], 'owner');
+          expect(params['p_read'] ?? [], isNot(contains('welcome')));
           unread.removeAll(params['p_read'] ?? []);
           result = params['p_list'] == true
               ? [
-                  for (final id in ['a', 'b', 'c'])
+                  for (final id in ids)
                     {
                       'id': id,
                       'post_id': 'post',
@@ -113,7 +115,7 @@ void main() {
     final badge = tester.widget<Badge>(find.byType(Badge));
     expect(badge.backgroundColor, brandYellow);
     expect(badge.textColor, onBrandYellow);
-    expect(find.text('3'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
     expect(tester.getSize(find.byType(InboxIcon)), const Size.square(52));
     for (final type in [AdmissionNotice, InboxIcon]) {
       final material = find
@@ -126,13 +128,19 @@ void main() {
     expect(tester.widget<Text>(find.text('알림함')).style?.fontSize, 26);
     expect(find.byType(ProfileSettingsButton), findsOneWidget);
     expect(find.byTooltip('알림 설정'), findsOneWidget);
+    await tester.tap(find.textContaining('노란동네에 오신'));
+    await tester.pumpAndSettle();
+    expect(opened, isNull);
+    expect(find.textContaining('운영자 글에 댓글'), findsOneWidget);
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('내 댓글에 답글이 달렸어요'));
     await tester.pumpAndSettle();
     expect(opened, 'owner/post/a');
     expect(unread, {'b', 'c'});
     expect(
       find.byWidgetPredicate((w) => w is Opacity && w.opacity == .35),
-      findsOneWidget,
+      findsNWidgets(2),
     );
     await tester.tap(find.text('모두 읽음'));
     await tester.pumpAndSettle();
@@ -140,6 +148,34 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
+  });
+  testWidgets('댓글이 없으면 환영 알림 한 건만 표시하고 모두 읽음 상태를 유지한다', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    ids = [];
+    unread.clear();
+    addTearDown(() {
+      ids = ['a', 'b', 'c'];
+      unread.addAll(ids);
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: InboxButton(openPost: (_, _, _) async {})),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1'), findsOneWidget);
+    await tester.tap(find.byType(InboxIcon));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('노란동네에 오신'), findsOneWidget);
+    await tester.tap(find.text('모두 읽음'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
+    await tester.tap(find.byType(InboxIcon));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('노란동네에 오신'), findsOneWidget);
+    expect(find.text('모두 읽음'), findsNothing);
   });
   testWidgets('세 자리 수는 99+로 표시한다', (tester) async {
     await tester.pumpWidget(

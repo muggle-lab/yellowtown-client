@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../admission_notice.dart';
@@ -10,6 +11,32 @@ import '../notification_settings_screen.dart';
 import '../profile_app_bar.dart';
 import '../town_loading_indicator.dart';
 import 'community_push.dart';
+
+const _welcomeId = 'welcome';
+const _welcomeTitle = '노란동네에 오신 걸 환영해요 💛';
+
+String _readKey(String owner) => 'inbox.welcome.read.$owner';
+
+Future<Map<String, dynamic>> _welcome(
+  String owner, {
+  bool markRead = false,
+}) async {
+  final prefs = await SharedPreferences.getInstance();
+  final key = 'inbox.welcome.created.$owner';
+  final created =
+      prefs.getString(key) ?? DateTime.now().toUtc().toIso8601String();
+  if (!prefs.containsKey(key)) await prefs.setString(key, created);
+  if (markRead && !await prefs.setBool(_readKey(owner), true)) {
+    throw StateError('안내 읽음 저장 실패');
+  }
+  return {
+    'id': _welcomeId,
+    'created_at': created,
+    'unread': prefs.getBool(_readKey(owner)) != true,
+    'nickname': '노란동네 운영자',
+    'body': '지도와 동네 이야기 사용법을 알아보세요. 불편한 점도 편하게 알려주세요!',
+  };
+}
 
 typedef OpenInboxPost =
     Future<void> Function(String owner, String post, String comment);
@@ -76,8 +103,11 @@ class _InboxButtonState extends State<InboxButton> with WidgetsBindingObserver {
       final result = await withoutLoadingOverlay(
         () async => await db.rpc('community_inbox', params: {'p_owner': user}),
       );
+      final welcome = await _welcome(user);
       if (mounted && ticket == request && db.auth.currentUser?.id == user) {
-        setState(() => count = result as int);
+        setState(
+          () => count = (result as int) + (welcome['unread'] == true ? 1 : 0),
+        );
       }
     } catch (_) {
       debugPrint('안 읽은 알림 수 조회 실패');
@@ -192,10 +222,18 @@ class _InboxScreenState extends State<_InboxScreen>
     if (!mounted || !signedIn) return;
     final ticket = ++request;
     try {
+      final welcome = await _welcome(
+        widget.owner,
+        markRead: read.contains(_welcomeId),
+      );
       final data = await withoutLoadingOverlay(
         () async => await db.rpc(
           'community_inbox',
-          params: {'p_owner': widget.owner, 'p_list': true, 'p_read': read},
+          params: {
+            'p_owner': widget.owner,
+            'p_list': true,
+            'p_read': read.where((id) => id != _welcomeId).toList(),
+          },
         ),
       );
       if (!mounted || !signedIn) return;
@@ -204,7 +242,14 @@ class _InboxScreenState extends State<_InboxScreen>
         return;
       }
       setState(() {
-        items = List<Map<String, dynamic>>.from(data as List);
+        final rows = List<Map<String, dynamic>>.from(data as List);
+        final created = DateTime.parse(welcome['created_at'] as String);
+        final index = rows.indexWhere(
+          (row) =>
+              !DateTime.parse(row['created_at'] as String).isAfter(created),
+        );
+        rows.insert(index < 0 ? rows.length : index, welcome);
+        items = rows;
         failed = false;
       });
     } catch (_) {
@@ -224,6 +269,29 @@ class _InboxScreenState extends State<_InboxScreen>
     if (!signedIn) return;
     final id = item['id'] as String;
     if (item['unread'] == true) unawaited(load([id]));
+    if (id == _welcomeId) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: const Text(_welcomeTitle),
+          content: const Text(
+            '지도에서 우리 집 주변 어린이집과 유치원을 눌러 자세한 정보를 살펴보세요. 관심 있는 유치원은 찜해 두면 다시 찾기 쉬워요.\n\n'
+            '동네 이야기에서는 아이와 함께 가기 좋은 곳이나 어린이집, 유치원 정보를 이웃과 자유롭게 나눠보세요.\n\n'
+            '이용하면서 불편했던 점이나 추가됐으면 하는 기능이 있다면 동네 이야기의 운영자 글에 댓글로 남겨주세요!\n\n'
+            '부모님들의 소중한 의견을 담아 더 좋은 노란동네를 만들어갈게요. 💛',
+            style: TextStyle(height: 1.5),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('확인'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     await widget.openPost(widget.owner, item['post_id'] as String, id);
     await load();
   }
@@ -426,7 +494,9 @@ class InboxList extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: Text(
-                                  row['reply'] == true
+                                  row['id'] == _welcomeId
+                                      ? _welcomeTitle
+                                      : row['reply'] == true
                                       ? '내 댓글에 답글이 달렸어요'
                                       : '내 글에 댓글이 달렸어요',
                                   style: sub.copyWith(
