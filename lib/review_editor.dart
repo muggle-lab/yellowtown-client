@@ -1,3 +1,4 @@
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:flutter/material.dart';
 import 'catalog.dart';
 import 'package:flutter/services.dart';
@@ -43,11 +44,13 @@ class _ReviewEditorState extends State<ReviewEditor> {
     try {
       await widget.save(_body.text.trim(), _rating);
       if (mounted) Navigator.pop(context, true);
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = '후기를 저장하지 못했어요. 다시 등록해 주세요.';
+        _error = error is PostgrestException && error.code == 'PT429'
+            ? '후기는 24시간에 5개까지 작성할 수 있어요.'
+            : '후기를 저장하지 못했어요. 다시 등록해 주세요.';
       });
     }
   }

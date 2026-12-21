@@ -48,3 +48,6 @@ app.*.map.json
 
 # Supabase CLI
 supabase/.temp/
+
+# Local operations notes
+/docs/security-operations.md

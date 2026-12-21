@@ -1,3 +1,4 @@
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'community_push.dart';
 import 'dart:async';
 
@@ -245,10 +246,16 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       _focus.unfocus();
       await _load();
       if (mounted) unawaited(communityPush.sync(afterWrite: true));
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('댓글을 남기지 못했어요. 다시 시도해 주세요.')),
+          SnackBar(
+            content: Text(
+              error is PostgrestException && error.code == 'PT429'
+                  ? '댓글은 1분에 10개까지 남길 수 있어요.'
+                  : '댓글을 남기지 못했어요. 다시 시도해 주세요.',
+            ),
+          ),
         );
       }
     } finally {

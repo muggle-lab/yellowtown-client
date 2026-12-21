@@ -1,3 +1,4 @@
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -104,11 +105,13 @@ class _PostEditorState extends State<PostEditor> {
         photos: _photos,
       );
       if (mounted) Navigator.pop(context, post);
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = '글을 올리지 못했어요. 다시 시도해 주세요.';
+        _error = error is PostgrestException && error.code == 'PT429'
+            ? '글은 10분에 5개까지 올릴 수 있어요.'
+            : '글을 올리지 못했어요. 다시 시도해 주세요.';
       });
     }
   }

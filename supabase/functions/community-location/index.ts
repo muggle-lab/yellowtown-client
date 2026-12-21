@@ -1,3 +1,4 @@
+import { checkQuota } from "../_shared/quota.ts";
 // 동네이야기 위치 판정과 동네 인증.
 //
 // POST { action: "lookup" | "verify", lat, lng, replace_district? }
@@ -35,6 +36,7 @@ Deno.serve(async (request) => {
   } catch {
     return json(400, { error: "invalid_json" });
   }
+  if (!input || typeof input !== "object") return json(400, { error: "invalid_json" });
   const { action, lat, lng } = input;
   const replace = input.replace_district;
   if (action !== "lookup" && action !== "verify") return json(400, { error: "invalid_action" });
@@ -62,10 +64,13 @@ Deno.serve(async (request) => {
   }
 
   if (!kakaoKey) return json(503, { error: "geocoder_not_configured" });
+  const limited = await checkQuota(action, userId);
+  if (limited) return limited;
   const geo = await fetch(
     `https://dapi.kakao.com/v2/local/geo/coord2regioncode.json?x=${lng}&y=${lat}`,
-    { headers: { Authorization: "KakaoAK " + kakaoKey } },
-  );
+    { headers: { Authorization: "KakaoAK " + kakaoKey }, signal: AbortSignal.timeout(5000), redirect: "error" },
+  ).catch(() => null);
+  if (!geo) return json(502, { error: "geocoder_failed" });
   if (!geo.ok) {
     console.error("kakao coord2regioncode failed", geo.status);
     return json(502, { error: "geocoder_failed" });

@@ -1,3 +1,4 @@
+import { checkQuota } from "../_shared/quota.ts";
 import { searchQuery } from "./query.ts";
 // Only allow searches for a public catalog entry. Never forward the user's JWT.
 Deno.serve(async (req: Request) => {
@@ -37,6 +38,8 @@ Deno.serve(async (req: Request) => {
     url.searchParams.set("query", query);
     url.searchParams.set("display", source === "cafearticle" ? "30" : "5");
     url.searchParams.set("format", "json");
+    const limited = await checkQuota("search");
+    if (limited) return limited;
     const result = await fetch(url, {
       headers: { "X-NCP-APIGW-API-KEY-ID": id, "X-NCP-APIGW-API-KEY": secret },
       redirect: "error", signal: AbortSignal.timeout(6000),
