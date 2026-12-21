@@ -1,0 +1,4 @@
+interface:
+  display_name: "노란동네 배포"
+  short_description: "노란동네 앱 양쪽 스토어 업로드, 빌드 검증 및 중단된 배포 재개"
+  default_prompt: "$yellowtown-release 스킬로 노란동네 배포 준비 상태를 확인해줘."
