@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../admission_notice.dart';
 import '../catalog.dart';
+import '../feedback_screen.dart';
 import '../login_screen.dart';
 import '../notification_settings_screen.dart';
 import '../profile_app_bar.dart';
@@ -270,7 +271,7 @@ class _InboxScreenState extends State<_InboxScreen>
     final id = item['id'] as String;
     if (item['unread'] == true) unawaited(load([id]));
     if (id == _welcomeId) {
-      await showDialog<void>(
+      final send = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           scrollable: true,
@@ -278,18 +279,33 @@ class _InboxScreenState extends State<_InboxScreen>
           content: const Text(
             '지도에서 우리 집 주변 어린이집과 유치원을 눌러 자세한 정보를 살펴보세요. 관심 있는 유치원은 찜해 두면 다시 찾기 쉬워요.\n\n'
             '동네 이야기에서는 아이와 함께 가기 좋은 곳이나 어린이집, 유치원 정보를 이웃과 자유롭게 나눠보세요.\n\n'
-            '이용하면서 불편했던 점이나 추가됐으면 하는 기능이 있다면 동네 이야기의 운영자 글에 댓글로 남겨주세요!\n\n'
+            '이용하면서 불편했던 점이나 추가됐으면 하는 기능이 있다면 편하게 알려주세요!\n\n'
             '부모님들의 소중한 의견을 담아 더 좋은 노란동네를 만들어갈게요. 💛',
             style: TextStyle(height: 1.5),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('확인'),
+            Row(
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('확인'),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    style: feedbackButtonStyle,
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('의견 보내기'),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
       );
+      if (send == true && mounted && signedIn) {
+        await openFeedback(context, widget.owner);
+      }
       return;
     }
     await widget.openPost(widget.owner, item['post_id'] as String, id);

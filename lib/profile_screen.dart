@@ -1,3 +1,4 @@
+import 'feedback_screen.dart';
 import 'profile_chevron.dart';
 import 'community/community_push.dart';
 import 'community/community_data.dart';
@@ -293,6 +294,26 @@ class _MyReviewsState extends State<_MyReviews> {
               ),
               const SizedBox(height: 12),
               const _MyPosts(),
+              const SizedBox(height: 12),
+              Material(
+                color: theme.colorScheme.surface,
+                borderRadius: BorderRadius.circular(17),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 6,
+                  ),
+                  leading: const Icon(Icons.chat_outlined),
+                  title: const Text(
+                    '의견 보내기',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: const Text('운영자에게만 전달돼요.'),
+                  trailing: profileChevron(context),
+                  onTap: () => openFeedback(context, widget.user.id),
+                ),
+              ),
             ],
           );
         },

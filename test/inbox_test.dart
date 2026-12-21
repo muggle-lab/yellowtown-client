@@ -1,3 +1,4 @@
+import 'package:yellow_town/profile_screen.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,7 +11,13 @@ import 'package:yellow_town/catalog.dart';
 import 'package:yellow_town/profile_app_bar.dart';
 import 'package:yellow_town/community/inbox.dart';
 
+class _EmptyReviews extends Fake implements ReviewStore {
+  @override
+  Future<List<Review>> read(String institutionId) async => [];
+}
+
 void main() {
+  Map<String, dynamic>? submitted;
   final unread = {'a', 'b', 'c'};
   var ids = ['a', 'b', 'c'];
   setUpAll(() async {
@@ -35,6 +42,12 @@ void main() {
               'created_at': '2026-01-01T00:00:00Z',
             },
           };
+        } else if (request.url.path == '/rest/v1/community_feed' ||
+            request.url.path == '/rest/v1/rpc/sync_school_favorites') {
+          result = [];
+        } else if (request.url.path == '/rest/v1/app_feedback') {
+          submitted = jsonDecode(request.body);
+          return http.Response('', 201, request: request);
         } else if (request.url.path == '/rest/v1/home_notice') {
           result = {'title': '2027학년도 추가모집 유치원 명단 확인하기'};
         } else {
@@ -131,7 +144,23 @@ void main() {
     await tester.tap(find.textContaining('노란동네에 오신'));
     await tester.pumpAndSettle();
     expect(opened, isNull);
-    expect(find.textContaining('운영자 글에 댓글'), findsOneWidget);
+    expect(find.textContaining('추가됐으면 하는 기능'), findsOneWidget);
+    await tester.tap(find.text('의견 보내기'));
+    await tester.pumpAndSettle();
+    expect(find.text('부모님의 이야기를 들려주세요'), findsOneWidget);
+    expect(find.text('노란동네 운영자에게'), findsOneWidget);
+    expect(find.text('기능 제안'), findsNothing);
+    expect(find.textContaining('사진 첨부'), findsNothing);
+    expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
+    await tester.enterText(find.byType(TextField), '  지도 필터  ');
+    await tester.tap(find.widgetWithText(FilledButton, '의견 보내기'));
+    await tester.pumpAndSettle();
+    expect(submitted, {'user_id': 'owner', 'category': '기타', 'body': '지도 필터'});
+    expect(find.text('소중한 의견 고맙습니다!'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('노란동네에 오신'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('확인'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('내 댓글에 답글이 달렸어요'));
@@ -176,6 +205,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('노란동네에 오신'), findsOneWidget);
     expect(find.text('모두 읽음'), findsNothing);
+  });
+  testWidgets('내 프로필에서 의견 보내기 화면으로 이동하고 뒤로 돌아온다', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 740));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(home: ProfileScreen(store: _EmptyReviews(), map: null)),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('의견 보내기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('의견 보내기'));
+    await tester.pumpAndSettle();
+    expect(find.text('노란동네 운영자에게'), findsOneWidget);
+    expect(
+      find.image(const AssetImage('assets/inbox-mailbox.png')),
+      findsOneWidget,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('내 프로필'), findsOneWidget);
   });
   testWidgets('세 자리 수는 99+로 표시한다', (tester) async {
     await tester.pumpWidget(
