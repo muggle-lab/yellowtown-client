@@ -96,6 +96,12 @@ class _MyReviews extends StatefulWidget {
 }
 
 class _MyReviewsState extends State<_MyReviews> {
+  @override
+  void initState() {
+    super.initState();
+    SchoolFavorites.instance.refresh();
+  }
+
   late Future<List<_Entry>> pending = load();
   Future<List<_Entry>> load() async {
     final items = <_Entry>[];

@@ -25,7 +25,7 @@ Deno.serve(async (req: Request) => {
     if (!school?.name) return fail(404, "school");
     catalog.searchParams.set("select", "address:disclosure->>address");
     catalog.searchParams.set("code", "neq." + code);
-    catalog.searchParams.set("disclosure->>name", "eq." + school.name);
+    catalog.searchParams.set("school_name", "eq." + school.name);
     const matches = await fetch(catalog, {
       headers: { apikey: key }, signal: AbortSignal.timeout(4000),
     });

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'town_loading_indicator.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -36,8 +38,121 @@ class SchoolFavorites extends ChangeNotifier {
     return saved.map((item) => item.school).whereType<Institution>().toList();
   }
 
-  Future<void> clearForUser(String user) async {
+  String _queue(String user) => 'favorite.sync.$user';
+  String _merged(String user) => 'favorite.merged.$user';
+  String _key(String user, String code) => '${prefix(user)}kindergarten:$code';
+  final _running = <String>{};
+  final _dirty = <String>{};
+  final _generation = <String, int>{};
+  bool enabled = false;
+
+  Map<String, dynamic> _pending(SharedPreferences prefs, String user) =>
+      jsonDecode(prefs.getString(_queue(user)) ?? '{}') as Map<String, dynamic>;
+
+  List<String> localCodes(SharedPreferences prefs, String user) {
+    final start = _key(user, '');
+    final ids = prefs.getKeys().where((k) => k.startsWith(start)).toList();
+    int time(String key) => (jsonDecode(prefs.getString(key)!)['time'] as int);
+    ids.sort((a, b) => time(a).compareTo(time(b)));
+    return ids.map((k) => k.substring(start.length)).toList();
+  }
+
+  void refresh() {
+    if (!enabled) return;
+    final user = Supabase.instance.client.auth.currentUser?.id;
+    if (user == null) return;
+    if (!_running.add(user)) {
+      _dirty.add(user);
+      return;
+    }
+    unawaited(
+      withoutLoadingOverlay(() async {
+        try {
+          await _sync(user);
+        } catch (_) {
+          // Keep the device cache and durable changes for the next foreground sync.
+          debugPrint('Favorite synchronization will retry.');
+        } finally {
+          _running.remove(user);
+          if (_dirty.remove(user)) refresh();
+        }
+      }),
+    );
+  }
+
+  Future<void> _sync(String user) async {
+    final db = Supabase.instance.client;
     final prefs = await ready;
+    final generation = _generation[user];
+    bool valid() =>
+        db.auth.currentUser?.id == user && generation == _generation[user];
+    if (!valid()) return;
+    final local = localCodes(prefs, user);
+    final changes = _pending(prefs, user);
+    final result = await db
+        .rpc(
+          'sync_school_favorites',
+          params: {
+            'owner_id': user,
+            'legacy_codes': prefs.getBool(_merged(user)) == true
+                ? <String>[]
+                : local,
+            'changes': changes,
+          },
+        )
+        .timeout(const Duration(seconds: 15));
+    if (!valid()) return;
+    final ids = (result as List).cast<String>();
+    final missing = ids
+        .where((id) => !prefs.containsKey(_key(user, id)))
+        .toList();
+    final records = <String, Map<String, dynamic>>{};
+    for (var offset = 0; offset < missing.length; offset += 30) {
+      final rows = await db
+          .from('kindergartens')
+          .select('code,${PublicMapData.recordColumns}')
+          .inFilter('code', missing.skip(offset).take(30).toList())
+          .timeout(const Duration(seconds: 15));
+      if (!valid()) return;
+      for (final row in rows) {
+        if (row['disclosure'] != null) {
+          records[row['code'] as String] = PublicMapData.disclosureFromRow(row);
+        }
+      }
+    }
+    if (!valid()) return;
+    if (!await prefs.setBool(_merged(user), true)) return;
+    for (final code in local.where((id) => !ids.contains(id))) {
+      if (!valid()) return;
+      if (!await prefs.remove(_key(user, code))) {
+        throw StateError('favorite removal failed');
+      }
+    }
+    final now = DateTime.now().microsecondsSinceEpoch;
+    for (final entry in records.entries) {
+      if (!valid()) return;
+      if (!await prefs.setString(
+        _key(user, entry.key),
+        jsonEncode({
+          'record': entry.value,
+          'time': now - ids.length + ids.indexOf(entry.key),
+        }),
+      )) {
+        throw StateError('favorite cache failed');
+      }
+    }
+    if (!valid()) return;
+    if (changes.isNotEmpty) await prefs.remove(_queue(user));
+    if (records.isNotEmpty || local.any((id) => !ids.contains(id))) {
+      notifyListeners();
+    }
+  }
+
+  Future<void> clearForUser(String user) async {
+    _generation[user] = (_generation[user] ?? 0) + 1;
+    final prefs = await ready;
+    await prefs.remove(_queue(user));
+    await prefs.remove(_merged(user));
     for (final key in prefs.getKeys().where(
       (key) => key.startsWith(prefix(user)),
     )) {
@@ -49,6 +164,18 @@ class SchoolFavorites extends ChangeNotifier {
   Future<void> toggle(String user, Institution school) async {
     final prefs = await ready;
     final key = '${prefix(user)}${school.id}';
+    if (!school.isExample) {
+      _generation[user] = (_generation[user] ?? 0) + 1;
+      final changes = _pending(prefs, user);
+      changes[school.id.substring('kindergarten:'.length)] = !contains(
+        prefs,
+        user,
+        school,
+      );
+      if (!await prefs.setString(_queue(user), jsonEncode(changes))) {
+        throw StateError('favorite queue failed');
+      }
+    }
     final ok = contains(prefs, user, school)
         ? await prefs.remove(key)
         : await prefs.setString(
@@ -58,6 +185,7 @@ class SchoolFavorites extends ChangeNotifier {
               if (!school.isExample) 'record': school.disclosure,
             }),
           );
+    if (!school.isExample) refresh();
     if (!ok) {
       throw StateError('favorite write failed');
     }

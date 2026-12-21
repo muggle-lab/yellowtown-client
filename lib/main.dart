@@ -1,4 +1,5 @@
 import 'school_markers.dart';
+import 'favorites.dart';
 import 'community/community_push.dart';
 import 'app_env.dart';
 import 'app_sheet.dart';
@@ -45,6 +46,17 @@ Future<void> main() async {
     url: supabaseUrl,
     publishableKey: supabasePublishableKey,
   );
+  final favorites = SchoolFavorites.instance..enabled = true;
+  Supabase.instance.client.auth.onAuthStateChange.listen((event) {
+    if (event.session != null) scheduleMicrotask(favorites.refresh);
+  });
+  AppLifecycleListener(onResume: favorites.refresh);
+  Timer.periodic(const Duration(seconds: 30), (_) {
+    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      favorites.refresh();
+    }
+  });
+  favorites.refresh();
   await FlutterNaverMap().init(
     clientId: _mapClientId,
     onAuthFailed: (error) {
