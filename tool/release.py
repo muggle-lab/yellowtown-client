@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -67,16 +68,32 @@ def next_version(text, mode):
     )
 
 
+class PlayEditConflict(RuntimeError):
+    """Google explicitly invalidated this edit after an external app change."""
+
+
 def api(session, method, path, **kwargs):
     res = session.request(method, API + path, timeout=(15, 300), **kwargs)
     if not res.ok:
-        raise RuntimeError(
-            f"Play {res.status_code} " + res.json()["error"]["message"][:400]
-        )
+        message = res.json()["error"]["message"][:400]
+        if res.status_code == 400 and "outside of this edit" in message.lower():
+            raise PlayEditConflict(message)
+        raise RuntimeError(f"Play {res.status_code} {message}")
     return res.json() if res.content else {}
 
 
 def play(code, bundle=None):
+    for attempt in range(3):
+        try:
+            return _play_edit(code, bundle)
+        except PlayEditConflict:
+            if attempt == 2:
+                raise
+            print("Play 앱 변경 감지. 새 편집에서 트랙을 다시 확인합니다.", flush=True)
+            time.sleep(2 ** (attempt + 1))
+
+
+def _play_edit(code, bundle):
     key = KEYS / "yellowtown-play.json"
     require(
         key.is_file() and not key.stat().st_mode & 0o077,
@@ -108,17 +125,17 @@ def play(code, bundle=None):
                 )
                 print("이미 내부 테스트에 등록된 동일한 AAB입니다.")
                 return
+            used = [
+                int(c)
+                for t in tracks
+                for r in t.get("releases", [])
+                for c in (r.get("versionCodes") or [])
+            ]
+            require(
+                int(code) > max(used, default=0),
+                "Play에 같거나 더 높은 빌드 번호가 있습니다.",
+            )
             if bundle is None:
-                used = [
-                    int(c)
-                    for t in tracks
-                    for r in t.get("releases", [])
-                    for c in r.get("versionCodes", [])
-                ]
-                require(
-                    int(code) > max(used, default=0),
-                    "Play에서 이미 사용한 빌드 번호입니다.",
-                )
                 return
             require(
                 all(r["status"] == "completed" for r in releases),

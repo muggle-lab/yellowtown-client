@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import release as r
 
@@ -62,6 +62,76 @@ class ReleaseTest(unittest.TestCase):
                 r.play("20", bundle)
             self.assertEqual(api.call_args.args[1], "DELETE")
             self.assertFalse(any(c.args[1] == "PUT" for c in api.call_args_list))
+
+    def test_external_change_reopens_edit_and_checks_track(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(r, "KEYS", Path(tmp)),
+            patch.object(r, "Credentials"),
+            patch.object(r, "AuthorizedSession") as auth,
+            patch.object(r.time, "sleep"),
+        ):
+            (Path(tmp) / "yellowtown-play.json").touch(mode=0o600)
+            bundle = Path(tmp) / "release.aab"
+            bundle.write_bytes(b"sample")
+
+            def response(data, status=200):
+                res = Mock(ok=status == 200, status_code=status)
+                res.json.return_value = data
+                return res
+
+            request = auth.return_value.__enter__.return_value.request
+            conflict = response(
+                {
+                    "error": {
+                        "message": "A change was made to the application outside of this Edit, please create a new edit."
+                    }
+                },
+                400,
+            )
+            request.side_effect = [
+                response({"id": "first"}),
+                response({"tracks": [{"track": "internal"}]}),
+                response(
+                    {"versionCode": 22, "sha256": hashlib.sha256(b"sample").hexdigest()}
+                ),
+                response({}),
+                response({}),
+                conflict,
+                response({}),
+                response({"id": "second"}),
+                response(
+                    {
+                        "tracks": [
+                            {
+                                "track": "internal",
+                                "releases": [
+                                    {"versionCodes": ["23"], "status": "completed"}
+                                ],
+                            }
+                        ]
+                    }
+                ),
+                response({}),
+            ]
+            with self.assertRaisesRegex(RuntimeError, "빌드 번호"):
+                r.play("22", bundle)
+            self.assertTrue(
+                request.call_args_list[8].args[1].endswith("/second/tracks")
+            )
+            self.assertEqual(sum(c.args[0] == "PUT" for c in request.call_args_list), 1)
+
+    def test_retry_is_bounded_and_specific(self):
+        with patch.object(r, "_play_edit") as edit, patch.object(r.time, "sleep"):
+            edit.side_effect = r.PlayEditConflict("stale")
+            with self.assertRaises(r.PlayEditConflict):
+                r.play("22")
+            self.assertEqual(edit.call_count, 3)
+            edit.reset_mock()
+            edit.side_effect = RuntimeError("in review")
+            with self.assertRaisesRegex(RuntimeError, "in review"):
+                r.play("22")
+            self.assertEqual(edit.call_count, 1)
 
     def test_recover_committed_play_upload(self):
         with (
