@@ -9,12 +9,18 @@ import 'town_loading_indicator.dart';
 Set<NMarker> schoolClusters(
   Set<NMarker> markers,
   double zoom,
-  void Function(NLatLng, double) expand,
-) {
+  void Function(List<NMarker>, double) expand, {
+  Set<String> expanded = const {},
+}) {
   if (zoom >= 16) return markers;
   final scale = 256 * math.pow(2, zoom.floor()) / 72;
   final cells = <(int, int), List<NMarker>>{};
+  final result = <NMarker>{};
   for (final m in markers) {
+    if (expanded.contains(m.info.id)) {
+      result.add(m..setZIndex(10));
+      continue;
+    }
     final p = m.position;
     final lat = p.latitude.clamp(-85.0, 85.0) * math.pi / 180;
     final x = (p.longitude + 180) / 360;
@@ -22,7 +28,6 @@ Set<NMarker> schoolClusters(
     final key = ((x * scale).floor(), (y * scale).floor());
     (cells[key] ??= []).add(m);
   }
-  final result = <NMarker>{};
   for (final entry in cells.entries) {
     final group = entry.value;
     if (group.length == 1) {
@@ -52,23 +57,50 @@ Set<NMarker> schoolClusters(
           haloColor: Colors.transparent,
           textSize: 15,
         ),
-      )..setOnTapListener((_) => expand(center, math.min(16, zoom + 2))),
+      )..setOnTapListener((_) => expand(group, zoom)),
     );
   }
   return result;
 }
 
-Set<NMarker> mapSchoolMarkers(
-  NaverMapController map,
-  Set<NMarker> markers,
-  double zoom,
-) => schoolClusters(
-  markers,
-  zoom,
-  (point, nextZoom) => map.updateCamera(
-    NCameraUpdate.scrollAndZoomTo(target: point, zoom: nextZoom),
-  ),
-);
+// Keep the tapped schools separate across viewport reloads, including
+// the transition from summary rows to full disclosure records.
+class SchoolClusterSelection {
+  Set<String> _ids = {};
+  double _sourceZoom = 0;
+
+  NLatLngBounds select(List<NMarker> group, double zoom) {
+    _ids = {for (final marker in group) marker.info.id};
+    _sourceZoom = zoom;
+    return NLatLngBounds.from(group.map((marker) => marker.position));
+  }
+
+  Set<NMarker> build(
+    Set<NMarker> markers,
+    double zoom,
+    void Function(NLatLngBounds) focus,
+  ) {
+    if (zoom < _sourceZoom - 0.01 ||
+        !markers.any((marker) => _ids.contains(marker.info.id))) {
+      _ids.clear();
+    }
+    return schoolClusters(markers, zoom, (group, level) {
+      focus(select(group, level));
+    }, expanded: _ids);
+  }
+
+  Set<NMarker> forMap(
+    NaverMapController map,
+    Set<NMarker> markers,
+    double zoom,
+    EdgeInsets padding,
+  ) => build(markers, zoom, (bounds) {
+    final update = bounds.southWest == bounds.northEast
+        ? NCameraUpdate.scrollAndZoomTo(target: bounds.center, zoom: 18)
+        : NCameraUpdate.fitBounds(bounds, padding: padding);
+    map.updateCamera(update);
+  });
+}
 
 Future<List<Map<String, dynamic>>?> schoolRows(
   NLatLngBounds bounds, {
@@ -113,7 +145,7 @@ Set<NMarker> summaryMarkers(
     final code = row['code'] as String;
     markers.add(
       NMarker(
-        id: 'school-$code',
+        id: 'kindergarten:$code',
         position: point,
         icon: const NOverlayImage.fromAssetImage(
           'assets/kindergarten-marker.png',

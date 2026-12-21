@@ -371,6 +371,34 @@ void main() {
     expect(marker, findsNothing);
   });
 
+  test('6곳을 모두 포함하는 범위로 확대하고 가까운 두 곳도 다시 묶지 않는다', () {
+    final rows = List.generate(
+      6,
+      (i) => <String, dynamic>{
+        'code': 's$i',
+        'latitude': 37.4 + i * 0.00001,
+        'longitude': 126.9 + (i == 5 ? 0.002 : i * 0.00001),
+      },
+    );
+    final selection = SchoolClusterSelection();
+    final original = summaryMarkers(rows, (_, _) {});
+    expect(selection.build(original, 11, (_) {}).single.caption?.text, '6');
+    final bounds = selection.select(original.toList(), 11);
+    expect(original.every((m) => bounds.containsPoint(m.position)), isTrue);
+    final detail = {
+      for (final row in rows)
+        NMarker(
+          id: 'kindergarten:${row['code']}',
+          position: NLatLng(row['latitude'], row['longitude']),
+        ),
+    };
+    expect(
+      selection.build(detail, 14, (_) {}).map((m) => m.info.id),
+      unorderedEquals(original.map((m) => m.info.id)),
+    );
+    expect(selection.build(detail, 10, (_) {}).single.caption?.text, '6');
+  });
+
   test('넓은 지도는 상세 공시 없이 다음 페이지까지 조회하고 확대 시 클러스터를 해제한다', () async {
     final before = mapRequests.length;
     addTearDown(mapRows.clear);

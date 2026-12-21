@@ -376,6 +376,19 @@ class _MapHomeState extends State<MapHome>
     _recruitingMarkerAsset,
   );
 
+  final _clusters = SchoolClusterSelection();
+
+  EdgeInsets get _clusterPadding {
+    final size = MediaQuery.sizeOf(context);
+    // Leave room for the notice, recruitment badges and bottom story card.
+    return EdgeInsets.fromLTRB(
+      48,
+      math.min(160, size.height * .23),
+      48,
+      math.min(154, size.height * .22),
+    );
+  }
+
   Future<void> _addMarkers(
     NaverMapController controller,
     PublicMapData publicMap,
@@ -399,7 +412,7 @@ class _MapHomeState extends State<MapHome>
     }
     if (markers.isNotEmpty) {
       await controller.addOverlayAll(
-        mapSchoolMarkers(controller, markers, zoom),
+        _clusters.forMap(controller, markers, zoom, _clusterPadding),
       );
     }
   }
@@ -577,10 +590,11 @@ class _MapHomeState extends State<MapHome>
           if (!current()) return;
           if (summary && rows.isNotEmpty) {
             await controller.addOverlayAll(
-              mapSchoolMarkers(
+              _clusters.forMap(
                 controller,
                 summaryMarkers(rows, (code, point) => _openSchool(code, data)),
                 zoom.zoom,
+                _clusterPadding,
               ),
             );
           } else {

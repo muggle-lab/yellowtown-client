@@ -258,6 +258,7 @@ class _MapState extends State<_MapScreen> {
     }
   }
 
+  final _clusters = SchoolClusterSelection();
   final schoolOverlays = <NOverlayInfo>[];
   Future<void> refreshSchools(
     NaverMapController map,
@@ -271,7 +272,7 @@ class _MapState extends State<_MapScreen> {
       await Future.wait(schoolOverlays.map(map.deleteOverlay));
       schoolOverlays.clear();
       if (!current() || rows.isEmpty) return;
-      final markers = mapSchoolMarkers(
+      final markers = _clusters.forMap(
         map,
         summaryMarkers(rows, (code, point) {
           final p = gridPoint(point);
@@ -283,6 +284,7 @@ class _MapState extends State<_MapScreen> {
           }
         }),
         camera.zoom,
+        const EdgeInsets.all(64),
       );
       schoolOverlays.addAll(markers.map((m) => m.info));
       await map.addOverlayAll(markers);
