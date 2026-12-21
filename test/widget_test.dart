@@ -1,3 +1,5 @@
+import 'package:flutter_naver_map/flutter_naver_map.dart';
+import 'package:yellow_town/school_markers.dart';
 import 'dart:async' show Completer;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:convert';
@@ -183,8 +185,18 @@ void main() {
         }
         if (request.url.path == '/rest/v1/kindergartens') {
           mapRequests.add(request.url);
+          final params = request.url.queryParameters;
+          final cursor = params['code'];
+          final limit = int.tryParse(params['limit'] ?? '') ?? 1000;
+          final page = mapRows
+              .where((row) {
+                if (cursor == null || !cursor.startsWith('gt.')) return true;
+                return (row['code'] as String).compareTo(cursor.substring(3)) >
+                    0;
+              })
+              .take(limit);
           return http.Response.bytes(
-            utf8.encode(jsonEncode(mapRows)),
+            utf8.encode(jsonEncode(page.toList())),
             200,
             request: request,
             headers: {'content-type': 'application/json'},
@@ -342,9 +354,7 @@ void main() {
     final button = find.text('현 지도에서 검색');
     camera.value = Matrix4.translationValues(-10, 0, 0);
     await tester.pumpAndSettle();
-    expect(mapRequests, isEmpty);
-    await tester.tap(button);
-    await tester.pumpAndSettle();
+    expect(button, findsNothing);
     final first = mapRequests.single.queryParametersAll;
     expect(first['latitude'], hasLength(2));
     expect(first['longitude'], hasLength(2));
@@ -352,8 +362,6 @@ void main() {
     expect(marker, findsOneWidget);
     mapRows.clear();
     camera.value = Matrix4.translationValues(-40, 0, 0);
-    await tester.pumpAndSettle();
-    await tester.tap(button);
     await tester.pumpAndSettle();
     expect(mapRequests, hasLength(2));
     expect(
@@ -363,7 +371,43 @@ void main() {
     expect(marker, findsNothing);
   });
 
-  testWidgets('현 지도에서 검색하면 현재 영역의 마커만 표시한다', (tester) async {
+  test('넓은 지도는 상세 공시 없이 다음 페이지까지 조회하고 확대 시 클러스터를 해제한다', () async {
+    final before = mapRequests.length;
+    addTearDown(mapRows.clear);
+    mapRows.addAll(
+      List.generate(
+        1001,
+        (i) => {
+          'code': i.toString().padLeft(4, '0'),
+          'latitude': 37.4,
+          'longitude': 127.1,
+          'school_name': '테스트유치원',
+        },
+      ),
+    );
+    final rows = await schoolRows(
+      const NLatLngBounds(
+        southWest: NLatLng(33, 125),
+        northEast: NLatLng(39, 130),
+      ),
+      summary: true,
+      current: () => true,
+    );
+    expect(rows, hasLength(1001));
+    expect(mapRequests.length, before + 2);
+    expect(mapRequests.last.queryParameters['code'], 'gt.0999');
+    expect(
+      mapRequests.last.queryParameters['select'],
+      isNot(contains('recruitments')),
+    );
+    final marker = summaryMarkers([rows!.last], (_, _) {}).single;
+    expect(marker.position.latitude, 37.4);
+    final markers = summaryMarkers(rows, (_, _) {});
+    expect(schoolClusters(markers, 14, (_, _) {}).single.caption?.text, '1001');
+    expect(schoolClusters(markers, 16, (_, _) {}), hasLength(1001));
+  });
+
+  testWidgets('지도를 이동하면 자동으로 현재 영역의 마커만 표시한다', (tester) async {
     await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
     await tester.pumpAndSettle();
     final button = find.text('현 지도에서 검색');
@@ -374,15 +418,12 @@ void main() {
     final camera = viewer.transformationController!;
     camera.value = Matrix4.translationValues(-2000, 0, 0);
     await tester.pumpAndSettle();
-    expect(marker, findsOneWidget);
-    await tester.tap(button);
-    await tester.pumpAndSettle();
+
     expect(button, findsNothing);
     expect(marker, findsNothing);
     camera.value = Matrix4.identity();
     await tester.pumpAndSettle();
-    await tester.tap(button);
-    await tester.pumpAndSettle();
+
     expect(marker, findsOneWidget);
     expect(button, findsNothing);
   });

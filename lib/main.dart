@@ -1,3 +1,4 @@
+import 'school_markers.dart';
 import 'community/community_push.dart';
 import 'app_env.dart';
 import 'app_sheet.dart';
@@ -210,8 +211,8 @@ class _MapHomeState extends State<MapHome>
   Set<String>? _areaIds;
   PublicMapData? _areaData;
   Completer<void>? _areaRequest;
-  bool get _searching => _areaRequest != null;
-  bool _areaChanged = false;
+  bool _pendingSearch = false;
+  VoidCallback? _refreshViewport;
   int _revision = 0;
 
   @override
@@ -366,6 +367,7 @@ class _MapHomeState extends State<MapHome>
   Future<void> _addMarkers(
     NaverMapController controller,
     PublicMapData publicMap,
+    double zoom,
   ) async {
     final markers = <NMarker>{};
     for (final item in publicMap.institutions) {
@@ -383,20 +385,22 @@ class _MapHomeState extends State<MapHome>
       marker.setOnTapListener((_) => _open(item));
       markers.add(marker);
     }
-    if (markers.isNotEmpty) await controller.addOverlayAll(markers);
+    if (markers.isNotEmpty) {
+      await controller.addOverlayAll(
+        mapSchoolMarkers(controller, markers, zoom),
+      );
+    }
   }
 
   @override
   void onSeoulDateChanged() {
     super.onSeoulDateChanged();
-    final controller = _naver;
-    final data = _areaData;
-    if (controller != null && data != null) _addMarkers(controller, data);
+    if (_naver != null) _refreshViewport?.call();
   }
 
   void _onMapMoved() {
     _revision++;
-    if (!_areaChanged) setState(() => _areaChanged = true);
+    if (!widget.useNaverMap) _refreshViewport?.call();
   }
 
   Timer? _mapLoadDeadline;
@@ -470,7 +474,7 @@ class _MapHomeState extends State<MapHome>
     bool initial = false,
   }) async {
     final controller = _naver;
-    if (controller == null || _locating || _searching) return;
+    if (controller == null || _locating) return;
     setState(() => _locating = true);
     final revision = _revision;
     var moved = false;
@@ -525,9 +529,12 @@ class _MapHomeState extends State<MapHome>
     final ids = <String>{};
     final data = widget.publicMap;
     if (data != null) {
-      if (_searching) return;
+      if (_areaRequest != null) {
+        _pendingSearch = true;
+        return;
+      }
       final request = Completer<void>();
-      setState(() => _areaRequest = request);
+      _areaRequest = request;
       try {
         NLatLng sceneLocation(Offset screen) {
           final point = _camera.toScene(screen) - origin;
@@ -540,46 +547,49 @@ class _MapHomeState extends State<MapHome>
                 southWest: sceneLocation(Offset(0, size.height)),
                 northEast: sceneLocation(Offset(size.width, 0)),
               );
-        final records = <Map<String, dynamic>>[];
-        const pageSize = 200;
-        String? lastCode;
-        while (true) {
-          var query = Supabase.instance.client
-              .from('kindergartens')
-              .select('code,${PublicMapData.recordColumns}')
-              .gte('latitude', bounds.southLatitude)
-              .lte('latitude', bounds.northLatitude)
-              .gte('longitude', bounds.westLongitude)
-              .lte('longitude', bounds.eastLongitude);
-          if (lastCode != null) query = query.gt('code', lastCode);
-          final rows = await query
-              .order('code', ascending: true)
-              .limit(pageSize);
-          if (!mounted || revision != _revision || controller != _naver) return;
-          records.addAll(rows.map(PublicMapData.disclosureFromRow));
-          if (rows.length < pageSize) break;
-          lastCode = rows.last['code'] as String;
-        }
-        final result = data.withRecords(records);
+        bool current() =>
+            mounted && revision == _revision && controller == _naver;
+        final zoom = await controller?.getCameraPosition();
+        final summary = zoom != null && zoom.zoom < 12;
+        final rows = await schoolRows(
+          bounds,
+          summary: summary,
+          current: current,
+        );
+        if (rows == null || !current()) return;
+        final result = data.withRecords(
+          summary ? [] : rows.map(PublicMapData.disclosureFromRow).toList(),
+        );
         if (controller != null) {
           await controller.clearOverlays(type: NOverlayType.marker);
-          await _addMarkers(controller, result);
+          if (!current()) return;
+          if (summary && rows.isNotEmpty) {
+            await controller.addOverlayAll(
+              mapSchoolMarkers(
+                controller,
+                summaryMarkers(rows, (code, point) => _openSchool(code, data)),
+                zoom.zoom,
+              ),
+            );
+          } else {
+            await _addMarkers(controller, result, zoom!.zoom);
+          }
         }
-        if (!mounted) return;
-        setState(() {
-          _areaData = result;
-          _areaChanged = revision != _revision;
-        });
+        if (current()) setState(() => _areaData = result);
       } catch (_) {
         if (mounted) {
-          setState(() => _areaChanged = true);
+          if (revision != _revision) return;
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('기관을 조회하지 못했어요. 다시 시도해 주세요.')),
           );
         }
       } finally {
         request.complete();
-        if (mounted) setState(() => _areaRequest = null);
+        _areaRequest = null;
+        if (mounted && _pendingSearch) {
+          _pendingSearch = false;
+          unawaited(_searchArea(size, origin, sx, sy));
+        }
       }
       return;
     } else {
@@ -597,7 +607,6 @@ class _MapHomeState extends State<MapHome>
     }
     setState(() {
       _areaIds = ids;
-      _areaChanged = false;
     });
   }
 
@@ -618,6 +627,30 @@ class _MapHomeState extends State<MapHome>
       return NLatLng(latitude.toDouble(), longitude.toDouble());
     }
     return (_areaData ?? widget.publicMap)?.coordinates[institution.id];
+  }
+
+  Future<void> _openSchool(String code, PublicMapData data) async {
+    try {
+      final row = await Supabase.instance.client
+          .from('kindergartens')
+          .select(PublicMapData.recordColumns)
+          .eq('code', code)
+          .single();
+      if (mounted) {
+        _open(
+          data
+              .withRecords([PublicMapData.disclosureFromRow(row)])
+              .institutions
+              .single,
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('유치원 정보를 불러오지 못했어요.')));
+      }
+    }
   }
 
   void _open(Institution institution) {
@@ -732,6 +765,8 @@ class _MapHomeState extends State<MapHome>
             final sy = (bounds.maxHeight - origin.dy) / mapHeight;
             _locateFromMap = () =>
                 _searchMyLocation(bounds.biggest, origin, sx, sy);
+            _refreshViewport = () =>
+                _searchArea(bounds.biggest, origin, sx, sy);
             final markerWidth = isPublic ? 44.0 : 124.0;
             return Stack(
               fit: StackFit.expand,
@@ -746,6 +781,11 @@ class _MapHomeState extends State<MapHome>
                         : !_initialTargetResolved
                         ? const SizedBox.shrink()
                         : NaverMap(
+                            onCameraIdle: () {
+                              if (_initialSearchStarted) {
+                                _searchArea(bounds.biggest, origin, sx, sy);
+                              }
+                            },
                             options: NaverMapViewOptions(
                               logoAlign: NLogoAlign.leftBottom,
                               scaleBarEnable: false,
@@ -950,47 +990,6 @@ class _MapHomeState extends State<MapHome>
                             ],
                           ),
                           const SizedBox(height: 5),
-                          if (_areaChanged)
-                            Center(
-                              child: FilledButton(
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size(0, 40),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  backgroundColor: colors.surface,
-                                  foregroundColor: colors.onSurface,
-                                  textStyle: theme
-                                      .filledButtonTheme
-                                      .style
-                                      ?.textStyle
-                                      ?.resolve({})
-                                      ?.copyWith(fontSize: 14),
-                                  elevation: 5,
-                                  shadowColor: Colors.black38,
-                                  shape: const StadiumBorder(),
-                                  padding: const EdgeInsets.only(
-                                    left: 8,
-                                    right: 12,
-                                  ),
-                                ),
-                                onPressed: _searching
-                                    ? null
-                                    : () => _searchArea(
-                                        bounds.biggest,
-                                        origin,
-                                        sx,
-                                        sy,
-                                      ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.refresh_rounded, size: 18),
-                                    SizedBox(width: 5),
-                                    Text('현 지도에서 검색'),
-                                  ],
-                                ),
-                              ),
-                            ),
                           if (!isPublic)
                             Wrap(
                               spacing: 8,

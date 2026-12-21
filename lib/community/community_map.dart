@@ -1,3 +1,4 @@
+import '../school_markers.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -212,6 +213,7 @@ class _MapState extends State<_MapScreen> {
         if (remove.length > 40) {
           await map.clearOverlays();
           shown.clear();
+          schoolOverlays.clear();
         } else {
           await Future.wait([
             for (final id in remove)
@@ -247,11 +249,45 @@ class _MapState extends State<_MapScreen> {
           additions.addAll(items);
         }
         if (additions.isNotEmpty) await map.addOverlayAll(additions);
+        await refreshSchools(map, bounds);
       }
     } catch (e) {
       fallback(e);
     } finally {
       drawing = false;
+    }
+  }
+
+  final schoolOverlays = <NOverlayInfo>[];
+  Future<void> refreshSchools(
+    NaverMapController map,
+    NLatLngBounds bounds,
+  ) async {
+    bool current() => mounted && controller == map && !dirty;
+    try {
+      final rows = await schoolRows(bounds, summary: true, current: current);
+      if (rows == null || !current()) return;
+      final camera = await map.getCameraPosition();
+      await Future.wait(schoolOverlays.map(map.deleteOverlay));
+      schoolOverlays.clear();
+      if (!current() || rows.isEmpty) return;
+      final markers = mapSchoolMarkers(
+        map,
+        summaryMarkers(rows, (code, point) {
+          final p = gridPoint(point);
+          for (final e in areas.entries) {
+            if (e.value.bounds.contains(p) && e.value.shape.contains(p)) {
+              focus(e.key);
+              break;
+            }
+          }
+        }),
+        camera.zoom,
+      );
+      schoolOverlays.addAll(markers.map((m) => m.info));
+      await map.addOverlayAll(markers);
+    } catch (error) {
+      debugPrint('유치원 지도 조회 오류: $error');
     }
   }
 
@@ -271,6 +307,7 @@ class _MapState extends State<_MapScreen> {
     ),
     onMapReady: (map) {
       controller = map;
+      schoolOverlays.clear();
       shown.clear();
       moveToSelection();
     },
