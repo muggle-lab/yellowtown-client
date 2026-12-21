@@ -371,6 +371,31 @@ void main() {
     expect(marker, findsNothing);
   });
 
+  test('700곳 클러스터는 확대하면 작은 그룹으로 나뉘고 원래 줌에서 다시 묶인다', () {
+    final selection = SchoolClusterSelection();
+    final schools = {
+      for (var i = 0; i < 700; i++)
+        NMarker(
+          id: 'kindergarten:$i',
+          position: NLatLng(36.1 + (i ~/ 35) * .015, 127.2 + (i % 35) * .014),
+        ),
+    };
+    expect(selection.build(schools, 6, (_) {}).single.caption?.text, '700');
+    final bounds = selection.select(schools.toList(), 6);
+    expect(schools.every((m) => bounds.containsPoint(m.position)), isTrue);
+    final expanded = selection.build(schools, 10, (_) {});
+    expect(expanded.length, inInclusiveRange(2, 40));
+    expect(
+      expanded.fold<int>(
+        0,
+        (total, m) =>
+            total + (m.caption == null ? 1 : int.parse(m.caption!.text)),
+      ),
+      700,
+    );
+    expect(selection.build(schools, 6, (_) {}).single.caption?.text, '700');
+  });
+
   test('6곳을 모두 포함하는 범위로 확대하고 가까운 두 곳도 다시 묶지 않는다', () {
     final rows = List.generate(
       6,
@@ -396,7 +421,7 @@ void main() {
       selection.build(detail, 14, (_) {}).map((m) => m.info.id),
       unorderedEquals(original.map((m) => m.info.id)),
     );
-    expect(selection.build(detail, 10, (_) {}).single.caption?.text, '6');
+    expect(selection.build(detail, 11, (_) {}).single.caption?.text, '6');
   });
 
   test('넓은 지도는 상세 공시 없이 다음 페이지까지 조회하고 확대 시 클러스터를 해제한다', () async {

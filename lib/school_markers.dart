@@ -63,14 +63,17 @@ Set<NMarker> schoolClusters(
   return result;
 }
 
-// Keep the tapped schools separate across viewport reloads, including
-// the transition from summary rows to full disclosure records.
+// Only small selections bypass the grid. Large groups still fit the camera
+// to their bounds, then split into smaller clusters at the new zoom.
 class SchoolClusterSelection {
+  static const _maxExpandedSchools = 6;
   Set<String> _ids = {};
   double _sourceZoom = 0;
 
   NLatLngBounds select(List<NMarker> group, double zoom) {
-    _ids = {for (final marker in group) marker.info.id};
+    _ids = group.length <= _maxExpandedSchools
+        ? {for (final marker in group) marker.info.id}
+        : <String>{};
     _sourceZoom = zoom;
     return NLatLngBounds.from(group.map((marker) => marker.position));
   }
@@ -80,8 +83,9 @@ class SchoolClusterSelection {
     double zoom,
     void Function(NLatLngBounds) focus,
   ) {
-    if (zoom < _sourceZoom - 0.01 ||
-        !markers.any((marker) => _ids.contains(marker.info.id))) {
+    if (_ids.isNotEmpty &&
+        (zoom <= _sourceZoom + 0.01 ||
+            !markers.any((marker) => _ids.contains(marker.info.id)))) {
       _ids.clear();
     }
     return schoolClusters(markers, zoom, (group, level) {
