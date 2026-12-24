@@ -377,14 +377,14 @@ void main() {
       for (var i = 0; i < 700; i++)
         NMarker(
           id: 'kindergarten:$i',
-          position: NLatLng(36.1 + (i ~/ 35) * .015, 127.2 + (i % 35) * .014),
+          position: NLatLng(36.1 + (i ~/ 35) * .015, 127.47 + (i % 35) * .014),
         ),
     };
     expect(selection.build(schools, 6, (_) {}).single.caption?.text, '700');
     final bounds = selection.select(schools.toList(), 6);
     expect(schools.every((m) => bounds.containsPoint(m.position)), isTrue);
     final expanded = selection.build(schools, 10, (_) {});
-    expect(expanded.length, inInclusiveRange(2, 40));
+    expect(expanded.length, inInclusiveRange(2, 200));
     expect(
       expanded.fold<int>(
         0,

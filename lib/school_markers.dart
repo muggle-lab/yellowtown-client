@@ -13,7 +13,7 @@ Set<NMarker> schoolClusters(
   Set<String> expanded = const {},
 }) {
   if (zoom >= 16) return markers;
-  final scale = 256 * math.pow(2, zoom.floor()) / 72;
+  final scale = 256 * math.pow(2, zoom.floor()) / 24;
   final cells = <(int, int), List<NMarker>>{};
   final result = <NMarker>{};
   for (final m in markers) {
