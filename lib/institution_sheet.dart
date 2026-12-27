@@ -11,6 +11,12 @@ import 'review_editor.dart';
 import 'institution_info.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+const _tabStyle = TextStyle(
+  fontFamily: 'WantedSans',
+  fontSize: 15,
+  fontWeight: FontWeight.w700,
+);
+
 class InstitutionSheet extends StatefulWidget {
   const InstitutionSheet({
     super.key,
@@ -185,7 +191,7 @@ class _InstitutionSheetState extends State<InstitutionSheet>
       child: SafeArea(
         top: false,
         child: DefaultTabController(
-          length: 6,
+          length: 2,
           initialIndex: widget.openReviews ? 1 : 0,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -299,34 +305,46 @@ class _InstitutionSheetState extends State<InstitutionSheet>
                   ],
                 ),
               ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12),
-                child: TabBar(
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  labelPadding: EdgeInsets.symmetric(horizontal: 9),
-                  dividerHeight: 0,
-                  indicator: UnderlineTabIndicator(
-                    borderSide: BorderSide(color: brandYellow, width: 3),
-                    borderRadius: BorderRadius.all(Radius.circular(1.5)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                child: Material(
+                  color: colors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: TabBar(
+                      dividerHeight: 0,
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                      labelColor: colors.onSurface,
+                      unselectedLabelColor: colors.onSurfaceVariant,
+                      labelStyle: _tabStyle,
+                      unselectedLabelStyle: _tabStyle,
+                      splashBorderRadius: BorderRadius.circular(9),
+                      indicatorSize: TabBarIndicatorSize.tab,
+                      indicator: BoxDecoration(
+                        color: colors.surface,
+                        borderRadius: BorderRadius.circular(9),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x29232e3d),
+                            offset: Offset(0, 1),
+                            blurRadius: 3,
+                          ),
+                        ],
+                      ),
+                      tabs: const [
+                        Tab(height: 44, text: '한눈에 보기'),
+                        Tab(height: 44, text: '학부모 후기'),
+                      ],
+                    ),
                   ),
-                  tabs: [
-                    Tab(text: '한눈에 보기'),
-                    Tab(text: '학부모 후기'),
-                    Tab(text: '기본정보'),
-                    Tab(text: '교육·운영'),
-                    Tab(text: '시설·환경'),
-                    Tab(text: '공시정보'),
-                  ],
                 ),
               ),
               Expanded(
                 child: TabBarView(
                   children: [
-                    InstitutionInfo(institution: institution, tab: 0),
+                    InstitutionInfo(institution: institution),
                     _reviewPanel(institution, colors),
-                    for (var tab = 1; tab < 5; tab++)
-                      InstitutionInfo(institution: institution, tab: tab),
                   ],
                 ),
               ),

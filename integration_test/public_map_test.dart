@@ -21,7 +21,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, '덕천초등학교병설유치원'));
     await tester.pumpAndSettle();
-    expect(find.text('원아 현황'), findsOneWidget);
+    expect(find.text('원아·학급 현황'), findsOneWidget);
     await tester.tap(find.text('학부모 후기'));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);

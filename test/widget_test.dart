@@ -816,21 +816,30 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, school.name));
     await tester.pumpAndSettle();
-    expect(find.text('원아 현황'), findsOneWidget);
-    await tester.tap(find.text('교육·운영'));
+    expect(find.text('원아·학급 현황'), findsOneWidget);
+    expect(find.text('충족률 95%'), findsOneWidget);
+    expect(find.byType(Tab), findsNWidgets(2));
+    Future<void> expand(String title) async {
+      await tester.ensureVisible(find.text(title));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('교사 5명 · 기간제/강사 8명'), findsOneWidget);
+    await expand('교직원');
+    expect(find.text('일반교사수'), findsOneWidget);
+    // 다른 탭에 다녀와도 펼친 항목이 그대로 남는다.
+    expect(find.text('공시차수별 원아 수'), findsOneWidget);
+    await tester.tap(find.text('학부모 후기'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('연령별 학급 편성'));
-    await tester.pumpAndSettle();
-    expect(find.text('학급 수'), findsOneWidget);
     await tester.tap(find.text('한눈에 보기'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('교육·운영'));
-    await tester.pumpAndSettle();
-    expect(find.text('학급 수'), findsOneWidget);
-    await tester.tap(find.text('한눈에 보기'));
-    await tester.pumpAndSettle();
+    expect(find.text('일반교사수'), findsOneWidget);
+    await expand('통학차량');
+    expect(find.text('차량운영여부'), findsOneWidget);
     await tester.drag(
-      find.byType(ListView).hitTestable().last,
+      find.byKey(PageStorageKey('institution-info-${school.id}')),
       const Offset(0, -400),
     );
     await tester.pumpAndSettle();
@@ -848,7 +857,7 @@ void main() {
     await tester.tap(find.byKey(ValueKey('marker-${school.id}')));
     await tester.pumpAndSettle();
     await tester.drag(
-      find.byType(ListView).hitTestable().last,
+      find.byKey(PageStorageKey('institution-info-${school.id}')),
       const Offset(0, -400),
     );
     await tester.pumpAndSettle();
@@ -873,8 +882,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('result-${school.id}')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('기본정보'));
-    await tester.pumpAndSettle();
+    expect(find.text('기본정보'), findsNWidgets(2));
     expect(find.text(school.fullAddress), findsOneWidget);
   });
   testWidgets('비회원은 연관 후기만 볼 수 있으며 작성 시 로그인한다', (tester) async {
