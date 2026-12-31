@@ -4,7 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
-import '../town_loading_indicator.dart';
+import 'stories_skeleton.dart';
 
 import '../catalog.dart';
 import '../confirmation_sheet.dart';
@@ -14,27 +14,6 @@ import 'community_widgets.dart';
 
 // 일반 프로필은 서버에서 이미 모자이크되므로 운영팀만 앱 로고를 사용한다.
 const _teamAuthorId = '936a5706-3f35-4685-9840-9f9e46c7e3df';
-
-class _TeamBadge extends StatelessWidget {
-  const _TeamBadge();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-    decoration: BoxDecoration(
-      color: const Color(0xFFFFEB98),
-      borderRadius: BorderRadius.circular(6),
-    ),
-    child: const Text(
-      '운영자',
-      style: TextStyle(
-        color: Color(0xFF614300),
-        fontSize: 11,
-        fontWeight: FontWeight.w800,
-      ),
-    ),
-  );
-}
 
 class PostDetailScreen extends StatefulWidget {
   const PostDetailScreen({
@@ -151,9 +130,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       ..remove(widget.api.currentUserId)
       ..removeAll(_photos.keys);
     if (authors.isEmpty) return;
-    final photos = await withoutLoadingOverlay(
-      () => widget.api.authorPhotos(_post.id, authors),
-    );
+    final photos = await widget.api.authorPhotos(_post.id, authors);
     if (mounted && photos.isNotEmpty) setState(() => _photos.addAll(photos));
   }
 
@@ -196,9 +173,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
   Future<void> _load() async {
     try {
-      final comments = await withoutLoadingOverlay(
-        () => widget.api.comments(_post),
-      );
+      final comments = await widget.api.comments(_post);
       if (mounted) {
         setState(() {
           _comments = comments;
@@ -340,7 +315,6 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final muted = TextStyle(fontSize: 13, color: colors.onSurfaceVariant);
     final comments = _comments;
     final showEmpty = !_failed && comments != null && comments.isEmpty;
     final top = comments?.where((c) => c.parentId == null) ?? const [];
@@ -375,46 +349,12 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
           Expanded(
             child: _content(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                  child: Row(
-                    children: [
-                      _avatar(_post.authorId, 40),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 6,
-                              children: [
-                                Text(
-                                  _post.authorName,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                if (_post.authorId == _teamAuthorId)
-                                  const _TeamBadge(),
-                              ],
-                            ),
-                            Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                DongBadge(_post.dong),
-                                Text(
-                                  ' · ${timeAgo(_post.createdAt)}',
-                                  style: muted,
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                CommunityAuthorHeader(
+                  avatar: _avatar(_post.authorId, 40),
+                  author: _post.authorName,
+                  team: _post.authorId == _teamAuthorId,
+                  area: _post.dong,
+                  date: timeAgo(_post.createdAt),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
@@ -503,52 +443,9 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     ),
                   )
                 else if (comments == null)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: TownLoadingIndicator()),
-                  )
+                  const CommentsSkeleton()
                 else if (showEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-                    child: Column(
-                      children: [
-                        const Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            '댓글 0',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        Text(
-                          '첫 댓글을 남겨보세요.',
-                          style: muted.copyWith(fontSize: 16),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                          onPressed: () => _startComment(),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: colors.surfaceContainerHigh,
-                            foregroundColor: colors.onSurface,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          icon: const Icon(
-                            Icons.drive_file_rename_outline,
-                            size: 19,
-                          ),
-                          label: const Text(
-                            '댓글 쓰기',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  const EmptyCommunityComments(),
                 for (final c in top) ...[
                   _CommentTile(
                     key: _commentKey(c.id),
@@ -649,21 +546,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     minLines: 1,
                     maxLines: 4,
                     maxLength: 1000,
-                    decoration: InputDecoration(
-                      hintText: '댓글을 남겨 주세요',
-                      counterText: '',
-                      isDense: true,
-                      filled: true,
-                      fillColor: colors.surfaceContainerLow,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 11,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
+                    decoration: commentDecoration(colors),
                   ),
                 ),
                 IconButton(
@@ -728,7 +611,7 @@ class _CommentTile extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    if (comment.authorId == _teamAuthorId) const _TeamBadge(),
+                    if (comment.authorId == _teamAuthorId) const TeamBadge(),
                     DongBadge(comment.dong, fontSize: 12.5),
                     Text(
                       [

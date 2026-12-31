@@ -44,7 +44,8 @@ class _NotificationSettingsScreenState
     final current = value!;
     final enabling =
         (!current.comments && next.comments) ||
-        (!current.replies && next.replies);
+        (!current.replies && next.replies) ||
+        (!current.debates && next.debates);
     if (await widget.save(next, enabling: enabling)) value = next;
     if (mounted) setState(() => busy = false);
   }
@@ -102,7 +103,11 @@ class _NotificationSettingsScreenState
           value: v.comments,
           onChanged: busy
               ? null
-              : (b) => update((comments: b, replies: v.replies)),
+              : (b) => update((
+                  comments: b,
+                  replies: v.replies,
+                  debates: v.debates,
+                )),
         ),
         const Divider(height: 1),
         SwitchListTile(
@@ -113,7 +118,26 @@ class _NotificationSettingsScreenState
           value: v.replies,
           onChanged: busy
               ? null
-              : (b) => update((comments: v.comments, replies: b)),
+              : (b) => update((
+                  comments: v.comments,
+                  replies: b,
+                  debates: v.debates,
+                )),
+        ),
+        const Divider(height: 1),
+        SwitchListTile(
+          title: const Text('오늘의 육아 토론'),
+          trackColor: track,
+          activeThumbColor: brandYellow,
+          trackOutlineColor: outline,
+          value: v.debates,
+          onChanged: busy
+              ? null
+              : (b) => update((
+                  comments: v.comments,
+                  replies: v.replies,
+                  debates: b,
+                )),
         ),
       ],
     );

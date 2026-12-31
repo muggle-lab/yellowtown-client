@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'login_screen.dart';
 import 'review_skeleton.dart';
 import 'review_tile.dart';
-import 'town_loading_indicator.dart' show withoutLoadingOverlay;
 import 'review_editor.dart';
 import 'catalog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -42,7 +41,7 @@ class _SharedReviewsState extends State<SharedReviews>
   }
 
   // 스켈레톤이 보이는 동안에는 가운데 로딩 표시를 겹쳐 띄우지 않는다.
-  Future<void> load() => rows == null ? withoutLoadingOverlay(_load) : _load();
+  Future<void> load() => _load();
 
   Future<void> _load() async {
     if (await _client.rpc('can_read_reviews') != true) {

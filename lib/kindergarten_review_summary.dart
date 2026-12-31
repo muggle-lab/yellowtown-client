@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'review_ai_summary.dart';
-import 'town_loading_indicator.dart' show withoutLoadingOverlay;
 
 /// 서버의 AI 후기 요약을 학부모 후기 탭 맨 위에 보여준다.
 class KindergartenReviewSummary extends StatefulWidget {
@@ -31,13 +30,11 @@ class _KindergartenReviewSummaryState extends State<KindergartenReviewSummary>
 
   late Future<Map<String, dynamic>?> _summary = _load();
 
-  Future<Map<String, dynamic>?> _load() => withoutLoadingOverlay(
-    () async => Supabase.instance.client
-        .from('public_kindergarten_review_summaries')
-        .select(['one_line_summary', ..._topics.keys].join(','))
-        .eq('kindergarten_code', widget.code)
-        .maybeSingle(),
-  );
+  Future<Map<String, dynamic>?> _load() => Supabase.instance.client
+      .from('public_kindergarten_review_summaries')
+      .select(['one_line_summary', ..._topics.keys].join(','))
+      .eq('kindergarten_code', widget.code)
+      .maybeSingle();
 
   @override
   void didUpdateWidget(covariant KindergartenReviewSummary oldWidget) {

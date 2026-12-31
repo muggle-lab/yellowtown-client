@@ -6,8 +6,6 @@ import 'package:flutter/material.dart';
 import '../catalog.dart';
 import 'community_widgets.dart';
 
-/// A question the home card suggests. Tapping it opens 동네이야기 with a
-/// post draft that starts with this question.
 class SuggestedQuestion {
   const SuggestedQuestion(this.text, this.topic);
   final String text;
@@ -25,7 +23,7 @@ const suggestedQuestions = [
 class StoriesEntryCard extends StatefulWidget {
   const StoriesEntryCard({
     super.key,
-    required this.onAsk,
+
     required this.onOpen,
     this.questions = suggestedQuestions,
     this.interval = const Duration(seconds: 3),
@@ -36,10 +34,6 @@ class StoriesEntryCard extends StatefulWidget {
   /// Guide line under the question.
   final String hint;
 
-  /// Opens 동네이야기 and starts a post with the question.
-  final ValueChanged<SuggestedQuestion> onAsk;
-
-  /// Opens 동네이야기 without a draft.
   final VoidCallback onOpen;
   final List<SuggestedQuestion> questions;
   final Duration interval;
@@ -129,7 +123,7 @@ class _StoriesEntryCardState extends State<StoriesEntryCard>
                     borderRadius: const BorderRadius.horizontal(
                       left: Radius.circular(20),
                     ),
-                    onTap: () => widget.onAsk(_current),
+                    onTap: widget.onOpen,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
                       child: Column(

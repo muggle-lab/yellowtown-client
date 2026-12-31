@@ -14,7 +14,7 @@ import 'push_banner.dart';
 import 'push_firebase_options.dart';
 
 final communityPush = CommunityPush();
-typedef PushSettings = ({bool comments, bool replies});
+typedef PushSettings = ({bool comments, bool replies, bool debates});
 
 typedef PushDestination = ({String? post, String? comment});
 
@@ -27,6 +27,17 @@ PushDestination? pushDestination(RemoteMessage message, String? generation) {
   }
   if (data['environment'] != appEnv) return null;
   if (data['kind'] == 'community_feed') return (post: null, comment: null);
+  if ((data['kind'] == 'parenting_debate' ||
+          (data['kind'] == 'debate_reply' &&
+              data['comment_id'] is String &&
+              (data['comment_id'] as String).isNotEmpty)) &&
+      generation != null &&
+      data['generation'] == generation &&
+      data['event_id'] is String &&
+      data['day'] is String &&
+      RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(data['day'])) {
+    return (post: null, comment: null);
+  }
   if (generation == null ||
       data['generation'] != generation ||
       !const {'post_comment', 'comment_reply'}.contains(data['kind'])) {
@@ -93,8 +104,11 @@ class PendingPushTap {
   }
 }
 
-PushSettings pushPreferences(Map<String, dynamic> data) =>
-    (comments: data['comments'] != false, replies: data['replies'] != false);
+PushSettings pushPreferences(Map<String, dynamic> data) => (
+  comments: data['comments'] != false,
+  replies: data['replies'] != false,
+  debates: data['debates'] != false,
+);
 
 bool shouldAskForPush({
   required bool authorized,
@@ -171,6 +185,7 @@ class CommunityPush with WidgetsBindingObserver implements PushOnboarding {
   late final SharedPreferences _local;
   late final Future<void> Function(String, String, String) _open;
   late final Future<void> Function() _openFeed;
+  late final Future<void> Function(String, String?) _openDebate;
   SupabaseClient get _db => Supabase.instance.client;
   String? get _user => _db.auth.currentUser?.id;
   FirebaseMessaging get _fcm => FirebaseMessaging.instance;
@@ -183,12 +198,14 @@ class CommunityPush with WidgetsBindingObserver implements PushOnboarding {
   Future<void> start(
     Future<void> Function(String, String, String) open,
     Future<void> Function() openFeed,
+    Future<void> Function(String, String?) openDebate,
   ) async {
     if (!Platform.isAndroid && !Platform.isIOS) return;
     try {
       await Firebase.initializeApp(options: pushFirebaseOptions);
       _open = open;
       _openFeed = openFeed;
+      _openDebate = openDebate;
       _local = await SharedPreferences.getInstance();
       // OS-displayed notifications can arrive before Dart runs. Invalidate
       // the previous backend's token before allowing a new registration.
@@ -249,7 +266,7 @@ class CommunityPush with WidgetsBindingObserver implements PushOnboarding {
   Future<Map<String, dynamic>> _settings([
     Map<String, dynamic> params = const {},
   ]) async => await _db.rpc(
-    'community_push_settings',
+    'community_push_settings_v2',
     params: {'p_install': _install, ...params},
   );
 
@@ -264,7 +281,7 @@ class CommunityPush with WidgetsBindingObserver implements PushOnboarding {
           final prefs = await _settings();
           if (_user != user || _leaving == user) return;
           final effective = pushPreferences(prefs);
-          if (!effective.comments && !effective.replies) {
+          if (!effective.comments && !effective.replies && !effective.debates) {
             _waiting.clear();
             _owner = _generation = null;
             return;
@@ -288,7 +305,8 @@ class CommunityPush with WidgetsBindingObserver implements PushOnboarding {
     bool manual = false,
     bool enabling = false,
   }) async {
-    final enable = change == null || change.comments || change.replies;
+    final enable =
+        change == null || change.comments || change.replies || change.debates;
     String? token;
     if (enable) {
       const key = _askedKey;
@@ -314,6 +332,7 @@ class CommunityPush with WidgetsBindingObserver implements PushOnboarding {
           if (manual && !enabling && change != null) ...{
             'p_comments': change.comments,
             'p_replies': change.replies,
+            'p_debates': change.debates,
           },
         });
         if (enabling) throw StateError('permission');
@@ -333,6 +352,7 @@ class CommunityPush with WidgetsBindingObserver implements PushOnboarding {
       if (change != null) ...{
         'p_comments': change.comments,
         'p_replies': change.replies,
+        'p_debates': change.debates,
       },
     });
     if (user != _user || _leaving == user) return;
@@ -414,7 +434,19 @@ class CommunityPush with WidgetsBindingObserver implements PushOnboarding {
     if (_seen.length > 128) _seen.remove(_seen.first);
     inboxChanges.add(null);
     void open() {
-      if (post == null || comment == null) {
+      if (data['kind'] == 'parenting_debate' ||
+          data['kind'] == 'debate_reply') {
+        if (owner != null &&
+            owner == _user &&
+            _generation == data['generation']) {
+          unawaited(
+            _openDebate(
+              data['day'],
+              data['kind'] == 'debate_reply' ? data['comment_id'] : null,
+            ),
+          );
+        }
+      } else if (post == null || comment == null) {
         unawaited(_openFeed());
       } else if (owner != null &&
           _user == owner &&
@@ -428,6 +460,11 @@ class CommunityPush with WidgetsBindingObserver implements PushOnboarding {
       open();
       return;
     }
+    if (data['kind'] == 'debate_reply' &&
+        ActivePost.of('debate:${data['day']}')) {
+      updates.add('debate:${data['day']}');
+      return;
+    }
     if (post != null && ActivePost.of(post)) {
       updates.add(post);
       return;
@@ -436,7 +473,11 @@ class CommunityPush with WidgetsBindingObserver implements PushOnboarding {
     if (overlay == null) return;
     _banner.show(
       overlay,
-      post == null
+      data['kind'] == 'debate_reply'
+          ? '육아 토론에서 내 댓글에 답글이 달렸어요.'
+          : data['kind'] == 'parenting_debate'
+          ? '🐥 오늘의 육아 토론이 열렸어요.'
+          : post == null
           ? '동네 이야기 보기'
           : data['kind'] == 'comment_reply'
           ? '내 댓글에 답글이 달렸어요.'

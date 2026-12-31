@@ -88,7 +88,7 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
     if (_cachedIndex == null ||
         DateTime.now().difference(_indexTime!) > const Duration(minutes: 5)) {
       _indexTime = DateTime.now();
-      _cachedIndex = withoutLoadingOverlay(_fetchIndex);
+      _cachedIndex = _fetchIndex();
     }
     final pending = _cachedIndex!;
     try {

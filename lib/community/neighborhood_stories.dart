@@ -1,6 +1,8 @@
+import 'parenting_debate.dart';
+import 'supabase_community_api.dart';
 import 'community_push.dart';
 import 'package:flutter/material.dart';
-import '../town_loading_indicator.dart';
+import 'stories_skeleton.dart';
 
 import '../app_sheet.dart';
 import '../catalog.dart';
@@ -12,7 +14,6 @@ import 'neighborhood_settings_sheet.dart';
 import 'neighborhood_verification.dart';
 import 'post_detail.dart';
 import 'post_editor.dart';
-import 'stories_entry_card.dart';
 
 /// 동네이야기: the city community feed.
 ///
@@ -20,17 +21,8 @@ import 'stories_entry_card.dart';
 /// community around their current location. Other communities cannot be
 /// browsed. Without location permission only a permission screen shows.
 class NeighborhoodStoriesScreen extends StatefulWidget {
-  const NeighborhoodStoriesScreen({
-    super.key,
-    required this.services,
-    this.question,
-  });
+  const NeighborhoodStoriesScreen({super.key, required this.services});
   final CommunityServices services;
-
-  /// A question picked on the home card. When the user can write in the
-  /// community that opens (verified there, or standing in it), a post with
-  /// this question starts right away.
-  final SuggestedQuestion? question;
 
   @override
   State<NeighborhoodStoriesScreen> createState() =>
@@ -122,14 +114,14 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
           _gate = null;
         });
       }
-      await withoutLoadingOverlay(_reloadMine);
+      await _reloadMine();
       if (!mounted) return false;
       final fix = await widget.services.locate();
       if (!mounted) return false;
       AreaLookup? area;
       if (fix case GotLocation(:final position)) {
         try {
-          area = await withoutLoadingOverlay(() => _api.lookup(position));
+          area = await _api.lookup(position);
         } catch (_) {}
         if (!mounted) return false;
       }
@@ -147,7 +139,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
       }
       setState(() => _starting = false);
       await _open(open);
-      await _askQuestion();
+
       return false;
     }
   }
@@ -158,17 +150,6 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
     _community = null;
   });
 
-  /// Starts the home card's question once, if the user can write here.
-  Future<void> _askQuestion() async {
-    final question = widget.question;
-    if (question == null || _asked || !mounted) return;
-    _asked = true;
-    final here = _here?.community == _community;
-    if (_verifiedHere != null || here) await _write(question);
-  }
-
-  bool _asked = false;
-
   Future<void> _open(Community community) async {
     setState(() {
       _community = community;
@@ -176,8 +157,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
       _postsFailed = false;
       _district = null;
     });
-    // The feed already displays its own loading indicator.
-    await withoutLoadingOverlay(_loadPosts);
+    await _loadPosts();
   }
 
   Future<void> _loadPosts() async {
@@ -241,17 +221,13 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
   Future<Neighborhood?> _ensureWriter() async =>
       _verifiedHere ?? await _verify(VerifyReason.write);
 
-  Future<void> _write([SuggestedQuestion? question]) async {
+  Future<void> _write() async {
     final author = await _ensureWriter();
     if (author == null || !mounted) return;
     final created = await Navigator.of(context).push<CommunityPost>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => PostEditor(
-          api: _api,
-          author: author,
-          initialTopic: question?.topic,
-        ),
+        builder: (_) => PostEditor(api: _api, author: author),
       ),
     );
     if (created != null && mounted) {
@@ -363,6 +339,10 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
       return Scaffold(
         // 어느 커뮤니티를 열지 정해지기 전에는 제목을 비워 둔다.
         appBar: AppBar(),
+        body: const SingleChildScrollView(
+          physics: NeverScrollableScrollPhysics(),
+          child: Column(children: [DebateSkeleton(), StoriesSkeleton()]),
+        ),
       );
     }
     if (community == null) {
@@ -376,7 +356,16 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
         floatingActionButton: showCommunityMap
             ? const CommunityMapButton()
             : null,
-        body: _gateView(),
+        body: _api is SupabaseCommunityApi && _gate != _Gate.denied
+            ? CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: ParentingDebate(signIn: widget.services.signIn),
+                  ),
+                  SliverFillRemaining(hasScrollBody: false, child: _gateView()),
+                ],
+              )
+            : _gateView(),
       );
     }
     final verified = _verifiedHere;
@@ -473,10 +462,14 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
       body: RefreshIndicator(
         color: slateBlue,
         strokeWidth: 2.5,
-        onRefresh: () => withoutLoadingOverlay(_loadPosts),
+        onRefresh: _loadPosts,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
+            if (_api is SupabaseCommunityApi)
+              SliverToBoxAdapter(
+                child: ParentingDebate(signIn: widget.services.signIn),
+              ),
             if (community.hasDistricts)
               SliverList.list(
                 children: [
@@ -534,7 +527,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
       ];
     }
     if (posts == null) {
-      return [_centered(const TownLoadingIndicator())];
+      return const [SliverToBoxAdapter(child: StoriesSkeleton())];
     }
     final shown = posts
         .where((p) => _district == null || p.district == _district)

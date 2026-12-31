@@ -4,8 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'town_loading_indicator.dart';
-
 Color noticeSurface(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
     ? const Color(0xff403722)
@@ -36,13 +34,10 @@ class _AdmissionNoticeState extends State<AdmissionNotice> {
   // Fetch once when the home screen opens; hide locally when it expires.
   Future<void> _load() async {
     try {
-      final row = await withoutLoadingOverlay(
-        // Await inside the zone: the query is sent only when awaited.
-        () async => await Supabase.instance.client
-            .from('home_notice')
-            .select()
-            .maybeSingle(),
-      );
+      final row = await Supabase.instance.client
+          .from('home_notice')
+          .select()
+          .maybeSingle();
       if (!mounted) return;
       final end = DateTime.tryParse(row?['ends_at'] as String? ?? '');
       final remaining = end?.difference(DateTime.now());

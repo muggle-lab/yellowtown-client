@@ -322,11 +322,8 @@ void main() {
       );
       await tester.pumpWidget(
         MaterialApp(
-          home: buildLoadingOverlay(
-            Scaffold(
-              body: EmptyReviews(school: school, onWrite: () {}),
-            ),
-            visible: true,
+          home: Scaffold(
+            body: EmptyReviews(school: school, onWrite: () {}),
           ),
         ),
       );
@@ -522,8 +519,6 @@ void main() {
   testWidgets('위치 권한 조회가 응답하지 않아도 지도 로딩을 끝내고 안내한다', (tester) async {
     final data = (await tester.runAsync(() => PublicMapData.load(rootBundle)))!;
     final pending = Completer<bool>();
-    final finish = beginLoading();
-    addTearDown(finish);
     await tester.pumpWidget(
       YellowTown(
         publicMap: data,
@@ -936,10 +931,7 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-        home: buildLoadingOverlay(
-          Scaffold(body: SharedReviews(institution: school)),
-          visible: true,
-        ),
+        home: Scaffold(body: SharedReviews(institution: school)),
       ),
     );
     await waitForSearch(tester, '전체 보기');

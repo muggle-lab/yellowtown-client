@@ -19,3 +19,7 @@ verify_jwt = false
 [functions.naver-reviews]
 # Guest search. Validate the publishable key through the public catalog API.
 verify_jwt = false
+
+[functions.debate-push]
+# Authenticated with the worker secret.
+verify_jwt = false

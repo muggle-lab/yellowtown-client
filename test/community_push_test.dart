@@ -7,8 +7,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yellow_town/community/community_push.dart';
 
 void main() {
+  test('토론 답글 푸시는 날짜와 답글 ID, 등록 세대를 확인한다', () {
+    RemoteMessage message(String day, String id) => RemoteMessage(
+      data: {
+        'kind': 'debate_reply',
+        'environment': appEnv,
+        'generation': 'g',
+        'event_id': 'evt',
+        'day': day,
+        'comment_id': id,
+      },
+    );
+    final msg = message('2027-01-02', 'reply');
+    expect(pushDestination(msg, 'g'), isNotNull);
+    expect(pushDestination(msg, 'old'), isNull);
+    expect(pushDestination(message('', 'reply'), 'g'), isNull);
+    expect(pushDestination(message('2027-01-02', ''), 'g'), isNull);
+  });
   testWidgets('알림 화면에서 댓글과 답글 설정을 독립적으로 변경한다', (tester) async {
-    var saved = (comments: true, replies: false);
+    var saved = (comments: true, replies: false, debates: false);
     await tester.pumpWidget(
       MaterialApp(
         home: NotificationSettingsScreen(
@@ -22,7 +39,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('알림'), findsOneWidget);
-    expect(find.byType(SwitchListTile), findsNWidgets(2));
+    expect(find.byType(SwitchListTile), findsNWidgets(3));
     for (final tile in tester.widgetList<SwitchListTile>(
       find.byType(SwitchListTile),
     )) {
@@ -39,21 +56,44 @@ void main() {
     }
     await tester.tap(find.text('내 글에 달린 댓글'));
     await tester.pumpAndSettle();
-    expect(saved, (comments: false, replies: false));
+    expect(saved, (comments: false, replies: false, debates: false));
     await tester.tap(find.text('내 댓글에 달린 답글'));
     await tester.pumpAndSettle();
-    expect(saved, (comments: false, replies: true));
+    expect(saved, (comments: false, replies: true, debates: false));
+    await tester.tap(find.text('오늘의 육아 토론'));
+    await tester.pumpAndSettle();
+    expect(saved, (comments: false, replies: true, debates: true));
+    await tester.tap(find.text("오늘의 육아 토론"));
+    await tester.pumpAndSettle();
+    expect(saved, (comments: false, replies: true, debates: false));
   });
-  test('설정이 없을 때만 두 알림을 기본으로 켠다', () {
+  test('토론 알림은 현재 기기 등록 세대에만 전달한다', () {
+    const msg = RemoteMessage(
+      data: {
+        'kind': 'parenting_debate',
+        'environment': appEnv,
+        'event_id': 'e',
+        'generation': 'g',
+        'day': '2027-01-01',
+      },
+    );
+    expect(pushDestination(msg, 'g'), isNotNull);
+    expect(pushDestination(msg, 'old'), isNull);
+  });
+  test('설정이 없을 때만 세 알림을 기본으로 켠다', () {
     expect(pushPreferences({'comments': null, 'replies': null}), (
       comments: true,
       replies: true,
+      debates: true,
     ));
+    expect(pushPreferences({'debates': false}).debates, isFalse);
+    expect(pushPreferences({'debates': true}).debates, isTrue);
     for (final comments in [true, false]) {
       for (final replies in [true, false]) {
         expect(pushPreferences({'comments': comments, 'replies': replies}), (
           comments: comments,
           replies: replies,
+          debates: true,
         ));
       }
     }

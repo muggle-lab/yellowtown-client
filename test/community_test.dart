@@ -1,3 +1,4 @@
+import 'package:yellow_town/community/stories_skeleton.dart';
 import 'package:yellow_town/profile_avatar.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
@@ -50,7 +51,7 @@ class _MapAssets extends CachingAssetBundle {
 Future<void> _open(
   WidgetTester tester,
   CommunityApi api, {
-  SuggestedQuestion? question,
+
   LocationFix fix = const GotLocation(NLatLng(37.39, 126.92)),
   List<LocationFix>? fixes,
 }) async {
@@ -60,7 +61,6 @@ Future<void> _open(
       bundle: _MapAssets(),
       child: MaterialApp(
         home: NeighborhoodStoriesScreen(
-          question: question,
           services: CommunityServices(
             api: api,
             locate: () async => queue.isEmpty ? fix : queue.removeAt(0),
@@ -543,18 +543,12 @@ void main() {
     expect(find.byKey(const Key('add-neighborhood')), findsOneWidget);
   });
 
-  testWidgets('홈 질문 카드는 질문을 돌아가며 보여주고 눌린 질문을 알려준다', (tester) async {
-    SuggestedQuestion? asked;
+  testWidgets('홈 질문 카드는 질문을 돌아가며 보여주고 어디를 눌러도 목록을 연다', (tester) async {
     var opened = 0;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: Center(
-            child: StoriesEntryCard(
-              onAsk: (q) => asked = q,
-              onOpen: () => opened++,
-            ),
-          ),
+          body: Center(child: StoriesEntryCard(onOpen: () => opened++)),
         ),
       ),
     );
@@ -570,29 +564,20 @@ void main() {
     final second = shown();
     expect(second, isNot(first));
     await tester.tap(find.byKey(const Key('ask-suggested-question')));
-    expect(asked?.text, second);
-    await tester.tap(find.byKey(const Key('open-stories-feed')));
     expect(opened, 1);
+    await tester.tap(find.byKey(const Key('open-stories-feed')));
+    expect(opened, 2);
   });
 
-  testWidgets('질문 카드에서 들어오면 인증 뒤 빈 제목으로 글쓰기를 시작한다', (tester) async {
-    await _open(tester, _api(), question: suggestedQuestions[1]);
-    expect(find.text('글을 쓰려면 동네 인증이 필요해요'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('confirm-verify')));
-    await tester.pumpAndSettle();
-    final title = tester.widget<TextField>(find.byKey(const Key('post-title')));
-    expect(title.controller!.text, isEmpty);
-    expect(title.decoration!.hintText, '제목을 입력하세요.');
-    expect(find.text('병원'), findsNothing);
+  testWidgets('목록 진입 시 자동으로 글쓰기나 인증을 시작하지 않는다', (tester) async {
+    await _open(tester, _api());
+    expect(find.text('글을 쓰려면 동네 인증이 필요해요'), findsNothing);
+    expect(find.byKey(const Key('post-title')), findsNothing);
+    expect(find.text('글쓰기'), findsOneWidget);
   });
 
   testWidgets('질문 카드로 들어와도 지금 위치를 모르면 피드만 연다', (tester) async {
-    await _open(
-      tester,
-      _api(),
-      question: suggestedQuestions.first,
-      fix: const LocationDenied(),
-    );
+    await _open(tester, _api(), fix: const LocationDenied());
     expect(find.text('위치 정보 사용 설정'), findsOneWidget);
     expect(find.text('글을 쓰려면 동네 인증이 필요해요'), findsNothing);
   });
@@ -641,6 +626,8 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(TownLoadingIndicator), findsNothing);
+    expect(find.byType(DebateSkeleton), findsOneWidget);
+    expect(find.byType(StoriesSkeleton), findsOneWidget);
     expect(find.text('동네이야기'), findsNothing);
     located.complete(const GotLocation(NLatLng(37.39, 126.92)));
     await tester.pumpAndSettle();
@@ -654,9 +641,7 @@ void main() {
       home: MediaQuery(
         data: MediaQueryData(disableAnimations: still),
         child: Scaffold(
-          body: Center(
-            child: StoriesEntryCard(onAsk: (_) {}, onOpen: () {}),
-          ),
+          body: Center(child: StoriesEntryCard(onOpen: () {})),
         ),
       ),
     );

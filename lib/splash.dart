@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'town_loading_indicator.dart';
-
 /// Matches the app icon and native launch screen background (#FFF4CC).
 const splashBackground = Color(0xfffff4cc);
 
@@ -48,10 +46,7 @@ class _StartupSplashState extends State<StartupSplash>
       return Stack(
         fit: StackFit.expand,
         children: [
-          ExcludeSemantics(
-            excluding: playing,
-            child: buildLoadingOverlay(child!, visible: !playing),
-          ),
+          ExcludeSemantics(excluding: playing, child: child!),
           if (playing)
             AbsorbPointer(
               child: Opacity(

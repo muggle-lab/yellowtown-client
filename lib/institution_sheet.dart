@@ -1,7 +1,6 @@
 import 'favorites.dart';
 import 'recruitment_dates.dart';
 import 'empty_reviews.dart';
-import 'town_loading_indicator.dart';
 import 'review_tile.dart';
 import 'package:flutter/material.dart';
 
@@ -63,7 +62,7 @@ class _InstitutionSheetState extends State<InstitutionSheet>
   }
 
   void _load() {
-    _reviews = trackLoading(_readReviews);
+    _reviews = _readReviews();
     // The review tab may be opened after the read has already failed.
     _reviews.ignore();
   }

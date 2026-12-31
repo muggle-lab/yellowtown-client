@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_naver_map/flutter_naver_map.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'public_map.dart';
-import 'town_loading_indicator.dart';
 
 // World-anchored Mercator cells keep groups stable during small pans.
 Set<NMarker> schoolClusters(
@@ -110,7 +109,7 @@ Future<List<Map<String, dynamic>>?> schoolRows(
   NLatLngBounds bounds, {
   required bool summary,
   required bool Function() current,
-}) => withoutLoadingOverlay(() async {
+}) async {
   final rows = <Map<String, dynamic>>[];
   final limit = summary ? 1000 : 200;
   String? cursor;
@@ -134,7 +133,7 @@ Future<List<Map<String, dynamic>>?> schoolRows(
     cursor = page.last['code'] as String;
   }
   return null;
-});
+}
 
 Set<NMarker> summaryMarkers(
   List<Map<String, dynamic>> rows,

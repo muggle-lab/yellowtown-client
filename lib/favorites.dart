@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'town_loading_indicator.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -65,19 +64,19 @@ class SchoolFavorites extends ChangeNotifier {
       _dirty.add(user);
       return;
     }
-    unawaited(
-      withoutLoadingOverlay(() async {
-        try {
-          await _sync(user);
-        } catch (_) {
-          // Keep the device cache and durable changes for the next foreground sync.
-          debugPrint('Favorite synchronization will retry.');
-        } finally {
-          _running.remove(user);
-          if (_dirty.remove(user)) refresh();
-        }
-      }),
-    );
+    unawaited(_refreshUser(user));
+  }
+
+  Future<void> _refreshUser(String user) async {
+    try {
+      await _sync(user);
+    } catch (_) {
+      // Keep the device cache and durable changes for the next foreground sync.
+      debugPrint('Favorite synchronization will retry.');
+    } finally {
+      _running.remove(user);
+      if (_dirty.remove(user)) refresh();
+    }
   }
 
   Future<void> _sync(String user) async {

@@ -1,6 +1,7 @@
 import 'school_markers.dart';
 import 'favorites.dart';
 import 'community/community_push.dart';
+import 'community/parenting_debate.dart';
 import 'app_env.dart';
 import 'app_sheet.dart';
 import 'dart:async';
@@ -31,7 +32,6 @@ import 'location_permission_screen.dart';
 import 'notification_permission_screen.dart';
 import 'profile_screen.dart';
 import 'splash.dart';
-import 'town_loading_indicator.dart';
 
 // Display size of the logo in flutter_naver_map 1.4.4.
 const _naverLogoSize = Size(48, 17);
@@ -42,7 +42,6 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   checkAppEnv();
   await Supabase.initialize(
-    httpClient: LoadingHttpClient(),
     url: supabaseUrl,
     publishableKey: supabasePublishableKey,
   );
@@ -81,13 +80,22 @@ Future<void> main() async {
           ),
   );
   unawaited(
-    communityPush.start(openPushPost, () async {
-      await communityPush.navigator.currentState?.push<void>(
-        MaterialPageRoute(
-          builder: (_) => NeighborhoodStoriesScreen(services: app.community),
-        ),
-      );
-    }),
+    communityPush.start(
+      openPushPost,
+      () async {
+        await communityPush.navigator.currentState?.push<void>(
+          MaterialPageRoute(
+            builder: (_) => NeighborhoodStoriesScreen(services: app.community),
+          ),
+        );
+      },
+      (day, comment) => openDebateNotification(
+        communityPush.navigator,
+        day,
+        app.community.signIn,
+        comment,
+      ),
+    ),
   );
 }
 
@@ -209,12 +217,6 @@ class _MapHomeState extends State<MapHome>
       ..setCircleColor(brandYellow.withValues(alpha: .4 * (1 - progress)));
   }
 
-  VoidCallback? _finishMapLoad;
-
-  void _onMapAuthChanged() {
-    if (_mapAuthFailed.value) _finishMapLoad?.call();
-  }
-
   NaverMapController? _naver;
   final _camera = TransformationController();
   InstitutionType? _filter;
@@ -234,12 +236,6 @@ class _MapHomeState extends State<MapHome>
       vsync: this,
       duration: const Duration(milliseconds: 1600),
     )..addListener(_animateLocation);
-    if (widget.useNaverMap &&
-        widget.publicMap != null &&
-        !_mapAuthFailed.value) {
-      _finishMapLoad = beginLoading();
-      _mapAuthFailed.addListener(_onMapAuthChanged);
-    }
     if (widget.useNaverMap) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _resolveInitialTarget();
@@ -259,10 +255,7 @@ class _MapHomeState extends State<MapHome>
     );
     _permissionRoute = route;
     try {
-      return await hideLoadingWhile<bool?>(
-            () => Navigator.of(context).push(route),
-          ) ??
-          false;
+      return await Navigator.of(context).push(route) ?? false;
     } finally {
       _permissionRoute = null;
     }
@@ -322,14 +315,11 @@ class _MapHomeState extends State<MapHome>
       if (!mounted || !show || ModalRoute.of(context)?.isCurrent != true) {
         return;
       }
-      await hideLoadingWhile(
-        () => Navigator.of(context).push<bool>(
-          MaterialPageRoute(
-            fullscreenDialog: true,
-            builder: (_) => NotificationPermissionScreen(
-              request: push.requestNotifications,
-            ),
-          ),
+      await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) =>
+              NotificationPermissionScreen(request: push.requestNotifications),
         ),
       );
       await push.finishIntro();
@@ -639,8 +629,6 @@ class _MapHomeState extends State<MapHome>
   @override
   void dispose() {
     _mapLoadDeadline?.cancel();
-    _mapAuthFailed.removeListener(_onMapAuthChanged);
-    _finishMapLoad?.call();
     _pulse.dispose();
     _camera.dispose();
     super.dispose();
@@ -704,7 +692,7 @@ class _MapHomeState extends State<MapHome>
   }
 
   /// 위치 권한이 없으면 홈에서 권한 시트만 띄우고 동네이야기는 열지 않는다.
-  Future<void> _openStories([SuggestedQuestion? question]) async {
+  Future<void> _openStories() async {
     final services = widget.community;
     if (!await services.hasLocationPermission()) {
       if (!mounted) return;
@@ -714,8 +702,7 @@ class _MapHomeState extends State<MapHome>
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            NeighborhoodStoriesScreen(services: services, question: question),
+        builder: (_) => NeighborhoodStoriesScreen(services: services),
       ),
     );
   }
@@ -802,8 +789,7 @@ class _MapHomeState extends State<MapHome>
                     valueListenable: _mapAuthFailed,
                     builder: (context, failed, _) => failed
                         ? const Center(child: Text('네이버 지도 인증을 확인해 주세요.'))
-                        // Wait for the first location so the map opens there;
-                        // the loading overlay covers this moment.
+                        // Wait for the first location so the map opens there.
                         : !_initialTargetResolved
                         ? const SizedBox.shrink()
                         : NaverMap(
@@ -837,7 +823,6 @@ class _MapHomeState extends State<MapHome>
                               debugPrint('Naver Map loaded');
                               _mapLoadDeadline?.cancel();
                               _mapLoaded = true;
-                              _finishMapLoad?.call();
                               _loadInitialArea(bounds.biggest, origin, sx, sy);
                             },
                             onMapReady: (controller) {
@@ -856,7 +841,6 @@ class _MapHomeState extends State<MapHome>
                                     debugPrint(
                                       'Naver Map tile loading timed out',
                                     );
-                                    _finishMapLoad?.call();
                                     _loadInitialArea(
                                       bounds.biggest,
                                       origin,
@@ -1101,8 +1085,7 @@ class _MapHomeState extends State<MapHome>
                                   alignment: Alignment.centerRight,
                                   child: StoriesEntryCard(
                                     key: const Key('open-neighborhood-stories'),
-                                    onOpen: () => _openStories(),
-                                    onAsk: _openStories,
+                                    onOpen: _openStories,
                                   ),
                                 ),
                               ),

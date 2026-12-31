@@ -4,7 +4,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'catalog.dart';
 import 'profile_app_bar.dart';
 import 'review_skeleton.dart';
-import 'town_loading_indicator.dart' show withoutLoadingOverlay;
 
 Future<Map> _request(Institution school, String source) async {
   final response = await Supabase.instance.client.functions
@@ -136,12 +135,8 @@ class _ExternalReviewsState extends State<ExternalReviews>
   @override
   bool get wantKeepAlive => true;
 
-  Future<List<_Feed>> load() => withoutLoadingOverlay(
-    () => Future.wait([
-      _fetch(widget.school, false),
-      _fetch(widget.school, true),
-    ]),
-  );
+  Future<List<_Feed>> load() =>
+      Future.wait([_fetch(widget.school, false), _fetch(widget.school, true)]);
   late Future<List<_Feed>> results = load();
   @override
   void didUpdateWidget(ExternalReviews oldWidget) {

@@ -259,3 +259,120 @@ class CheckLine extends StatelessWidget {
     ),
   );
 }
+
+class TeamBadge extends StatelessWidget {
+  const TeamBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFFEB98),
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: const Text(
+      '운영자',
+      style: TextStyle(
+        color: Color(0xFF614300),
+        fontSize: 11,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+  );
+}
+
+class CommunityAuthorHeader extends StatelessWidget {
+  const CommunityAuthorHeader({
+    super.key,
+    required this.avatar,
+    required this.author,
+    required this.team,
+    required this.area,
+    required this.date,
+  });
+  final Widget avatar;
+  final String author, area, date;
+  final bool team;
+  @override
+  Widget build(BuildContext context) {
+    final muted = TextStyle(
+      fontSize: 13,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: Row(
+        children: [
+          avatar,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  children: [
+                    Text(
+                      author,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (team) const TeamBadge(),
+                  ],
+                ),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    DongBadge(area),
+                    Text(' · $date', style: muted),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class EmptyCommunityComments extends StatelessWidget {
+  const EmptyCommunityComments({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final muted = TextStyle(color: colors.onSurfaceVariant);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      child: Column(
+        children: [
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '댓글 0',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text('첫 댓글을 남겨보세요.', style: muted.copyWith(fontSize: 16)),
+        ],
+      ),
+    );
+  }
+}
+
+InputDecoration commentDecoration(ColorScheme colors) => InputDecoration(
+  hintText: '댓글을 남겨 주세요',
+  counterText: '',
+  isDense: true,
+  filled: true,
+  fillColor: colors.surfaceContainerLow,
+  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+  border: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(20),
+    borderSide: BorderSide.none,
+  ),
+);

@@ -10,7 +10,6 @@ import '../feedback_screen.dart';
 import '../login_screen.dart';
 import '../notification_settings_screen.dart';
 import '../profile_app_bar.dart';
-import '../town_loading_indicator.dart';
 import 'community_push.dart';
 
 const _welcomeId = 'welcome';
@@ -101,9 +100,7 @@ class _InboxButtonState extends State<InboxButton> with WidgetsBindingObserver {
     }
     if (user == null) return;
     try {
-      final result = await withoutLoadingOverlay(
-        () async => await db.rpc('community_inbox', params: {'p_owner': user}),
-      );
+      final result = await db.rpc('community_inbox', params: {'p_owner': user});
       final welcome = await _welcome(user);
       if (mounted && ticket == request && db.auth.currentUser?.id == user) {
         setState(
@@ -227,15 +224,13 @@ class _InboxScreenState extends State<_InboxScreen>
         widget.owner,
         markRead: read.contains(_welcomeId),
       );
-      final data = await withoutLoadingOverlay(
-        () async => await db.rpc(
-          'community_inbox',
-          params: {
-            'p_owner': widget.owner,
-            'p_list': true,
-            'p_read': read.where((id) => id != _welcomeId).toList(),
-          },
-        ),
+      final data = await db.rpc(
+        'community_inbox',
+        params: {
+          'p_owner': widget.owner,
+          'p_list': true,
+          'p_read': read.where((id) => id != _welcomeId).toList(),
+        },
       );
       if (!mounted || !signedIn) return;
       if (ticket != request) {
