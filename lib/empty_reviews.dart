@@ -1,3 +1,5 @@
+import 'kindergarten_review_summary.dart';
+import 'review_ai_summary.dart' show ParentReviewsTitle;
 import 'catalog.dart';
 import 'external_reviews.dart';
 import 'package:flutter/material.dart';
@@ -21,6 +23,19 @@ class EmptyReviews extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               child: Column(
                 children: [
+                  if (school != null) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: KindergartenReviewSummary(
+                        school!.id.substring('kindergarten:'.length),
+                      ),
+                    ),
+                    const SizedBox(
+                      width: double.infinity,
+                      child: ParentReviewsTitle(),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
                   Image.asset(
                     'assets/review-diary.png',
                     width: school == null ? 120 : 98,
@@ -29,7 +44,7 @@ class EmptyReviews extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    '아직 학부모 후기가 없어요',
+                    '아직 노랑동네 학부모 후기가 없어요',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,

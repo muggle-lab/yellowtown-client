@@ -1,4 +1,5 @@
 import 'package:flutter_naver_map/flutter_naver_map.dart';
+import 'package:yellow_town/review_ai_summary.dart';
 import 'package:yellow_town/school_markers.dart';
 import 'dart:async' show Completer;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -122,6 +123,15 @@ void main() {
                 ],
               }),
             ),
+            200,
+            request: request,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path ==
+            '/rest/v1/public_kindergarten_review_summaries') {
+          return http.Response(
+            '[]',
             200,
             request: request,
             headers: {'content-type': 'application/json'},
@@ -256,7 +266,10 @@ void main() {
       ),
     );
   });
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    showMockReviewAiSummary = false;
+  });
   const search = Key('institution-search');
   const body = Key('review-body');
   const cameraKey = Key('example-map');
@@ -271,6 +284,31 @@ void main() {
     expect(find.text(label), findsOneWidget);
     await tester.pumpAndSettle();
   }
+
+  testWidgets('학부모 후기 0건 화면은 제목과 빈 안내를 표시한다', (tester) async {
+    final school = Institution.publicRecord(
+      name: '테스트 유치원',
+      code: 'empty',
+      timing: '20262',
+      hours: '',
+      address: '',
+      position: null,
+      operator: '',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EmptyReviews(school: school, onWrite: () {}),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(
+      tester.getTopLeft(find.text('학부모 후기')).dy,
+      lessThan(tester.getTopLeft(find.text('아직 노랑동네 학부모 후기가 없어요')).dy),
+    );
+    await waitForSearch(tester, '네이버에서 직접 검색 ↗');
+  });
 
   for (final code in ['empty', 'school-a', 'blog-only']) {
     testWidgets('학부모 후기 0건 연관 후기 표시 $code', (tester) async {
@@ -305,7 +343,7 @@ void main() {
         find.textContaining('네이버 카페 ·'),
         findsNWidgets(code == 'school-a' ? 5 : 0),
       );
-      expect(find.text('아직 학부모 후기가 없어요'), findsOneWidget);
+      expect(find.text('아직 노랑동네 학부모 후기가 없어요'), findsOneWidget);
       expect(
         find.text('전체 보기'),
         code == 'empty' ? findsNothing : findsOneWidget,
@@ -766,7 +804,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('학부모 후기'));
     await tester.pumpAndSettle();
-    expect(find.text('아직 학부모 후기가 없어요'), findsOneWidget);
+    expect(find.text('아직 노랑동네 학부모 후기가 없어요'), findsOneWidget);
     await tester.tap(find.text('후기 작성하기'));
     await tester.pumpAndSettle();
     final submit = find.widgetWithText(FilledButton, '작성 완료');
@@ -910,7 +948,7 @@ void main() {
     expect(find.byTooltip('후기 더보기'), findsNothing);
     expect(
       tester.getTopLeft(find.text('연관 후기')).dy,
-      greaterThan(tester.getTopLeft(find.text('로그인하고 후기를 한 건 남기면')).dy),
+      greaterThan(tester.getTopLeft(find.text('학부모 후기가 잠겨 있어요')).dy),
     );
     expect(find.text('네이버 카페 · 동네모임'), findsOneWidget);
     expect(find.text('네이버 블로그 · 별맘'), findsNothing);
@@ -1007,7 +1045,7 @@ void main() {
         hasReview ? findsOneWidget : findsNothing,
       );
       expect(
-        find.text('내 후기 한 건으로'),
+        find.text('학부모 후기가 잠겨 있어요'),
         hasReview ? findsNothing : findsOneWidget,
       );
       expect(find.text('네이버 카페 · 동네모임'), findsOneWidget);
@@ -1053,7 +1091,14 @@ void main() {
     await waitForSearch(tester, '네이버에서 직접 검색 ↗');
     expect(find.text(school.name).hitTestable(), findsOneWidget);
     expect(
-      DefaultTabController.of(tester.element(find.text('학부모 후기'))).index,
+      DefaultTabController.of(
+        tester.element(
+          find.descendant(
+            of: find.byType(TabBar),
+            matching: find.text('학부모 후기'),
+          ),
+        ),
+      ).index,
       1,
     );
     final sheet = tester.getRect(find.byType(BottomSheet));

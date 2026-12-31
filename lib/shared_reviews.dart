@@ -1,5 +1,7 @@
+import 'kindergarten_review_summary.dart';
+import 'review_ai_summary.dart' show ParentReviewsTitle;
 import 'app_sheet.dart';
-import 'highlight_message.dart';
+import 'locked_reviews.dart';
 import 'profile_name.dart';
 import 'external_reviews.dart';
 import 'empty_reviews.dart';
@@ -227,15 +229,12 @@ class _SharedReviewsState extends State<SharedReviews>
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              KindergartenReviewSummary(widget.code),
+              const ParentReviewsTitle(),
               if ((user == null || rows == null) && error == null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: HighlightMessage(
-                    highlight: user == null
-                        ? '로그인하고 후기를 한 건 남기면'
-                        : '내 후기 한 건으로',
-                    message: '다른 보호자의 후기를 읽을 수 있어요.',
-                  ),
+                const Padding(
+                  padding: EdgeInsets.only(top: 16, bottom: 24),
+                  child: LockedReviews(),
                 ),
               if (user != null)
                 for (final row in rows ?? [])
