@@ -24,8 +24,11 @@ Duration untilNextDebate(DateTime serverTime) {
 }
 
 class ParentingDebate extends StatefulWidget {
-  const ParentingDebate({super.key, required this.signIn});
+  const ParentingDebate({super.key, required this.signIn, this.onReady});
   final Future<bool> Function(BuildContext) signIn;
+
+  /// 불러오기가 성공하든 실패하든 보여줄 내용이 정해지면 부른다.
+  final VoidCallback? onReady;
   @override
   State<ParentingDebate> createState() => _ParentingDebateState();
 }
@@ -67,9 +70,11 @@ class _ParentingDebateState extends State<ParentingDebate> {
         topics = List<_Row>.from(data['topics'] ?? []);
         today = data['today'];
       });
+      widget.onReady?.call();
     } catch (_) {
       if (!mounted || token != request) return;
       setState(() => failed = true);
+      widget.onReady?.call();
       timer = Timer(const Duration(minutes: 1), load);
     }
   }
@@ -99,8 +104,7 @@ class _ParentingDebateState extends State<ParentingDebate> {
     if (failed) {
       return TextButton(onPressed: load, child: const Text('육아 토론 다시 불러오기'));
     }
-    if (today == null) return const DebateSkeleton();
-    if (topics.isEmpty) return const SizedBox.shrink();
+    if (today == null || topics.isEmpty) return const SizedBox.shrink();
     final current = topics.first['day'] == today;
     final colors = Theme.of(context).colorScheme;
     void participate() => open(topics.first);

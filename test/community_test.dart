@@ -1,4 +1,3 @@
-import 'package:yellow_town/community/stories_skeleton.dart';
 import 'package:yellow_town/profile_avatar.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
@@ -29,6 +28,17 @@ class _UnmappedApi extends DemoCommunityApi {
   @override
   Future<AreaLookup> lookup(NLatLng position) async =>
       const UnmappedArea('화성시 동탄구');
+}
+
+class _SlowPostsApi extends DemoCommunityApi {
+  _SlowPostsApi() : super(currentUserId: () => 'me');
+  final loaded = Completer<void>();
+
+  @override
+  Future<List<CommunityPost>> posts(Community community) async {
+    await loaded.future;
+    return super.posts(community);
+  }
 }
 
 DemoCommunityApi _api({LocatedArea? area}) => DemoCommunityApi(
@@ -611,7 +621,7 @@ void main() {
     expect(find.byType(NeighborhoodStoriesScreen), findsNothing);
   });
 
-  testWidgets('여는 동안에는 내비게이션 제목을 보여주지 않는다', (tester) async {
+  testWidgets('여는 동안에는 빈 화면을 두고 다 불러오면 내용을 보여준다', (tester) async {
     final located = Completer<LocationFix>();
     await tester.pumpWidget(
       MaterialApp(
@@ -626,12 +636,26 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(TownLoadingIndicator), findsNothing);
-    expect(find.byType(DebateSkeleton), findsOneWidget);
-    expect(find.byType(StoriesSkeleton), findsOneWidget);
-    expect(find.text('동네이야기'), findsNothing);
+    expect(find.byType(Text), findsNothing);
+    expect(find.byType(CustomScrollView), findsNothing);
+    expect(find.byKey(const Key('write-post')), findsNothing);
     located.complete(const GotLocation(NLatLng(37.39, 126.92)));
     await tester.pumpAndSettle();
     expect(find.text('동네 이야기 - 안양시'), findsOneWidget);
+    expect(find.byType(CustomScrollView), findsOneWidget);
+    expect(find.byKey(const Key('write-post')), findsOneWidget);
+  });
+
+  testWidgets('동네가 정해져도 글을 다 가져올 때까지 아무것도 그리지 않는다', (tester) async {
+    final api = _SlowPostsApi();
+    await _open(tester, api);
+    expect(find.byType(Text), findsNothing);
+    expect(find.byKey(const Key('write-post')), findsNothing);
+    api.loaded.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('동네 이야기 - 안양시'), findsOneWidget);
+    expect(find.text('병설유치원 2027 추첨 결과 나왔나요?'), findsOneWidget);
+    expect(find.byKey(const Key('write-post')), findsOneWidget);
   });
 
   testWidgets('질문 카드 테두리는 동작 줄이기 설정에서도 계속 돈다', (tester) async {

@@ -2,7 +2,6 @@ import 'parenting_debate.dart';
 import 'supabase_community_api.dart';
 import 'community_push.dart';
 import 'package:flutter/material.dart';
-import 'stories_skeleton.dart';
 
 import '../app_sheet.dart';
 import '../catalog.dart';
@@ -47,6 +46,22 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
   List<CommunityPost>? _posts;
   bool _postsFailed = false;
   String? _district;
+
+  /// 토론 카드와 첫 글 목록이 모두 준비되기 전에는 빈 화면을 둔다.
+  /// 한 번 보여준 뒤에는 동네를 바꿔도 토론 카드를 가리지 않는다.
+  late bool _debateReady = _api is! SupabaseCommunityApi;
+  bool _revealed = false;
+
+  void _revealWhenReady() {
+    if (_revealed || !_debateReady) return;
+    if (_posts == null && !_postsFailed) return;
+    setState(() => _revealed = true);
+  }
+
+  void _onDebateReady() {
+    _debateReady = true;
+    _revealWhenReady();
+  }
 
   Neighborhood? get _verifiedHere =>
       _mine.where((n) => n.community == _community).firstOrNull;
@@ -148,6 +163,8 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
     _starting = false;
     _gate = gate;
     _community = null;
+    _debateReady = _api is! SupabaseCommunityApi;
+    _revealed = false;
   });
 
   Future<void> _open(Community community) async {
@@ -170,10 +187,12 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
           _posts = posts;
           _postsFailed = false;
         });
+        _revealWhenReady();
       }
     } catch (_) {
       if (mounted && community == _community) {
         setState(() => _postsFailed = true);
+        _revealWhenReady();
       }
     }
   }
@@ -336,14 +355,8 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
   Widget build(BuildContext context) {
     final community = _community;
     if (_starting) {
-      return Scaffold(
-        // 어느 커뮤니티를 열지 정해지기 전에는 제목을 비워 둔다.
-        appBar: AppBar(),
-        body: const SingleChildScrollView(
-          physics: NeverScrollableScrollPhysics(),
-          child: Column(children: [DebateSkeleton(), StoriesSkeleton()]),
-        ),
-      );
+      // 어느 커뮤니티를 열지 정해지기 전에는 제목을 비워 둔다.
+      return Scaffold(appBar: AppBar());
     }
     if (community == null) {
       return Scaffold(
@@ -377,125 +390,144 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
         backgroundColor: Theme.of(context).colorScheme.surface,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        title: InkWell(
-          key: const Key('community-switcher'),
-          borderRadius: BorderRadius.circular(8),
-          onTap: _showSettings,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    '동네 이야기 - ${community.name}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                    ),
+        title: !_revealed
+            ? null
+            : InkWell(
+                key: const Key('community-switcher'),
+                borderRadius: BorderRadius.circular(8),
+                onTap: _showSettings,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '동네 이야기 - ${community.name}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const Icon(Icons.keyboard_arrow_down_rounded),
+                      if (tag != null) ...[
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: noticeBackground,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            tag,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: slateBlue,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                const Icon(Icons.keyboard_arrow_down_rounded),
-                if (tag != null) ...[
-                  const SizedBox(width: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: noticeBackground,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      tag,
-                      style: const TextStyle(
-                        fontSize: 12,
+              ),
+      ),
+      // 인증하지 않았고 지금 위치 동네도 아니면(위치가 바뀐 경우) 글쓰기 버튼을 숨긴다.
+      floatingActionButtonAnimator: FloatingActionButtonAnimator.noAnimation,
+      floatingActionButton: !_revealed
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (showCommunityMap)
+                  CommunityMapButton(communityId: community.id),
+                if (verified != null || nearby) ...[
+                  if (showCommunityMap) const SizedBox(height: 10),
+                  ElevatedButton.icon(
+                    key: const Key('write-post'),
+                    onPressed: _write,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xff232e3d),
+                      surfaceTintColor: Colors.transparent,
+                      shadowColor: Colors.black38,
+                      minimumSize: const Size(0, 56),
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      side: const BorderSide(color: brandYellow, width: 3),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      animationDuration: Duration.zero,
+                      splashFactory: NoSplash.splashFactory,
+                    ).copyWith(elevation: const WidgetStatePropertyAll(6)),
+                    icon: const Icon(Icons.edit_rounded, color: slateBlue),
+                    label: const Text(
+                      '글쓰기',
+                      style: TextStyle(
+                        fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: slateBlue,
                       ),
                     ),
                   ),
                 ],
               ],
             ),
-          ),
-        ),
-      ),
-      // 인증하지 않았고 지금 위치 동네도 아니면(위치가 바뀐 경우) 글쓰기 버튼을 숨긴다.
-      floatingActionButtonAnimator: FloatingActionButtonAnimator.noAnimation,
-      floatingActionButton: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          if (showCommunityMap) CommunityMapButton(communityId: community.id),
-          if (verified != null || nearby) ...[
-            if (showCommunityMap) const SizedBox(height: 10),
-            ElevatedButton.icon(
-              key: const Key('write-post'),
-              onPressed: _write,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: const Color(0xff232e3d),
-                surfaceTintColor: Colors.transparent,
-                shadowColor: Colors.black38,
-                minimumSize: const Size(0, 56),
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                side: const BorderSide(color: brandYellow, width: 3),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                animationDuration: Duration.zero,
-                splashFactory: NoSplash.splashFactory,
-              ).copyWith(elevation: const WidgetStatePropertyAll(6)),
-              icon: const Icon(Icons.edit_rounded, color: slateBlue),
-              label: const Text(
-                '글쓰기',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-              ),
-            ),
-          ],
-        ],
-      ),
-      body: RefreshIndicator(
-        color: slateBlue,
-        strokeWidth: 2.5,
-        onRefresh: _loadPosts,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            if (_api is SupabaseCommunityApi)
-              SliverToBoxAdapter(
-                child: ParentingDebate(signIn: widget.services.signIn),
-              ),
-            if (community.hasDistricts)
-              SliverList.list(
-                children: [
-                  const SizedBox(height: 6),
-                  PillRow(
-                    children: [
-                      Pill(
-                        label: '전체',
-                        selected: _district == null,
-                        onTap: () => setState(() => _district = null),
-                      ),
-                      for (final d in community.districts)
-                        Pill(
-                          label: d,
-                          selected: _district == d,
-                          onTap: () => setState(
-                            () => _district = _district == d ? null : d,
-                          ),
-                        ),
-                    ],
+      // 숨긴 동안에도 토론 카드가 불러오기를 시작하도록 상태는 유지한다.
+      body: Visibility(
+        visible: _revealed,
+        maintainState: true,
+        child: RefreshIndicator(
+          color: slateBlue,
+          strokeWidth: 2.5,
+          onRefresh: _loadPosts,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              if (_api is SupabaseCommunityApi)
+                SliverToBoxAdapter(
+                  child: ParentingDebate(
+                    signIn: widget.services.signIn,
+                    onReady: _onDebateReady,
                   ),
-                  const SizedBox(height: 8),
-                ],
-              ),
-            ..._feed(),
-          ],
+                ),
+              if (community.hasDistricts)
+                SliverList.list(
+                  children: [
+                    const SizedBox(height: 6),
+                    PillRow(
+                      children: [
+                        Pill(
+                          label: '전체',
+                          selected: _district == null,
+                          onTap: () => setState(() => _district = null),
+                        ),
+                        for (final d in community.districts)
+                          Pill(
+                            label: d,
+                            selected: _district == d,
+                            onTap: () => setState(
+                              () => _district = _district == d ? null : d,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ),
+              ..._feed(),
+            ],
+          ),
         ),
       ),
     );
@@ -527,7 +559,7 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
       ];
     }
     if (posts == null) {
-      return const [SliverToBoxAdapter(child: StoriesSkeleton())];
+      return const [];
     }
     final shown = posts
         .where((p) => _district == null || p.district == _district)
