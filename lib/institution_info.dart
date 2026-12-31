@@ -4,6 +4,9 @@ import 'package:flutter/services.dart';
 
 import 'catalog.dart';
 
+/// 선택하지 않은 탭의 글자색. 바텀시트는 onSurfaceVariant를 검정으로 바꾸므로 따로 둔다.
+const unselectedTabColor = Color(0xff596577);
+
 /// 공시 자료를 모은 기관 상세의 '한눈에 보기' 화면이다.
 class InstitutionInfo extends StatelessWidget {
   const InstitutionInfo({super.key, required this.institution});
@@ -181,7 +184,7 @@ class InstitutionInfo extends StatelessWidget {
   }
 
   Widget _heading(BuildContext context, String text) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 10),
+    padding: const EdgeInsets.only(top: 18, bottom: 10),
     child: Text(
       text,
       style: Theme.of(
@@ -647,7 +650,7 @@ class InstitutionInfo extends StatelessWidget {
   }
 }
 
-/// 섹션을 쭉 이어 보여주고, 위에 고정된 버튼으로 각 섹션에 바로 이동한다.
+/// 섹션을 쭉 이어 보여주고, 위에 고정된 글자 탭으로 각 섹션에 바로 이동한다.
 class _SectionScroll extends StatefulWidget {
   const _SectionScroll({
     required this.storageKey,
@@ -731,29 +734,29 @@ class _SectionScrollState extends State<_SectionScroll> {
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: selected ? brandYellow : colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(22),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _goTo(name),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Center(
-                child: Text(
-                  name,
-                  key: ValueKey('shortcut-$name'),
-                  maxLines: 1,
-                  softWrap: false,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: colors.onSurface,
-                  ),
-                ),
+      child: InkWell(
+        onTap: () => _goTo(name),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.fromLTRB(6, 2, 6, 0),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: selected ? colors.onSurface : Colors.transparent,
+                width: 2,
               ),
+            ),
+          ),
+          child: Text(
+            name,
+            key: ValueKey('shortcut-$name'),
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+              color: selected ? colors.onSurface : unselectedTabColor,
             ),
           ),
         ),
@@ -766,19 +769,17 @@ class _SectionScrollState extends State<_SectionScroll> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       LayoutBuilder(
-        // 버튼이 화면보다 넓어지면(큰 글자) 가로로 밀어 볼 수 있다.
+        // 탭이 화면보다 넓어지면(큰 글자) 가로로 밀어 볼 수 있다.
         builder: (context, constraints) => SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
           child: ConstrainedBox(
             constraints: BoxConstraints(minWidth: constraints.maxWidth - 40),
             child: IntrinsicWidth(
               child: Row(
                 children: [
-                  for (final (index, name) in widget.sections.keys.indexed) ...[
-                    if (index > 0) const SizedBox(width: 6),
+                  for (final name in widget.sections.keys)
                     Expanded(child: _shortcut(context, name)),
-                  ],
                 ],
               ),
             ),
@@ -796,7 +797,7 @@ class _SectionScrollState extends State<_SectionScroll> {
               for (final MapEntry(:key, :value) in widget.sections.entries)
                 Padding(
                   key: _keys.putIfAbsent(key, GlobalKey.new),
-                  padding: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.only(bottom: 10),
                   child: value,
                 ),
               ?widget.footer,

@@ -105,13 +105,9 @@ void main() {
     final data = (await tester.runAsync(() => PublicMapData.load(rootBundle)))!;
     await pumpInfo(tester, data.institutions.first, height: 600);
     Finder shortcut(String name) => find.byKey(ValueKey('shortcut-$name'));
-    Color? color(String name) => tester
-        .widget<Material>(
-          find
-              .ancestor(of: shortcut(name), matching: find.byType(Material))
-              .first,
-        )
-        .color;
+    bool selected(String name) =>
+        tester.widget<Text>(shortcut(name)).style?.fontWeight ==
+        FontWeight.w700;
     double headingTop(String name) => tester
         .getTopLeft(
           find.byWidgetPredicate(
@@ -121,17 +117,17 @@ void main() {
         )
         .dy;
 
-    expect(color('원아 현황'), brandYellow);
+    expect(selected('원아 현황'), isTrue);
     for (final name in ['교육·운영', '기본정보', '시설·환경']) {
       await tester.tap(shortcut(name));
       await tester.pumpAndSettle();
-      expect(headingTop(name), inInclusiveRange(60, 90), reason: name);
-      expect(color(name), brandYellow);
-      expect(color('원아 현황'), isNot(brandYellow));
+      expect(headingTop(name), inInclusiveRange(50, 80), reason: name);
+      expect(selected(name), isTrue);
+      expect(selected('원아 현황'), isFalse);
     }
     await tester.drag(find.text('건물'), const Offset(0, 5000));
     await tester.pumpAndSettle();
-    expect(color('원아 현황'), brandYellow);
+    expect(selected('원아 현황'), isTrue);
   });
 
   testWidgets('기본정보 값은 복사 버튼이 있어도 같은 위치에서 시작한다', (tester) async {

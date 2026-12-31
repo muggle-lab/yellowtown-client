@@ -316,7 +316,7 @@ class _InstitutionSheetState extends State<InstitutionSheet>
                       dividerHeight: 0,
                       labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                       labelColor: colors.onSurface,
-                      unselectedLabelColor: colors.onSurfaceVariant,
+                      unselectedLabelColor: unselectedTabColor,
                       labelStyle: _tabStyle,
                       unselectedLabelStyle: _tabStyle,
                       splashBorderRadius: BorderRadius.circular(9),
