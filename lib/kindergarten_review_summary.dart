@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'review_ai_summary.dart';
+import 'review_skeleton.dart';
+import 'town_loading_indicator.dart' show withoutLoadingOverlay;
 
 /// 서버의 AI 후기 요약을 학부모 후기 탭 맨 위에 보여준다.
 class KindergartenReviewSummary extends StatefulWidget {
@@ -14,7 +16,12 @@ class KindergartenReviewSummary extends StatefulWidget {
       _KindergartenReviewSummaryState();
 }
 
-class _KindergartenReviewSummaryState extends State<KindergartenReviewSummary> {
+class _KindergartenReviewSummaryState extends State<KindergartenReviewSummary>
+    with AutomaticKeepAliveClientMixin {
+  // 목록을 스크롤했다 돌아와도 다시 불러오지 않는다.
+  @override
+  bool get wantKeepAlive => true;
+
   static const _topics = {
     'facility': '시설 및 환경',
     'education': '교육 및 체험활동',
@@ -25,11 +32,13 @@ class _KindergartenReviewSummaryState extends State<KindergartenReviewSummary> {
 
   late Future<Map<String, dynamic>?> _summary = _load();
 
-  Future<Map<String, dynamic>?> _load() async => Supabase.instance.client
-      .from('public_kindergarten_review_summaries')
-      .select(['one_line_summary', ..._topics.keys].join(','))
-      .eq('kindergarten_code', widget.code)
-      .maybeSingle();
+  Future<Map<String, dynamic>?> _load() => withoutLoadingOverlay(
+    () async => Supabase.instance.client
+        .from('public_kindergarten_review_summaries')
+        .select(['one_line_summary', ..._topics.keys].join(','))
+        .eq('kindergarten_code', widget.code)
+        .maybeSingle(),
+  );
 
   @override
   void didUpdateWidget(covariant KindergartenReviewSummary oldWidget) {
@@ -44,12 +53,25 @@ class _KindergartenReviewSummaryState extends State<KindergartenReviewSummary> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder(
+  Widget build(BuildContext context) {
+    super.build(context);
+    // 요약이 없는 유치원에서는 자리표시가 갑자기 사라지지 않고 접힌다.
+    return AnimatedSize(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+      alignment: Alignment.topCenter,
+      child: _content(),
+    );
+  }
+
+  Widget _content() => FutureBuilder(
     key: ValueKey(widget.code),
     future: _summary,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return const SizedBox.shrink();
+        return const AiSummarySkeleton();
       }
       final row = snapshot.data;
       final summary = _text(row?['one_line_summary']);
@@ -64,7 +86,9 @@ class _KindergartenReviewSummaryState extends State<KindergartenReviewSummary> {
           : showMockReviewAiSummary
           ? mockReviewAiSummary
           : null;
-      return data == null ? const SizedBox.shrink() : ReviewAiSummaryView(data);
+      return data == null
+          ? const SizedBox(width: double.infinity)
+          : ReviewAiSummaryView(data);
     },
   );
 }

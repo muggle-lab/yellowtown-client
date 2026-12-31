@@ -8,7 +8,9 @@ import 'empty_reviews.dart';
 
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
+import 'review_skeleton.dart';
 import 'review_tile.dart';
+import 'town_loading_indicator.dart' show withoutLoadingOverlay;
 import 'review_editor.dart';
 import 'catalog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -25,6 +27,9 @@ class SharedReviews extends StatefulWidget {
 
 class _SharedReviewsState extends State<SharedReviews>
     with AutomaticKeepAliveClientMixin {
+  // 빈 화면과 목록 화면이 바뀌어도 AI 요약과 연관 후기를 다시 불러오지 않는다.
+  final _summaryKey = GlobalKey();
+  final _relatedKey = GlobalKey();
   List<dynamic>? rows;
   bool busy = false;
   String? error;
@@ -36,7 +41,10 @@ class _SharedReviewsState extends State<SharedReviews>
     if (_client.auth.currentSession != null) run(load);
   }
 
-  Future<void> load() async {
+  // 스켈레톤이 보이는 동안에는 가운데 로딩 표시를 겹쳐 띄우지 않는다.
+  Future<void> load() => rows == null ? withoutLoadingOverlay(_load) : _load();
+
+  Future<void> _load() async {
     if (await _client.rpc('can_read_reviews') != true) {
       rows = null;
       return;
@@ -218,9 +226,14 @@ class _SharedReviewsState extends State<SharedReviews>
   Widget build(BuildContext context) {
     super.build(context);
     final user = _client.auth.currentUser;
-    if (busy && rows == null && user != null) return const SizedBox.shrink();
+    final loading = busy && rows == null && user != null;
     if (user != null && rows?.isEmpty == true && error == null) {
-      return EmptyReviews(onWrite: writeReview, school: widget.institution);
+      return EmptyReviews(
+        onWrite: writeReview,
+        school: widget.institution,
+        summaryKey: _summaryKey,
+        relatedKey: _relatedKey,
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -229,9 +242,11 @@ class _SharedReviewsState extends State<SharedReviews>
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              KindergartenReviewSummary(widget.code),
+              KindergartenReviewSummary(widget.code, key: _summaryKey),
               const ParentReviewsTitle(),
-              if ((user == null || rows == null) && error == null)
+              if (loading)
+                const ParentReviewsSkeleton()
+              else if ((user == null || rows == null) && error == null)
                 const Padding(
                   padding: EdgeInsets.only(top: 16, bottom: 24),
                   child: LockedReviews(),
@@ -342,7 +357,7 @@ class _SharedReviewsState extends State<SharedReviews>
                             ],
                     ),
                   ),
-              ExternalReviews(widget.institution),
+              ExternalReviews(widget.institution, key: _relatedKey),
               if (error != null) ...[
                 Text(error!),
                 TextButton(

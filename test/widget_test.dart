@@ -1,4 +1,5 @@
 import 'package:flutter_naver_map/flutter_naver_map.dart';
+import 'package:yellow_town/review_skeleton.dart';
 import 'package:yellow_town/review_ai_summary.dart';
 import 'package:yellow_town/school_markers.dart';
 import 'dart:async' show Completer;
@@ -332,7 +333,8 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(TownLoadingIndicator), findsOneWidget);
+      expect(find.byType(RelatedPostsSkeleton), findsOneWidget);
+      expect(find.byType(TownLoadingIndicator), findsNothing);
       expect(find.byType(LinearProgressIndicator), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       await waitForSearch(tester, code == 'empty' ? '네이버에서 직접 검색 ↗' : '전체 보기');

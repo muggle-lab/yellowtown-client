@@ -5,10 +5,20 @@ import 'external_reviews.dart';
 import 'package:flutter/material.dart';
 
 class EmptyReviews extends StatelessWidget {
-  const EmptyReviews({super.key, required this.onWrite, this.school});
+  const EmptyReviews({
+    super.key,
+    required this.onWrite,
+    this.school,
+    this.summaryKey,
+    this.relatedKey,
+  });
 
   final Institution? school;
   final VoidCallback onWrite;
+
+  /// 후기 목록 화면과 바뀔 때 이미 불러온 AI 요약과 연관 후기를 이어 쓰기 위한 키.
+  final Key? summaryKey;
+  final Key? relatedKey;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +30,10 @@ class EmptyReviews extends StatelessWidget {
           child: Align(
             alignment: school == null ? Alignment.center : Alignment.topCenter,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              padding: EdgeInsets.symmetric(
+                horizontal: school == null ? 20 : 16,
+                vertical: 16,
+              ),
               child: Column(
                 children: [
                   if (school != null) ...[
@@ -28,6 +41,7 @@ class EmptyReviews extends StatelessWidget {
                       width: double.infinity,
                       child: KindergartenReviewSummary(
                         school!.id.substring('kindergarten:'.length),
+                        key: summaryKey,
                       ),
                     ),
                     const SizedBox(
@@ -61,14 +75,16 @@ class EmptyReviews extends StatelessWidget {
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  if (school != null) ExternalReviews(school!),
+                  if (school != null) ExternalReviews(school!, key: relatedKey),
                 ],
               ),
             ),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          padding: school == null
+              ? const EdgeInsets.fromLTRB(20, 8, 20, 16)
+              : const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: FilledButton.icon(
             icon: const Icon(Icons.edit_outlined, size: 19),
             onPressed: onWrite,

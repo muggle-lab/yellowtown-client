@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'catalog.dart';
 import 'profile_app_bar.dart';
-import 'town_loading_indicator.dart';
+import 'review_skeleton.dart';
+import 'town_loading_indicator.dart' show withoutLoadingOverlay;
 
 Future<Map> _request(Institution school, String source) async {
   final response = await Supabase.instance.client.functions
@@ -129,8 +130,13 @@ List<_Post> _mix(List<_Feed> feeds) {
   return posts;
 }
 
-class _ExternalReviewsState extends State<ExternalReviews> {
-  Future<List<_Feed>> load() => trackLoading(
+class _ExternalReviewsState extends State<ExternalReviews>
+    with AutomaticKeepAliveClientMixin {
+  // 목록을 스크롤했다 돌아와도 다시 불러오지 않는다.
+  @override
+  bool get wantKeepAlive => true;
+
+  Future<List<_Feed>> load() => withoutLoadingOverlay(
     () => Future.wait([
       _fetch(widget.school, false),
       _fetch(widget.school, true),
@@ -144,15 +150,19 @@ class _ExternalReviewsState extends State<ExternalReviews> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<_Feed>>(
+  Widget build(BuildContext context) {
+    super.build(context);
+    return _content();
+  }
+
+  Widget _content() => FutureBuilder<List<_Feed>>(
     future: results,
     builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {
-        return const SizedBox.shrink();
-      }
-      final feeds = snapshot.data;
+      final loading = snapshot.connectionState != ConnectionState.done;
+      final feeds = loading ? null : snapshot.data;
       final posts = _mix(feeds == null ? [] : [feeds.first]).take(5).toList();
-      final failed = snapshot.hasError || (feeds?.first.failed ?? false);
+      final failed =
+          !loading && (snapshot.hasError || (feeds?.first.failed ?? false));
       final theme = Theme.of(context);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -175,6 +185,8 @@ class _ExternalReviewsState extends State<ExternalReviews> {
                   ),
                 ),
               ),
+              // '전체 보기' 버튼이 나타날 때 제목이 밀리지 않게 높이를 맞춘다.
+              if (loading) const SizedBox(height: kMinInteractiveDimension),
               if (feeds != null && feeds.any((feed) => feed.posts.isNotEmpty))
                 TextButton(
                   onPressed: () => Navigator.of(context).push<void>(
@@ -192,7 +204,9 @@ class _ExternalReviewsState extends State<ExternalReviews> {
                 ),
             ],
           ),
-          if (posts.isEmpty)
+          if (loading)
+            const RelatedPostsSkeleton()
+          else if (posts.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 16),
               child: DecoratedBox(
@@ -235,7 +249,9 @@ class _ExternalReviewsState extends State<ExternalReviews> {
           ],
           if (failed)
             TextButton(
-              onPressed: () => setState(() => results = load()),
+              onPressed: () => setState(() {
+                results = load();
+              }),
               child: Text(posts.isEmpty ? '다시 시도' : '불러오지 못한 연관 후기 다시 시도'),
             ),
         ],
