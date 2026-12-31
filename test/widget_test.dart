@@ -1,6 +1,5 @@
 import 'package:flutter_naver_map/flutter_naver_map.dart';
 import 'package:yellow_town/review_skeleton.dart';
-import 'package:yellow_town/review_ai_summary.dart';
 import 'package:yellow_town/school_markers.dart';
 import 'dart:async' show Completer;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -269,7 +268,6 @@ void main() {
   });
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    showMockReviewAiSummary = false;
   });
   const search = Key('institution-search');
   const body = Key('review-body');

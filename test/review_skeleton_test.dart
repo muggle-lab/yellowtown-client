@@ -8,7 +8,6 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:yellow_town/catalog.dart';
-import 'package:yellow_town/review_ai_summary.dart';
 import 'package:yellow_town/review_skeleton.dart';
 import 'package:yellow_town/shared_reviews.dart';
 
@@ -23,7 +22,6 @@ void main() {
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
-    showMockReviewAiSummary = false;
     await Supabase.initialize(
       url: 'https://test.supabase.co',
       publishableKey: 'test',
@@ -109,14 +107,13 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await open(tester);
-      expect(all(AiSummarySkeleton), findsOneWidget);
+      expect(find.text('AI 요약'), findsNothing);
       expect(all(ParentReviewsSkeleton), findsOneWidget);
       expect(all(RelatedPostsSkeleton), findsOneWidget);
       expect(find.text('학부모 후기'), findsOneWidget);
       expect(find.text('연관 후기'), findsOneWidget);
       // 막대는 실제 글처럼 왼쪽에서 시작한다. 후기 카드의 이름줄만 프로필 옆에 놓인다.
       for (final (type, lefts) in [
-        (AiSummarySkeleton, {16.0}),
         (ParentReviewsSkeleton, {16.0, 80.0}),
         (RelatedPostsSkeleton, {16.0}),
       ]) {
@@ -134,10 +131,12 @@ void main() {
       // 학부모 후기를 기다리지 않고 나머지도 바로 요청한다.
       expect(calls, containsAll([_canRead, _summary, _related]));
 
+      final top = tester.getTopLeft(find.text('학부모 후기')).dy;
       gates[_summary]!.complete([
         {'one_line_summary': '숲 놀이가 많아요.'},
       ]);
       await settle(tester);
+      expect(tester.getTopLeft(find.text('학부모 후기')).dy, greaterThan(top + 50));
       expect(find.text('숲 놀이가 많아요.'), findsOneWidget);
       expect(all(ParentReviewsSkeleton), findsOneWidget);
 
@@ -171,11 +170,12 @@ void main() {
     });
   }
 
-  testWidgets('AI 요약이 없으면 자리표시를 접고 제목도 남기지 않는다', (tester) async {
+  testWidgets('AI 요약이 없으면 학부모 후기 위치가 움직이지 않는다', (tester) async {
     await open(tester);
+    final top = tester.getTopLeft(find.text('학부모 후기'));
     gates[_summary]!.complete([]);
     await settle(tester);
-    expect(all(AiSummarySkeleton), findsNothing);
+    expect(tester.getTopLeft(find.text('학부모 후기')), top);
     expect(find.text('AI 요약'), findsNothing);
     // 남은 요청을 끝내 타이머를 정리한다.
     gates[_canRead]!.complete(false);

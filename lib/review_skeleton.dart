@@ -47,30 +47,6 @@ class _Skeleton extends StatelessWidget {
   );
 }
 
-/// AI 요약 자리.
-class AiSummarySkeleton extends StatelessWidget {
-  const AiSummarySkeleton({super.key});
-
-  @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.only(top: 8, bottom: 16),
-    child: _Skeleton(
-      'AI 요약',
-      children: [
-        _Bar(.28, height: 18, line: 26),
-        SizedBox(height: 12),
-        _Bar(1, line: 26),
-        _Bar(.94, line: 26),
-        _Bar(.62, line: 26),
-        SizedBox(height: 12),
-        _Bar(.7, height: 10, line: 18),
-        SizedBox(height: 20),
-        Divider(height: 1),
-      ],
-    ),
-  );
-}
-
 /// 학부모 후기 카드 두 개 자리.
 class ParentReviewsSkeleton extends StatelessWidget {
   const ParentReviewsSkeleton({super.key});

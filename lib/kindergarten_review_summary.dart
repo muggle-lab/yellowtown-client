@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'review_ai_summary.dart';
-import 'review_skeleton.dart';
 import 'town_loading_indicator.dart' show withoutLoadingOverlay;
 
 /// 서버의 AI 후기 요약을 학부모 후기 탭 맨 위에 보여준다.
@@ -55,7 +54,7 @@ class _KindergartenReviewSummaryState extends State<KindergartenReviewSummary>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    // 요약이 없는 유치원에서는 자리표시가 갑자기 사라지지 않고 접힌다.
+    // 요약이 없는 유치원도 있어 자리를 미리 잡지 않고, 받으면 부드럽게 펼친다.
     return AnimatedSize(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -71,7 +70,7 @@ class _KindergartenReviewSummaryState extends State<KindergartenReviewSummary>
     future: _summary,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return const AiSummarySkeleton();
+        return const SizedBox(width: double.infinity);
       }
       final row = snapshot.data;
       final summary = _text(row?['one_line_summary']);
@@ -83,8 +82,6 @@ class _KindergartenReviewSummaryState extends State<KindergartenReviewSummary>
                   if (_text(row[key]) case final detail?) (value, detail),
               ],
             )
-          : showMockReviewAiSummary
-          ? mockReviewAiSummary
           : null;
       return data == null
           ? const SizedBox(width: double.infinity)

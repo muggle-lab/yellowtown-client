@@ -7,7 +7,6 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:yellow_town/kindergarten_review_summary.dart';
-import 'package:yellow_town/review_ai_summary.dart';
 
 void main() {
   final requests = <Uri>[];
@@ -51,7 +50,6 @@ void main() {
   );
 
   testWidgets('서버 요약을 AI 요약으로 표시하고 없으면 숨긴다', (tester) async {
-    showMockReviewAiSummary = false;
     await tester.pumpWidget(page('with-data'));
     await tester.pumpAndSettle();
     expect(find.text('AI 요약'), findsOneWidget);
@@ -73,10 +71,5 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('AI 요약'), findsNothing);
     expect(find.text('숲 놀이를 했다는 후기가 있어요.'), findsNothing);
-
-    showMockReviewAiSummary = true;
-    await tester.pumpWidget(page('mock-fallback'));
-    await tester.pumpAndSettle();
-    expect(find.text(mockReviewAiSummary.paragraphs.first), findsOneWidget);
   });
 }
