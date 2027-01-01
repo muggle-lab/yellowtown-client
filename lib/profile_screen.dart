@@ -44,7 +44,7 @@ class ProfileScreen extends StatelessWidget {
           backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
           appBar: profileAppBar(
             context,
-            '내 프로필',
+            '내 정보',
             actions: [
               if (user != null)
                 ProfileSettingsButton(
@@ -176,7 +176,9 @@ class _MyReviewsState extends State<_MyReviews> {
     final theme = Theme.of(context);
     final email = widget.user.email?.trim() ?? '';
     final nickname = profileName(widget.user.userMetadata) ?? '보호자';
+    final bottom = MediaQuery.paddingOf(context).bottom;
     return SafeArea(
+      bottom: false,
       child: FutureBuilder<List<_Entry>>(
         future: pending,
         builder: (context, snapshot) {
@@ -195,14 +197,14 @@ class _MyReviewsState extends State<_MyReviews> {
           if (widget.showAll) {
             if (entries.isEmpty) return Center(child: status);
             return ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: EdgeInsets.fromLTRB(20, 0, 20, bottom),
               itemCount: entries.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (_, index) => reviewRow(entries[index]),
             );
           }
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottom),
             children: [
               Material(
                 color: theme.colorScheme.surface,

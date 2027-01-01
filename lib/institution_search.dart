@@ -6,8 +6,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'public_map.dart';
 import 'catalog.dart';
+import 'community/community_widgets.dart';
 import 'institution_suggestions.dart';
 import 'highlight_message.dart';
+import 'home_tab_bar.dart';
 import 'institution_badge.dart';
 import 'town_loading_indicator.dart';
 
@@ -17,11 +19,15 @@ class InstitutionSearch extends StatefulWidget {
     required this.institutions,
     required this.region,
     this.databaseMap,
+    this.origin = HomeTab.map,
   });
 
   final List<Institution> institutions;
   final String region;
   final PublicMapData? databaseMap;
+
+  /// 검색을 연 탭. 왼쪽 버튼으로 이 탭에 돌아간다.
+  final HomeTab origin;
 
   @override
   State<InstitutionSearch> createState() => _InstitutionSearchState();
@@ -252,22 +258,231 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
       style: style,
     );
     final dark = theme.brightness == Brightness.dark;
+    // 목록 끝이 떠 있는 검색창에 가리지 않게 한다.
+    final barSpace = homeTabBarOffset(context) + homeTabBarHeight + 16;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: colors.surface,
         body: SafeArea(
+          bottom: false,
           // 가로 모드는 상단 safe area가 0이라 지도 화면과 같은 16pt를 확보한다.
           minimum: EdgeInsets.only(
             top: MediaQuery.orientationOf(context) == Orientation.landscape
                 ? 16
                 : 0,
           ),
-          child: Column(
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              Column(
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 8, 20, 10),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '검색',
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: query.isEmpty && _recent.isEmpty
+                        // 기록이 없으면 안내 문구를 남은 영역의 세로 중앙에 둔다.
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  8,
+                                  20,
+                                  0,
+                                ),
+                                child: Text(
+                                  '최근 검색',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Center(
+                                  child: SingleChildScrollView(
+                                    padding: EdgeInsets.fromLTRB(
+                                      16,
+                                      16,
+                                      16,
+                                      barSpace,
+                                    ),
+                                    keyboardDismissBehavior:
+                                        ScrollViewKeyboardDismissBehavior
+                                            .onDrag,
+                                    child: const HighlightMessage(
+                                      highlight: '최근 검색어가 없어요.',
+                                      message: '유치원 이름이나 동네로\n검색해 보세요.',
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : query.isEmpty
+                        ? ListView(
+                            padding: EdgeInsets.fromLTRB(20, 8, 20, barSpace),
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    '최근 검색',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  if (_recent.isNotEmpty)
+                                    TextButton(
+                                      onPressed: () => _saveHistory([]),
+                                      child: const Text('전체 삭제'),
+                                    ),
+                                ],
+                              ),
+                              for (final entry in _recent)
+                                ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: const Icon(
+                                    Icons.history_rounded,
+                                    size: 21,
+                                  ),
+                                  title: Text(entry),
+                                  onTap: () => _useQuery(entry),
+                                  trailing: IconButton(
+                                    tooltip: '$entry 검색 기록 삭제',
+                                    onPressed: () => _saveHistory(
+                                      _recent
+                                          .where((value) => value != entry)
+                                          .toList(),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: 18,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          )
+                        : _loading
+                        ? const Center(child: TownLoadingIndicator())
+                        : _failed
+                        ? Center(
+                            child: TextButton(
+                              onPressed: _loadIndex,
+                              child: const Text('기관 목록을 불러오지 못했어요. 다시 시도'),
+                            ),
+                          )
+                        : results.isEmpty
+                        ? Center(
+                            child: SingleChildScrollView(
+                              padding: EdgeInsets.fromLTRB(
+                                16,
+                                16,
+                                16,
+                                barSpace,
+                              ),
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              child: const HighlightMessage(
+                                highlight: '검색 결과가 없어요.',
+                                message: '다른 이름이나 동네로\n검색해 보세요.',
+                              ),
+                            ),
+                          )
+                        : ListView.separated(
+                            padding: EdgeInsets.fromLTRB(16, 0, 16, barSpace),
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            itemCount: limited ? _limit + 1 : results.length,
+                            separatorBuilder: (_, _) =>
+                                const Divider(height: 1),
+                            itemBuilder: (context, index) {
+                              if (limited && index == _limit) {
+                                return TextButton(
+                                  onPressed: () => _submit(_search.text),
+                                  child: Text(
+                                    '검색 결과 전체 보기 (${results.length})',
+                                  ),
+                                );
+                              }
+                              final institution = results[index];
+                              return ListTile(
+                                key: ValueKey('result-${institution.id}'),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 6,
+                                ),
+                                leading: InstitutionBadge(
+                                  institution.type,
+                                  size: 36,
+                                ),
+                                title: highlighted(
+                                  institution.name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                subtitle: highlighted(
+                                  '${institution.address}\n${institution.type.label}',
+                                ),
+                                trailing: const Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 20,
+                                ),
+                                onTap: _opening
+                                    ? null
+                                    : () => _select(institution),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: _searchBar(query),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 홈의 하단 탭 자리에 놓이는 검색창. 키보드가 열리면 그 위로 올라간다.
+  Widget _searchBar(String query) => Padding(
+    padding: EdgeInsets.fromLTRB(21, 0, 21, homeTabBarOffset(context)),
+    child: Row(
+      children: [
+        GlassCircleButton(
+          tooltip: '${josa(widget.origin.label, '으로', '로')} 돌아가기',
+          icon: widget.origin.icon,
+          onPressed: () => Navigator.pop(context),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: SizedBox(
+            height: homeTabBarHeight,
+            child: GlassSurface(
+              child: Center(
                 child: TextField(
                   key: const Key('institution-search'),
                   controller: _search,
@@ -275,23 +490,12 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                   textInputAction: TextInputAction.search,
                   onChanged: _queryChanged,
                   onSubmitted: _submit,
+                  textAlignVertical: TextAlignVertical.center,
                   decoration: InputDecoration(
-                    filled: true,
-                    fillColor: colors.surfaceContainerHigh,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
                     hintText: '유치원 검색',
-                    prefixIcon: IconButton(
-                      tooltip: '지도로 돌아가기',
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        size: 19,
-                      ),
-                    ),
+                    prefixIcon: const Icon(Icons.search_rounded, size: 24),
                     suffixIcon: query.isEmpty
                         ? null
                         : IconButton(
@@ -302,146 +506,10 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                   ),
                 ),
               ),
-              Expanded(
-                child: query.isEmpty && _recent.isEmpty
-                    // 기록이 없으면 안내 문구를 남은 영역의 세로 중앙에 둔다.
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                            child: Text(
-                              '최근 검색',
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          const Expanded(
-                            child: Center(
-                              child: SingleChildScrollView(
-                                padding: EdgeInsets.all(16),
-                                keyboardDismissBehavior:
-                                    ScrollViewKeyboardDismissBehavior.onDrag,
-                                child: HighlightMessage(
-                                  highlight: '최근 검색어가 없어요.',
-                                  message: '유치원 이름이나 동네로\n검색해 보세요.',
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      )
-                    : query.isEmpty
-                    ? ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                '최근 검색',
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              if (_recent.isNotEmpty)
-                                TextButton(
-                                  onPressed: () => _saveHistory([]),
-                                  child: const Text('전체 삭제'),
-                                ),
-                            ],
-                          ),
-                          for (final entry in _recent)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(
-                                Icons.history_rounded,
-                                size: 21,
-                              ),
-                              title: Text(entry),
-                              onTap: () => _useQuery(entry),
-                              trailing: IconButton(
-                                tooltip: '$entry 검색 기록 삭제',
-                                onPressed: () => _saveHistory(
-                                  _recent
-                                      .where((value) => value != entry)
-                                      .toList(),
-                                ),
-                                icon: const Icon(Icons.close_rounded, size: 18),
-                              ),
-                            ),
-                        ],
-                      )
-                    : _loading
-                    ? const Center(child: TownLoadingIndicator())
-                    : _failed
-                    ? Center(
-                        child: TextButton(
-                          onPressed: _loadIndex,
-                          child: const Text('기관 목록을 불러오지 못했어요. 다시 시도'),
-                        ),
-                      )
-                    : results.isEmpty
-                    ? const Center(
-                        child: SingleChildScrollView(
-                          padding: EdgeInsets.all(16),
-                          keyboardDismissBehavior:
-                              ScrollViewKeyboardDismissBehavior.onDrag,
-                          child: HighlightMessage(
-                            highlight: '검색 결과가 없어요.',
-                            message: '다른 이름이나 동네로\n검색해 보세요.',
-                          ),
-                        ),
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        itemCount: limited ? _limit + 1 : results.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
-                        itemBuilder: (context, index) {
-                          if (limited && index == _limit) {
-                            return TextButton(
-                              onPressed: () => _submit(_search.text),
-                              child: Text('검색 결과 전체 보기 (${results.length})'),
-                            );
-                          }
-                          final institution = results[index];
-                          return ListTile(
-                            key: ValueKey('result-${institution.id}'),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 6,
-                            ),
-                            leading: InstitutionBadge(
-                              institution.type,
-                              size: 36,
-                            ),
-                            title: highlighted(
-                              institution.name,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            subtitle: highlighted(
-                              '${institution.address}\n${institution.type.label}',
-                            ),
-                            trailing: const Icon(
-                              Icons.chevron_right_rounded,
-                              size: 20,
-                            ),
-                            onTap: _opening ? null : () => _select(institution),
-                          );
-                        },
-                      ),
-              ),
-            ],
+            ),
           ),
         ),
-      ),
-    );
-  }
+      ],
+    ),
+  );
 }

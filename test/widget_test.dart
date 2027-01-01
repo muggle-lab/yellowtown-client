@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yellow_town/catalog.dart';
 import 'package:yellow_town/community/community_data.dart';
+import 'package:yellow_town/community/neighborhood_stories.dart';
 import 'package:yellow_town/community/neighborhood_verification.dart';
 import 'package:yellow_town/community/stories_entry_card.dart';
 import 'package:yellow_town/favorites.dart';
@@ -661,9 +662,9 @@ void main() {
     final location = tester.getCenter(
       find.widgetWithIcon(FloatingActionButton, Icons.my_location_rounded),
     );
-    final stories = find.byKey(const Key('open-neighborhood-stories'));
+    final stories = find.byKey(const Key('tab-stories'));
     expect(location.dx, lessThan(screen.width / 2));
-    expect(tester.getCenter(stories).dx, greaterThan(screen.width / 2));
+    expect(location.dy, lessThan(tester.getTopLeft(stories).dy));
     // 위치 권한이 없으면 홈에서 권한 시트만 뜨고, 취소하면 홈에 그대로 있다.
     await tester.tap(stories);
     await tester.pumpAndSettle();
@@ -709,10 +710,102 @@ void main() {
     }
   });
 
+  testWidgets('탭을 옮겨도 지도 상태를 유지하고 검색은 연 탭으로 돌아간다', (tester) async {
+    await tester.pumpWidget(
+      YellowTown(
+        store: MemoryReviewStore(),
+        community: CommunityServices(
+          api: DemoCommunityApi(currentUserId: () => null),
+          locate: () async => const GotLocation(NLatLng(37.39, 126.92)),
+          hasLocationPermission: () async => true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final camera = tester
+        .widget<InteractiveViewer>(find.byKey(cameraKey))
+        .transformationController!;
+    camera.value = Matrix4.diagonal3Values(1.25, 1.25, 1);
+    final moved = camera.value.clone();
+    final stories = find.byKey(const Key('community-switcher')).hitTestable();
+    final map = find.byKey(cameraKey).hitTestable();
+
+    await tester.tap(find.byKey(const Key('tab-stories')));
+    await tester.pumpAndSettle();
+    expect(stories, findsOneWidget);
+    expect(map, findsNothing);
+    // 글쓰기 버튼은 탭 바 위에 놓인다.
+    expect(
+      tester.getBottomLeft(find.byKey(const Key('write-post'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const Key('tab-map'))).dy),
+    );
+
+    await tester.tap(find.byKey(const Key('open-institution-search')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('동네 이야기로 돌아가기'));
+    await tester.pumpAndSettle();
+    expect(stories, findsOneWidget);
+
+    // 검색 결과를 고르면 지도 탭에서 상세를 연다.
+    await tester.tap(find.byKey(const Key('open-institution-search')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(search), '안양천서로 177');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('result-sun')));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(map, findsOneWidget);
+    expect(camera.value, moved);
+
+    await tester.tap(find.byKey(const Key('open-institution-search')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('홈으로 돌아가기'));
+    await tester.pumpAndSettle();
+    expect(map, findsOneWidget);
+
+    // 지도가 아닌 탭에서 뒤로 가면 앱을 닫지 않고 지도로 돌아간다.
+    await tester.tap(find.byKey(const Key('tab-stories')));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(map, findsOneWidget);
+  });
+
+  testWidgets('홈 배너는 현위치 버튼 옆, 탭 바 위에 놓이고 동네 이야기를 연다', (tester) async {
+    await tester.pumpWidget(
+      YellowTown(
+        store: MemoryReviewStore(),
+        community: CommunityServices(
+          api: DemoCommunityApi(currentUserId: () => null),
+          locate: () async => const GotLocation(NLatLng(37.39, 126.92)),
+          hasLocationPermission: () async => true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final banner = find.byKey(const Key('open-neighborhood-stories'));
+    final card = tester.getRect(banner);
+    final search = tester.getRect(
+      find.byKey(const Key('open-institution-search')),
+    );
+    expect(card.bottom, lessThan(search.top));
+    final location = tester.getRect(find.byType(FloatingActionButton));
+    expect(location.right, lessThan(card.left));
+    expect(location.center.dy, moreOrLessEquals(card.center.dy));
+    await tester.tap(find.byKey(const Key('ask-suggested-question')));
+    await tester.pumpAndSettle();
+    expect(banner, findsNothing);
+    expect(find.byType(NeighborhoodStoriesScreen), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tab-map')));
+    await tester.pumpAndSettle();
+    expect(banner, findsOneWidget);
+  });
+
   testWidgets('Android 로그인 화면에는 애플 로그인이 없다', (tester) async {
     await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('로그인'));
+    await tester.tap(find.byKey(const Key('tab-profile')));
     await tester.pumpAndSettle();
     expect(find.text('카카오 로그인'), findsOneWidget);
     expect(find.text('애플 로그인'), findsNothing);
@@ -723,7 +816,7 @@ void main() {
     (tester) async {
       await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('로그인'));
+      await tester.tap(find.byKey(const Key('tab-profile')));
       await tester.pumpAndSettle();
       expect(find.text('노란동네'), findsOneWidget);
       expect(find.text('카카오 로그인'), findsOneWidget);
@@ -833,6 +926,10 @@ void main() {
     expect((await store.read('star')).single.body, '아이가 산책을 좋아했어요.');
   });
   testWidgets('실제 유치원을 검색하고 등록한 후기를 같은 기관의 지도 마커에서 읽는다', (tester) async {
+    // 기본 800×600에서는 이 유치원 마커가 홈 배너 밑에 놓인다.
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final data = (await tester.runAsync(() => PublicMapData.load(rootBundle)))!;
     expect(data.institutions.map((row) => row.type).toSet(), {
       InstitutionType.kindergarten,
@@ -1075,7 +1172,7 @@ void main() {
       YellowTown(store: TestDeviceStore(), publicMap: data.withRecords([])),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('내 프로필'));
+    await tester.tap(find.byKey(const Key('tab-profile')));
     await tester.pumpAndSettle();
     expect(profileRequests.single.queryParameters['author_id'], 'eq.user-a');
     expect(find.text('첫 번째 후기'), findsOneWidget);
@@ -1118,7 +1215,7 @@ void main() {
     );
     await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('내 프로필'));
+    await tester.tap(find.byKey(const Key('tab-profile')));
     await tester.pumpAndSettle();
     expect(find.text('계정 관리'), findsNothing);
     expect(find.byIcon(Icons.chevron_right), findsWidgets);
@@ -1167,11 +1264,8 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
     expect(auth.currentUser, isNull);
-    expect(find.byTooltip('로그인'), findsOneWidget);
-    expect(
-      ModalRoute.of(tester.element(find.byTooltip('로그인')))!.isFirst,
-      isTrue,
-    );
+    expect(find.byKey(const Key('tab-profile')).hitTestable(), findsOneWidget);
+    expect(find.byKey(cameraKey).hitTestable(), findsOneWidget);
   });
   testWidgets('탈퇴 실패 후 재시도하면 현재 계정의 찜과 세션을 정리한다', (tester) async {
     final auth = Supabase.instance.client.auth;
@@ -1185,7 +1279,7 @@ void main() {
     await favorites.toggle('other', institutions.first);
     await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('내 프로필'));
+    await tester.tap(find.byKey(const Key('tab-profile')));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('계정 관리'));
     await tester.pumpAndSettle();
@@ -1207,7 +1301,7 @@ void main() {
       favorites.contains(await favorites.ready, 'other', institutions.first),
       isTrue,
     );
-    expect(find.byTooltip('로그인'), findsOneWidget);
+    expect(find.byKey(const Key('tab-profile')).hitTestable(), findsOneWidget);
   });
   testWidgets('프로필 행을 눌러 닉네임을 바꾸고 새 후기 표시를 미리 본다', (tester) async {
     await Supabase.instance.client.auth.signInWithPassword(
@@ -1216,7 +1310,7 @@ void main() {
     );
     await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('내 프로필'));
+    await tester.tap(find.byKey(const Key('tab-profile')));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.edit_outlined), findsNothing);
     await tester.tap(find.text('qa@example.test'));
@@ -1272,7 +1366,7 @@ void main() {
     }
     await tester.pumpWidget(YellowTown(store: store));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('내 프로필'));
+    await tester.tap(find.byKey(const Key('tab-profile')));
     await tester.pumpAndSettle();
     final buttons = find.widgetWithText(TextButton, '더보기');
     expect(buttons, findsNWidgets(2));
@@ -1325,7 +1419,7 @@ void main() {
     }
     await tester.pumpWidget(YellowTown(store: MemoryReviewStore()));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('내 프로필'));
+    await tester.tap(find.byKey(const Key('tab-profile')));
     await tester.pumpAndSettle();
     expect(find.text('내가 작성한 게시글'), findsOneWidget);
     expect(find.text('동네 글 3'), findsOneWidget);
@@ -1369,7 +1463,7 @@ void main() {
     expect(find.byTooltip('찜 해제'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('내 프로필'));
+    await tester.tap(find.byKey(const Key('tab-profile')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('찜한 유치원'));
     await tester.pumpAndSettle();

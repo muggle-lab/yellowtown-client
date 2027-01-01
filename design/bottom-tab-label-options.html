@@ -1,0 +1,59 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>하단 탭 시안: 지도와 홈</title><style>
+@font-face{font-family:W;src:url(../assets/fonts/WantedSans-Regular.otf);font-weight:400}
+@font-face{font-family:W;src:url(../assets/fonts/WantedSans-SemiBold.otf);font-weight:600}
+@font-face{font-family:W;src:url(../assets/fonts/WantedSans-ExtraBold.otf);font-weight:800}
+*{box-sizing:border-box;margin:0}body{background:#dfe3e8;color:#232e3d;font:400 15px/1.5 W;display:grid;grid-template-columns:repeat(2,402px);gap:36px 40px;padding:32px;width:908px}
+h1{font-size:20px;font-weight:800;margin:0 0 14px 4px}
+svg{flex:none;display:block}.ln{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.fl{fill:currentColor}
+.ph{width:402px;height:874px;background:#f2f4f6;border-radius:46px;overflow:hidden;position:relative}
+.st{height:58px;padding:20px 38px 0;font-weight:600;font-size:16px;position:relative}
+.map{position:absolute;inset:0;background:url(store-images/02.png) 0 -256px/519px auto}
+.map+.st{z-index:1}
+.top{position:absolute;top:62px;left:16px;right:16px;display:flex;gap:8px}
+.nt{flex:1;height:52px;border-radius:16px;background:#fff6d6;box-shadow:0 2px 6px #0003;padding:6px 12px;font-size:15px;line-height:1.3;font-weight:800;letter-spacing:-.35px}.nt small{display:block;font-size:11px;font-weight:600;color:#775516;letter-spacing:0}
+.rd{width:52px;height:52px;border-radius:50%;background:#fff;box-shadow:0 3px 8px #0003;display:grid;place-items:center}
+.loc{position:absolute;right:21px;bottom:104px;width:44px;height:44px}
+.nv{position:absolute;left:23px;bottom:100px;font:800 12px W;color:#03a94d;letter-spacing:.3px}
+/* 하단 탭: 높이 62, 좌우 21, 간격 8 */
+.dock{position:absolute;left:28px;right:28px;bottom:21px;display:flex;gap:8px}
+.g{background:#ffffffb8;backdrop-filter:blur(18px) saturate(1.7);box-shadow:0 6px 22px #232e3d2e,inset 0 0 0 1px #ffffffd9;border-radius:31px;height:62px}
+.tabs{flex:1;display:flex;padding:4px}
+.tabs div{flex:1;border-radius:27px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;line-height:14px;font-weight:600;color:#47546a}
+.sq{width:62px;display:grid;place-items:center;color:#232e3d}
+.tabs .on{font-weight:800;color:#232e3d}
+.v1 .on{background:#232e3d17}
+.v2 .on{background:#ffda64}
+.v3 .on{background:#232e3d;color:#ffda64}
+nav{height:52px;display:flex;align-items:center;padding:0 20px;font-size:22px;font-weight:800;letter-spacing:-.5px;gap:6px}nav span:last-child{margin-left:auto}
+.card{background:#fff;margin:6px 16px 20px;border-radius:21px;padding:18px}
+.hd{display:flex;justify-content:space-between;align-items:center;font-weight:800}.hd small{font-size:14px;font-weight:600;color:#596577}.ul{border-bottom:4px solid #ffda64;line-height:1.25}
+h2{font-size:22px;line-height:1.38;letter-spacing:-.6px;font-weight:800;margin:16px 0 0;word-break:keep-all}
+.cta{background:#ffda64;border-radius:13px;height:50px;display:grid;place-items:center;font-weight:800;font-size:16px;margin-top:18px}
+.feed{background:#fff;border-radius:24px 24px 0 0;padding-top:16px;height:700px}
+.pills{display:flex;gap:8px;padding:6px 16px 8px}.pills b{height:36px;padding:0 14px;border:1.5px solid #dce1e7;border-radius:18px;font-size:14px;font-weight:600;display:grid;place-items:center}.pills b:first-child{background:#232e3d;border-color:#232e3d;color:#fff}
+.fab{position:absolute;right:21px;bottom:97px;height:56px;border-radius:28px;background:#fff;border:1px solid #dce1e7;box-shadow:0 4px 10px #0003;display:flex;align-items:center;gap:10px;padding:0 20px 0 8px;font-size:16px;font-weight:800}.fab i{width:40px;height:40px;border-radius:50%;background:#ffda64;display:grid;place-items:center}
+.post{margin:0 16px;padding:15px 0;border-bottom:1px solid #dce1e7}.post strong{font-size:17px;font-weight:600}.post p{color:#596577;margin:2px 0 8px}.post span{font-size:13px;color:#596577}
+.box{background:#fff;border-radius:17px;margin:0 16px 12px;padding:16px 20px}.box h3{font-size:20px;font-weight:800;margin-bottom:4px}
+.r{display:flex;align-items:center;gap:14px;padding:11px 0;border-top:1px solid #e8ebef}.r:first-of-type{border:0}.r>div{flex:1}.r b{font-weight:600;font-size:16px;display:block}.r small{font-size:13px;color:#596577}
+.av{flex:none!important;width:44px;height:44px;border-radius:50%;background:#fff4cc;display:grid;place-items:center}
+.key{position:absolute;left:0;right:0;bottom:0;height:300px;background:#d3d7dd;border-radius:26px 26px 0 0;padding:12px 5px;display:flex;flex-direction:column;gap:11px}.key div{display:flex;justify-content:center;gap:6px}.key i{font-style:normal;width:33.5px;height:43px;border-radius:7px;background:#fff;display:grid;place-items:center;font-size:20px}.key .x{width:48px;background:#b6bdc7;font-size:14px}.key .sp{width:200px;font-size:15px}.key .go{width:88px;background:#ffda64;font-size:15px;font-weight:600}
+.find .dock{bottom:312px;left:21px;right:21px}
+.sq.lb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;line-height:14px;font-weight:600;color:#47546a}
+.zoom{height:118px;border-radius:26px;position:relative;overflow:hidden;background:url(store-images/02.png) -60px -560px/519px auto}.zoom .dock{bottom:28px}.fld{flex:1;display:flex;align-items:center;gap:10px;padding:0 20px;font-size:17px;color:#596577}.cur{width:2px;height:22px;background:#e0a800;margin-right:-8px}
+</style><body><script>
+const P={home:'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',bell:'M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z',map:'M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z',talk:'M21 6h-2v9H6v2c0 .55.45 1 1 1h11l4 4V7c0-.55-.45-1-1-1zm-4 6V3c0-.55-.45-1-1-1H3c-.55 0-1 .45-1 1v14l4-4h10c.55 0 1-.45 1-1z',me:'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'};
+const fl=(d,s=25)=>`<svg class="fl" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const ln=(d,s=20,w=2)=>`<svg class="ln" style="stroke-width:${w}" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const S='M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20.5 20.5',chev='M9 5l7 7-7 7';
+const dock=(on,first=['map','지도'])=>`<div class="dock"><div class="tabs g">${[first,['talk','동네 이야기'],['me','내 정보']].map(([k,t],i)=>`<div class="${i==on?'on':''}">${fl(P[k])}${t}</div>`).join('')}</div><div class="sq g lb">${ln(S,25,2.4)}검색</div></div>`;
+const st='<div class="st">5:14</div>';
+const map=`<div class="map"></div>${st}<div class="top"><div class="nt"><small>공지</small>2027학년도 추가모집 유치원 명단 확인하기</div><div class="rd" style="background:#fff6d6;color:#596577">${fl(P.bell,26)}</div></div><div class="nv">NAVER</div><div class="rd loc">${ln('M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 2v3M12 19v3M2 12h3M19 12h3',23)}</div>`;
+const post=(t,b,d)=>`<div class="post"><strong>${t}</strong><p>${b}</p><span>${d}</span></div>`;
+const talk=`${st}<nav>동네 이야기 - 안양시 ${ln('M6 9l6 6 6-6',18)}</nav><div class="card"><div class="hd"><span class="ul">오늘의 육아 토론</span><small>지난 토론&nbsp; ›</small></div><h2>아이에게 유튜브, 최대한 늦게 보여주는 게 좋을까요?</h2><div class="cta">댓글 보고 의견 남기기&nbsp; ›</div></div><div class="feed"><div class="pills"><b>전체</b><b>만안구</b><b>동안구</b></div>${post('주말에 아이랑 갈 만한 곳','비 오는 날에도 괜찮은 곳 있을까요?','안양7동')}${post('유치원 상담 다녀왔어요','궁금한 점 편하게 물어보세요.','안양시')}${post('등원 준비 몇 시에 시작하세요?','아침마다 전쟁이라 다른 집이 궁금해요.','평촌동')}${post('산책하기 좋은 길','유모차로 다니기 편했어요.','비산동')}</div><div class="fab"><i>${fl('M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',20)}</i>글쓰기</div>`;
+const r=(a,b)=>`<div class="r"><div><b>${a}</b><small>${b}</small></div>${ln(chev,18)}</div>`;
+const me=`${st}<nav><span>내 정보</span><span>${ln('M4 7h10M18 7h2M4 17h2M10 17h10M16 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM8 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',25)}</span></nav><div class="box" style="margin-top:6px"><div class="r" style="padding:2px 0"><div class="av">${fl(P.me,28)}</div><div><b style="font-size:19px;font-weight:800">노란이웃</b><small>프로필 수정</small></div>${ln(chev,18)}</div></div><div class="box"><h3>찜한 유치원</h3>${r('늘도담유치원','안양시 만안구')}${r('미림유치원','안양시 동안구')}${r('예나유치원','안양시 만안구')}</div><div class="box"><h3>나의 후기</h3><p style="color:#596577;padding:8px 0">아직 작성한 후기가 없어요.</p></div><div class="box"><h3>나의 게시글</h3>${r('주말에 아이랑 갈 만한 곳','안양7동')}${r('산책하기 좋은 길','비산동')}</div>`;
+const keys=`<div class="key">${['ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ','ㅁㄴㅇㄹㅎㅗㅓㅏㅣ'].map(x=>`<div>${[...x].map(c=>`<i>${c}</i>`).join('')}</div>`).join('')}<div><i class="x">⇧</i>${[...'ㅋㅌㅊㅍㅠㅜㅡ'].map(c=>`<i>${c}</i>`).join('')}<i class="x">⌫</i></div><div><i class="x">123</i><i class="sp">스페이스</i><i class="go">검색</i></div></div>`;
+const find=ic=>`${st}<nav>검색</nav><div class="box" style="margin-top:6px"><h3>최근 검색</h3>${['늘도담유치원','평촌동','안양초등학교병설유치원'].map(t=>`<div class="r">${ln('M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2',20)}<div><b>${t}</b></div>${ln('M7 7l10 10M17 7L7 17',17)}</div>`).join('')}</div>${keys}<div class="dock"><div class="sq g">${fl(P[ic],26)}</div><div class="fld g">${ln(S,22,2.2)}<span class="cur"></span>유치원 검색</div></div>`;
+const A=['map','지도'],B=['home','홈'];
+[['A  지도 + 검색 글자 (추천)','v1 zoom',dock(0,A)],['B  홈 + 검색 글자','v1 zoom',dock(0,B)],['첫 화면','v1 ph',map+dock(0,A)],['첫 화면','v1 ph',map+dock(0,B)],['검색을 눌렀을 때: 왼쪽 버튼이 지도','v1 ph find',find('map')],['검색을 눌렀을 때: 왼쪽 버튼이 집','v1 ph find',find('home')]].forEach(([n,c,x])=>document.write(`<section><h1>${n}</h1><div class="${c}">${x}</div></section>`))
+</script></body></html>

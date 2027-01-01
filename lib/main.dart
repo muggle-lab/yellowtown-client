@@ -10,7 +10,6 @@ import 'recruitment_dates.dart';
 
 import 'admission_notice.dart';
 import 'community/inbox.dart';
-import 'profile_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -22,6 +21,7 @@ import 'community/neighborhood_stories.dart';
 import 'community/neighborhood_verification.dart';
 import 'community/stories_entry_card.dart';
 import 'example_map.dart';
+import 'home_tab_bar.dart';
 import 'institution_badge.dart';
 import 'institution_search.dart';
 import 'institution_sheet.dart';
@@ -30,6 +30,7 @@ import 'map_auth.dart';
 import 'login_screen.dart';
 import 'location_permission_screen.dart';
 import 'notification_permission_screen.dart';
+import 'profile_avatar.dart';
 import 'profile_screen.dart';
 import 'splash.dart';
 
@@ -217,6 +218,15 @@ class _MapHomeState extends State<MapHome>
       ..setCircleColor(brandYellow.withValues(alpha: .4 * (1 - progress)));
   }
 
+  late final StreamSubscription<AuthState> _auth;
+  HomeTab _tab = HomeTab.map;
+  bool _storiesOpened = false;
+
+  Uri? _profileImage = profileImageUri(
+    Supabase.instance.client.auth.currentUser,
+  );
+  bool _switchingTab = false;
+
   NaverMapController? _naver;
   final _camera = TransformationController();
   InstitutionType? _filter;
@@ -232,6 +242,15 @@ class _MapHomeState extends State<MapHome>
   @override
   void initState() {
     super.initState();
+    // 로그아웃·탈퇴하면 내 정보 탭에 남지 않고 지도로 돌아간다.
+    _auth = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
+      final user = Supabase.instance.client.auth.currentUser;
+      final image = profileImageUri(user);
+      if (image != _profileImage) setState(() => _profileImage = image);
+      if (_tab == HomeTab.profile && user == null) {
+        setState(() => _tab = HomeTab.map);
+      }
+    }, onError: (Object _) {});
     _pulse = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1600),
@@ -370,12 +389,13 @@ class _MapHomeState extends State<MapHome>
 
   EdgeInsets get _clusterPadding {
     final size = MediaQuery.sizeOf(context);
-    // Leave room for the notice, recruitment badges and bottom story card.
+    // Leave room for the notice, recruitment badges, stories card and
+    // bottom tab bar.
     return EdgeInsets.fromLTRB(
       48,
       math.min(160, size.height * .23),
       48,
-      math.min(154, size.height * .22),
+      math.min(216, size.height * .3),
     );
   }
 
@@ -628,6 +648,7 @@ class _MapHomeState extends State<MapHome>
 
   @override
   void dispose() {
+    _auth.cancel();
     _mapLoadDeadline?.cancel();
     _pulse.dispose();
     _camera.dispose();
@@ -691,37 +712,57 @@ class _MapHomeState extends State<MapHome>
     });
   }
 
-  /// 위치 권한이 없으면 홈에서 권한 시트만 띄우고 동네이야기는 열지 않는다.
-  Future<void> _openStories() async {
-    final services = widget.community;
-    if (!await services.hasLocationPermission()) {
-      if (!mounted) return;
-      final granted = await showLocationPermissionSheet(context);
-      if (!granted) return;
+  Future<void> _selectTab(HomeTab tab) async {
+    if (tab == _tab || _switchingTab) return;
+    _switchingTab = true;
+    try {
+      if (!await _canOpen(tab) || !mounted) return;
+      setState(() {
+        _tab = tab;
+        if (tab == HomeTab.stories) _storiesOpened = true;
+      });
+    } finally {
+      _switchingTab = false;
     }
-    if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => NeighborhoodStoriesScreen(services: services),
-      ),
-    );
   }
 
-  Future<void> _openSearch(
-    List<Institution> candidates,
-    String region,
-    Future<void> Function() refreshArea,
-  ) async {
+  Future<bool> _canOpen(HomeTab tab) async {
+    switch (tab) {
+      case HomeTab.map:
+        return true;
+      // 위치 권한이 없으면 권한 시트만 띄우고 동네이야기는 열지 않는다.
+      case HomeTab.stories:
+        if (await widget.community.hasLocationPermission()) return true;
+        return mounted && await showLocationPermissionSheet(context);
+      case HomeTab.profile:
+        final auth = Supabase.instance.client.auth;
+        if (auth.currentUser == null) {
+          await Navigator.of(
+            context,
+          ).push<void>(MaterialPageRoute(builder: (_) => const LoginScreen()));
+        }
+        return auth.currentUser != null;
+    }
+  }
+
+  Future<void> _openSearch(List<Institution> candidates, String region) async {
     final institution = await Navigator.of(context).push<Institution>(
-      MaterialPageRoute(
-        builder: (context) => InstitutionSearch(
+      // 탭 바가 검색창으로 바뀌는 것처럼 보이도록 밀지 않고 겹쳐서 전환한다.
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 180),
+        reverseTransitionDuration: const Duration(milliseconds: 150),
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+        pageBuilder: (_, _, _) => InstitutionSearch(
           institutions: candidates,
           region: region,
           databaseMap: widget.useNaverMap ? widget.publicMap : null,
+          origin: _tab,
         ),
       ),
     );
     if (!mounted || institution == null) return;
+    setState(() => _tab = HomeTab.map);
     final target = _locationOf(institution);
     final controller = _naver;
     if (target != null && controller != null) {
@@ -733,7 +774,7 @@ class _MapHomeState extends State<MapHome>
         await _areaRequest?.future;
         if (!mounted) return;
         if (!canceled && revision == _revision && controller == _naver) {
-          await refreshArea();
+          _refreshViewport?.call();
         }
       } catch (_) {
         if (mounted) {
@@ -761,7 +802,7 @@ class _MapHomeState extends State<MapHome>
             )
             .toList();
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    final map = AnnotatedRegion<SystemUiOverlayStyle>(
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
         resizeToAvoidBottomInset: false,
@@ -811,7 +852,7 @@ class _MapHomeState extends State<MapHome>
                                 target: _initialTarget ?? PublicMapData.center,
                                 zoom: 14,
                               ),
-                              contentPadding: const EdgeInsets.only(top: 90),
+                              contentPadding: const EdgeInsets.only(top: 60),
                             ),
                             onCameraChange: (reason, _) {
                               if (reason == NCameraUpdateReason.gesture ||
@@ -934,64 +975,6 @@ class _MapHomeState extends State<MapHome>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Material(
-                                  color: colors.surface,
-                                  elevation: 5,
-                                  shadowColor: Colors.black38,
-                                  borderRadius: BorderRadius.circular(16),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: InkWell(
-                                    key: const Key('open-institution-search'),
-                                    onTap: () => _openSearch(
-                                      visible,
-                                      region,
-                                      () => _searchArea(
-                                        bounds.biggest,
-                                        origin,
-                                        sx,
-                                        sy,
-                                      ),
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 15,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.search_rounded,
-                                            size: 22,
-                                            color: colors.onSurfaceVariant,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Text(
-                                              '유치원 검색',
-                                              style: theme.textTheme.titleMedium
-                                                  ?.copyWith(
-                                                    color: colors.onSurface,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              _ProfileButton(
-                                store: widget.store,
-                                map: _areaData ?? widget.publicMap,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 5),
                           const Row(
                             children: [
                               Expanded(child: AdmissionNotice()),
@@ -1085,7 +1068,7 @@ class _MapHomeState extends State<MapHome>
                                   alignment: Alignment.centerRight,
                                   child: StoriesEntryCard(
                                     key: const Key('open-neighborhood-stories'),
-                                    onOpen: _openStories,
+                                    onOpen: () => _selectTab(HomeTab.stories),
                                   ),
                                 ),
                               ),
@@ -1105,6 +1088,13 @@ class _MapHomeState extends State<MapHome>
                                 child: IgnorePointer(
                                   child: NMapScaleBarWidget(
                                     naverMapController: _naver,
+                                    // 지도를 움직이기 전에도 축척을 보여 준다.
+                                    initCameraPosition: NCameraPosition(
+                                      target:
+                                          _initialTarget ??
+                                          PublicMapData.center,
+                                      zoom: 14,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1152,6 +1142,63 @@ class _MapHomeState extends State<MapHome>
             );
           },
         ),
+      ),
+    );
+
+    // 탭 화면의 목록과 버튼이 떠 있는 탭 바에 가리지 않도록 하단 여백을 넓힌다.
+    final media = MediaQuery.of(context);
+    final inset = homeTabBarOffset(context) + homeTabBarHeight + homeTabBarGap;
+    return PopScope(
+      canPop: _tab == HomeTab.map,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _selectTab(HomeTab.map);
+      },
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          MediaQuery(
+            data: media.copyWith(
+              padding: media.padding.copyWith(bottom: inset),
+              viewPadding: media.viewPadding.copyWith(bottom: inset),
+            ),
+            child: IndexedStack(
+              index: _tab.index,
+              sizing: StackFit.expand,
+              children: [
+                map,
+                if (_storiesOpened)
+                  NeighborhoodStoriesScreen(
+                    services: widget.community,
+                    active: _tab == HomeTab.stories,
+                  )
+                else
+                  const SizedBox.shrink(),
+                // 후기·찜이 바뀌었을 수 있어 열 때마다 새로 불러온다.
+                if (_tab == HomeTab.profile)
+                  ProfileScreen(
+                    store: widget.store,
+                    map: _areaData ?? widget.publicMap,
+                  )
+                else
+                  const SizedBox.shrink(),
+              ],
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: HomeTabBar(
+              tab: _tab,
+              onSelect: _selectTab,
+              onSearch: () => _openSearch(visible, region),
+              profileImage: switch (_profileImage) {
+                final uri? => NetworkImage(uri.toString()),
+                null => null,
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1268,51 +1315,6 @@ class _Marker extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _ProfileButton extends StatelessWidget {
-  const _ProfileButton({required this.store, required this.map});
-  final ReviewStore store;
-  final PublicMapData? map;
-
-  @override
-  Widget build(BuildContext context) {
-    final auth = Supabase.instance.client.auth;
-    final colors = Theme.of(context).colorScheme;
-    return StreamBuilder<AuthState>(
-      stream: auth.onAuthStateChange,
-      builder: (context, snapshot) {
-        final user = auth.currentUser;
-        return Material(
-          color: colors.surface,
-          elevation: 5,
-          shadowColor: Colors.black38,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: IconButton(
-            tooltip: user == null ? '로그인' : '내 프로필',
-            constraints: const BoxConstraints.tightFor(width: 52, height: 52),
-            padding: const EdgeInsets.all(5),
-            onPressed: () async {
-              final navigator = Navigator.of(context);
-              if (auth.currentUser == null) {
-                await navigator.push<void>(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                );
-              }
-              if (!context.mounted || auth.currentUser == null) return;
-              await navigator.push<void>(
-                MaterialPageRoute(
-                  builder: (_) => ProfileScreen(store: store, map: map),
-                ),
-              );
-            },
-            icon: ProfileAvatar(user: user, size: 42),
-          ),
-        );
-      },
     );
   }
 }

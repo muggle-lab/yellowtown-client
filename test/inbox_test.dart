@@ -1,3 +1,4 @@
+import 'package:yellow_town/home_tab_bar.dart';
 import 'package:yellow_town/profile_screen.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -103,7 +104,7 @@ void main() {
     expect(find.text('모두 읽음'), findsNothing);
   });
 
-  testWidgets('공지 배경과 노란 배지, 개별·전체 읽음 처리', (tester) async {
+  testWidgets('공지와 알림의 유리 배경, 노란 배지, 개별·전체 읽음 처리', (tester) async {
     await tester.binding.setSurfaceSize(const Size(402, 874));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     String? opened;
@@ -131,10 +132,13 @@ void main() {
     expect(find.text('4'), findsOneWidget);
     expect(tester.getSize(find.byType(InboxIcon)), const Size.square(52));
     for (final type in [AdmissionNotice, InboxIcon]) {
-      final material = find
-          .descendant(of: find.byType(type), matching: find.byType(Material))
-          .first;
-      expect(tester.widget<Material>(material).color, const Color(0xfffff8dc));
+      expect(
+        find.descendant(
+          of: find.byType(type),
+          matching: find.byType(GlassSurface),
+        ),
+        findsOneWidget,
+      );
     }
     await tester.tap(find.byType(InboxIcon));
     await tester.pumpAndSettle();
@@ -215,7 +219,7 @@ void main() {
     expect(find.textContaining('노란동네에 오신'), findsOneWidget);
     expect(find.text('모두 읽음'), findsNothing);
   });
-  testWidgets('내 프로필에서 의견 보내기 화면으로 이동하고 뒤로 돌아온다', (tester) async {
+  testWidgets('내 정보에서 의견 보내기 화면으로 이동하고 뒤로 돌아온다', (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 740));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -233,7 +237,7 @@ void main() {
     );
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('내 프로필'), findsOneWidget);
+    expect(find.text('내 정보'), findsOneWidget);
   });
   testWidgets('세 자리 수는 99+로 표시한다', (tester) async {
     await tester.pumpWidget(

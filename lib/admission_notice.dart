@@ -4,10 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-Color noticeSurface(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-    ? const Color(0xff403722)
-    : const Color(0xfffff8dc);
+import 'catalog.dart';
+import 'home_tab_bar.dart';
 
 class AdmissionNotice extends StatefulWidget {
   const AdmissionNotice({super.key});
@@ -57,52 +55,65 @@ class _AdmissionNoticeState extends State<AdmissionNotice> {
   Widget build(BuildContext context) {
     final row = notice;
     if (row == null) return const SizedBox.shrink();
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final ink = dark ? const Color(0xfffff4ca) : const Color(0xff302e2b);
-    final accent = dark ? const Color(0xffffde87) : const Color(0xff775516);
-    return Material(
-      color: noticeSurface(context),
-      elevation: 3,
-      shadowColor: Colors.black26,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
+    final colors = Theme.of(context).colorScheme;
+    return GlassSurface(
       child: InkWell(
+        customBorder: const StadiumBorder(),
         onTap: () => Navigator.of(context).push<void>(
           MaterialPageRoute(builder: (_) => _NoticeDetail(row: row)),
         ),
         child: Container(
           constraints: const BoxConstraints(minHeight: 52),
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Icon(Icons.campaign_outlined, size: 16, color: accent),
-                  const SizedBox(width: 4),
-                  Text(
-                    '공지',
-                    style: TextStyle(
-                      color: accent,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(
-                row['title'] as String,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: ink,
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: -.35,
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  color: brandYellow,
+                  shape: BoxShape.circle,
                 ),
+                child: SizedBox.square(
+                  dimension: 40,
+                  child: Center(
+                    child: InkGlyph('assets/tab/notice.png', size: 22),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '공지',
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 11,
+                        height: 14 / 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      row['title'] as String,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colors.onSurface,
+                        fontSize: 15,
+                        height: 20 / 15,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 22,
+                color: colors.onSurfaceVariant,
               ),
             ],
           ),

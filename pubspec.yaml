@@ -44,6 +44,12 @@ flutter:
     - assets/community-team.png
     - assets/login-house.png
     - assets/inbox-mailbox.png
+    - assets/tab/home.png
+    - assets/tab/stories.png
+    - assets/tab/profile.png
+    - assets/tab/search.png
+    - assets/tab/notice.png
+    - assets/tab/bell.png
     - assets/neighborhood-map.webp
     - assets/community_map.json
     - assets/anyang_institutions.json

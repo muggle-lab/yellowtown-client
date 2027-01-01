@@ -20,8 +20,15 @@ import 'post_editor.dart';
 /// community around their current location. Other communities cannot be
 /// browsed. Without location permission only a permission screen shows.
 class NeighborhoodStoriesScreen extends StatefulWidget {
-  const NeighborhoodStoriesScreen({super.key, required this.services});
+  const NeighborhoodStoriesScreen({
+    super.key,
+    required this.services,
+    this.active = true,
+  });
   final CommunityServices services;
+
+  /// 홈 탭으로 쓸 때 지금 보이는 탭인지 여부. 다시 보이면 새로 불러온다.
+  final bool active;
 
   @override
   State<NeighborhoodStoriesScreen> createState() =>
@@ -77,6 +84,13 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(NeighborhoodStoriesScreen old) {
+    super.didUpdateWidget(old);
+    if (old.active || !widget.active || _starting) return;
+    _community == null ? _start() : _loadPosts();
   }
 
   // 설정 앱에서 위치 권한을 켜고 돌아오면 다시 확인한다.
@@ -392,7 +406,9 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
     final tag = verified == null && nearby ? '근처' : null;
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 0,
+        // 홈 탭에서는 뒤로 가기가 없어 제목을 왼쪽에 맞춘다.
+        centerTitle: Navigator.of(context).canPop() ? null : false,
+        titleSpacing: Navigator.of(context).canPop() ? 0 : 12,
         backgroundColor: _revealed && _api is SupabaseCommunityApi
             ? _debateBackground(context)
             : Theme.of(context).colorScheme.surface,
@@ -554,7 +570,12 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
   Widget _centered(Widget child) => SliverFillRemaining(
     hasScrollBody: false,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
+      padding: EdgeInsets.fromLTRB(
+        24,
+        24,
+        24,
+        96 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Center(child: child),
     ),
   );
@@ -592,7 +613,11 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
     }
     return [
       SliverPadding(
-        padding: const EdgeInsets.only(bottom: showCommunityMap ? 144 : 96),
+        padding: EdgeInsets.only(
+          bottom:
+              (showCommunityMap ? 144 : 96) +
+              MediaQuery.paddingOf(context).bottom,
+        ),
         sliver: SliverList.list(
           children: [
             for (final post in shown)

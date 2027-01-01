@@ -1,0 +1,113 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>상단 공지와 알림 시안</title><style>
+@font-face{font-family:W;src:url(../assets/fonts/WantedSans-Regular.otf);font-weight:400}
+@font-face{font-family:W;src:url(../assets/fonts/WantedSans-SemiBold.otf);font-weight:600}
+@font-face{font-family:W;src:url(../assets/fonts/WantedSans-ExtraBold.otf);font-weight:800}
+*{box-sizing:border-box;margin:0}body{background:#dfe3e8;color:#232e3d;font:400 15px/1.5 W;display:grid;grid-template-columns:repeat(3,402px);gap:30px 32px;padding:32px;width:1334px}
+h1{font-size:20px;font-weight:800;margin:0 0 14px 4px}
+svg{flex:none;display:block}.ln{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.fl{fill:currentColor}
+.ph{width:402px;height:874px;background:#f2f4f6;border-radius:46px;overflow:hidden;position:relative}
+.st{height:58px;padding:20px 38px 0;font-weight:600;font-size:16px;position:relative}
+.map{position:absolute;inset:0;background:url(store-images/02.png) 0 -256px/519px auto}
+.map+.st{z-index:1}
+.top{position:absolute;top:62px;left:16px;right:16px;display:flex;gap:8px}
+.nt{flex:1;height:52px;border-radius:16px;background:#fff6d6;box-shadow:0 2px 6px #0003;padding:6px 12px;font-size:15px;line-height:1.3;font-weight:800;letter-spacing:-.35px}.nt small{display:block;font-size:11px;font-weight:600;color:#775516;letter-spacing:0}
+.rd{width:52px;height:52px;border-radius:50%;background:#fff;box-shadow:0 3px 8px #0003;display:grid;place-items:center}
+.loc{position:absolute;right:21px;bottom:104px;width:44px;height:44px}
+.nv{position:absolute;left:23px;bottom:100px;font:800 12px W;color:#03a94d;letter-spacing:.3px}
+/* 하단 탭: 높이 62, 좌우 21, 간격 8 */
+.dock{position:absolute;left:21px;right:21px;bottom:21px;display:flex;gap:8px}
+.g{background:#ffffffb8;backdrop-filter:blur(18px) saturate(1.7);box-shadow:0 6px 22px #232e3d2e,inset 0 0 0 1px #ffffffd9;border-radius:31px;height:62px}
+.tabs{flex:1;display:flex;padding:4px}
+.tabs div{flex:1;height:54px;border-radius:27px;display:flex;flex-direction:column;align-items:center;padding-top:7.800px;gap:2.500px;font-size:11px;line-height:14px;font-weight:600;color:#232e3d}
+.sq{width:62px;display:grid;place-items:center;color:#232e3d}
+.tabs .on{font-weight:800;color:#232e3d}
+.v1 .on{background:#232e3d17}
+.v2 .on{background:#ffda64}
+.v3 .on{background:#232e3d;color:#ffda64}
+nav{height:52px;display:flex;align-items:center;padding:0 20px;font-size:22px;font-weight:800;letter-spacing:-.5px;gap:6px}nav span:last-child{margin-left:auto}
+.card{background:#fff;margin:6px 16px 20px;border-radius:21px;padding:18px}
+.hd{display:flex;justify-content:space-between;align-items:center;font-weight:800}.hd small{font-size:14px;font-weight:600;color:#596577}.ul{border-bottom:4px solid #ffda64;line-height:1.25}
+h2{font-size:22px;line-height:1.38;letter-spacing:-.6px;font-weight:800;margin:16px 0 0;word-break:keep-all}
+.cta{background:#ffda64;border-radius:13px;height:50px;display:grid;place-items:center;font-weight:800;font-size:16px;margin-top:18px}
+.feed{background:#fff;border-radius:24px 24px 0 0;padding-top:16px;height:700px}
+.pills{display:flex;gap:8px;padding:6px 16px 8px}.pills b{height:36px;padding:0 14px;border:1.5px solid #dce1e7;border-radius:18px;font-size:14px;font-weight:600;display:grid;place-items:center}.pills b:first-child{background:#232e3d;border-color:#232e3d;color:#fff}
+.fab{position:absolute;right:21px;bottom:97px;height:56px;border-radius:28px;background:#fff;border:1px solid #dce1e7;box-shadow:0 4px 10px #0003;display:flex;align-items:center;gap:10px;padding:0 20px 0 8px;font-size:16px;font-weight:800}.fab i{width:40px;height:40px;border-radius:50%;background:#ffda64;display:grid;place-items:center}
+.post{margin:0 16px;padding:15px 0;border-bottom:1px solid #dce1e7}.post strong{font-size:17px;font-weight:600}.post p{color:#596577;margin:2px 0 8px}.post span{font-size:13px;color:#596577}
+.box{background:#fff;border-radius:17px;margin:0 16px 12px;padding:16px 20px}.box h3{font-size:20px;font-weight:800;margin-bottom:4px}
+.r{display:flex;align-items:center;gap:14px;padding:11px 0;border-top:1px solid #e8ebef}.r:first-of-type{border:0}.r>div{flex:1}.r b{font-weight:600;font-size:16px;display:block}.r small{font-size:13px;color:#596577}
+.av{flex:none!important;width:44px;height:44px;border-radius:50%;background:#fff4cc;display:grid;place-items:center}
+.key{position:absolute;left:0;right:0;bottom:0;height:300px;background:#d3d7dd;border-radius:26px 26px 0 0;padding:12px 5px;display:flex;flex-direction:column;gap:11px}.key div{display:flex;justify-content:center;gap:6px}.key i{font-style:normal;width:33.5px;height:43px;border-radius:7px;background:#fff;display:grid;place-items:center;font-size:20px}.key .x{width:48px;background:#b6bdc7;font-size:14px}.key .sp{width:200px;font-size:15px}.key .go{width:88px;background:#ffda64;font-size:15px;font-weight:600}
+.find .dock{bottom:312px;left:21px;right:21px}
+.sq.lb{display:flex;flex-direction:column;align-items:center;padding-top:11.800px;gap:2.500px;font-size:11px;line-height:14px;font-weight:600;color:#232e3d}
+.big{background:#fff;border-radius:26px;height:190px;display:flex;align-items:center;justify-content:center;gap:56px;font-weight:600;font-size:14px;text-align:center}.big svg{margin-bottom:10px}
+.ol{fill:none;stroke:currentColor;stroke-width:2.100;stroke-linecap:round;stroke-linejoin:round}.ol .f{fill:currentColor;stroke:none}
+p.d{margin:-10px 4px 14px;color:#596577;font-size:14px;height:42px;word-break:keep-all}
+.b{position:absolute;background:#fff;box-shadow:0 4px 12px #0003;font-weight:800}
+.b small{display:block;font-size:12px;line-height:16px;font-weight:800;color:#52647a}.b small.h{font-weight:400;color:#596577}
+.b strong{display:block;font-size:14.5px;line-height:22px;letter-spacing:-.3px;white-space:nowrap}
+.ring{border:3px solid #ffda64;border-radius:20px}
+.go{color:#e0a800;margin-left:auto}
+.face{border-radius:50%;overflow:hidden;display:block;flex:none}
+.h{display:flex;position:absolute;top:62px;left:16px;right:16px;gap:8px;color:#232e3d}
+.h .t{font-size:15px;line-height:20px;font-weight:800;letter-spacing:-.35px;white-space:nowrap}.h .k{font-size:11px;line-height:14px;font-weight:600;color:#47546a}
+.h .c{display:flex;align-items:center;gap:10px;flex:1;height:52px;border-radius:26px;padding:0 14px 0 6px}
+.h .o{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;position:relative;flex:none}
+.h .i{width:40px;height:40px;border-radius:50%;background:#ffda64;display:grid;place-items:center;flex:none}
+.h .s{background:#fff;box-shadow:0 4px 12px #0003}.h .e{margin-left:auto;color:#7b8797}
+.h em{position:absolute;top:-1px;right:-1px;min-width:19px;height:19px;border-radius:10px;background:#ffda64;border:2px solid #fff;font:800 11px/15px W;text-align:center;color:#272b32}
+.pin{position:absolute;border-radius:50%;background:#fff;padding:4px;box-shadow:0 3px 8px #0004}
+.zoom{height:118px;border-radius:26px;position:relative;overflow:hidden;background:url(store-images/02.png) -60px -560px/519px auto}.zoom .dock{bottom:28px}.fld{flex:1;display:flex;align-items:center;gap:10px;padding:0 20px;font-size:17px;color:#596577}.cur{width:2px;height:22px;background:#e0a800;margin-right:-8px}
+</style><body><script>
+const P={home:'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',bell:'M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z',map:'M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z',talk:'M21 6h-2v9H6v2c0 .55.45 1 1 1h11l4 4V7c0-.55-.45-1-1-1zm-4 6V3c0-.55-.45-1-1-1H3c-.55 0-1 .45-1 1v14l4-4h10c.55 0 1-.45 1-1z',me:'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'};
+const fl=(d,s=25)=>`<svg class="fl" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const ln=(d,s=20,w=2)=>`<svg class="ln" style="stroke-width:${w}" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const S='M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20.5 20.5',chev='M9 5l7 7-7 7';
+const ol=(b,s=24)=>`<svg class="ol" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true">${b}</svg>`;
+const p=d=>`<path d="${d}"/>`,f=d=>`<path class="f" d="${d}"/>`;
+const ME=p('M12 3a4.300 4.300 0 1 0 0 8.600A4.300 4.300 0 0 0 12 3z')+p('M3.600 20.900c.5-3.600 3.900-6 8.400-6s7.900 2.400 8.400 6'),SE=p('M10.500 2.700a7.700 7.700 0 1 0 0 15.400 7.700 7.700 0 0 0 0-15.400zM16.200 16.200l5 5');
+const house='M2.700 10.700c0-.9.400-1.700 1.100-2.300l6.400-5.100a2.900 2.900 0 0 1 3.600 0l6.400 5.100c.7.6 1.100 1.400 1.100 2.300v7.900a2.700 2.700 0 0 1-2.700 2.700';
+const star='M12 10.600l1.150 2.350 2.600.37-1.880 1.830.45 2.580L12 16.500l-2.320 1.230.45-2.580-1.880-1.830 2.600-.37z';
+const SET={
+1:[p(house+'h-2.300a1 1 0 0 1-1-1v-2.800a2.800 2.800 0 0 0-5.600 0v2.800a1 1 0 0 1-1 1H5.400a2.700 2.700 0 0 1-2.700-2.700z'),
+   p('M5.300 15.100l-1.900 1.500a.5.5 0 0 1-.8-.4V5.900a3 3 0 0 1 3-3h7.900a3 3 0 0 1 3 3')+p('M11.300 9.400h7.100a3 3 0 0 1 3 3v8.300a.5.5 0 0 1-.8.400l-2.200-1.700h-7.100a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3z')],
+2:[p('M2.500 10.900l8-6.900a2.300 2.300 0 0 1 3 0l8 6.900')+p('M4.700 9.300v9a3 3 0 0 0 3 3h8.600a3 3 0 0 0 3-3v-9')+f(star),
+   p('M5.900 2.900h12.200a3.400 3.400 0 0 1 3.400 3.400v8.300a3.400 3.400 0 0 1-3.400 3.400h-5.600l-4.400 3.200a.6.6 0 0 1-1-.5V18H5.900a3.400 3.400 0 0 1-3.400-3.400V6.300a3.400 3.400 0 0 1 3.400-3.400z')+f('M11.400 6.200a1 1 0 0 1 1.200 0l3.700 2.900c.4.300.2.900-.3.900h-.5v3.200a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V10H8c-.5 0-.7-.6-.3-.9z')],
+3:[p(house+'H5.400a2.700 2.700 0 0 1-2.700-2.700z')+p('M8.700 15.200c1.900 1.700 4.700 1.700 6.600 0'),
+   p('M12 2.900c5.300 0 9.500 3.700 9.500 8.400s-4.200 8.400-9.500 8.400c-1.200 0-2.300-.2-3.300-.5l-4 1.700a.5.5 0 0 1-.7-.6l.8-3.400c-1.400-1.500-2.300-3.400-2.300-5.600 0-4.700 4.200-8.400 9.500-8.400z')+['7.900','12','16.100'].map(x=>`<circle class="f" cx="${x}" cy="11.300" r="1.250"/>`).join('')]};
+const dock=(on,n)=>`<div class="dock"><div class="tabs g">${[[SET[n][0],'홈'],[SET[n][1],'동네 이야기'],[ME,'내 정보']].map(([k,t],i)=>`<div class="${i==on?'on':''}">${ol(k)}${t}</div>`).join('')}</div><div class="sq g lb">${ol(SE)}검색</div></div>`;
+const st='<div class="st">5:14</div>';
+const map=`<div class="map"></div>${st}<div class="top"><div class="nt"><small>공지</small>2027학년도 추가모집 유치원 명단 확인하기</div><div class="rd" style="background:#fff6d6;color:#596577">${fl(P.bell,26)}</div></div><div class="nv">NAVER</div><div class="rd loc">${ln('M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 2v3M12 19v3M2 12h3M19 12h3',23)}</div>`;
+const post=(t,b,d)=>`<div class="post"><strong>${t}</strong><p>${b}</p><span>${d}</span></div>`;
+const talk=`${st}<nav>동네 이야기 - 안양시 ${ln('M6 9l6 6 6-6',18)}</nav><div class="card"><div class="hd"><span class="ul">오늘의 육아 토론</span><small>지난 토론&nbsp; ›</small></div><h2>아이에게 유튜브, 최대한 늦게 보여주는 게 좋을까요?</h2><div class="cta">댓글 보고 의견 남기기&nbsp; ›</div></div><div class="feed"><div class="pills"><b>전체</b><b>만안구</b><b>동안구</b></div>${post('주말에 아이랑 갈 만한 곳','비 오는 날에도 괜찮은 곳 있을까요?','안양7동')}${post('유치원 상담 다녀왔어요','궁금한 점 편하게 물어보세요.','안양시')}${post('등원 준비 몇 시에 시작하세요?','아침마다 전쟁이라 다른 집이 궁금해요.','평촌동')}${post('산책하기 좋은 길','유모차로 다니기 편했어요.','비산동')}</div><div class="fab"><i>${fl('M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',20)}</i>글쓰기</div>`;
+const r=(a,b)=>`<div class="r"><div><b>${a}</b><small>${b}</small></div>${ln(chev,18)}</div>`;
+const me=`${st}<nav><span>내 정보</span><span>${ln('M4 7h10M18 7h2M4 17h2M10 17h10M16 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM8 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',25)}</span></nav><div class="box" style="margin-top:6px"><div class="r" style="padding:2px 0"><div class="av">${fl(P.me,28)}</div><div><b style="font-size:19px;font-weight:800">노란이웃</b><small>프로필 수정</small></div>${ln(chev,18)}</div></div><div class="box"><h3>찜한 유치원</h3>${r('늘도담유치원','안양시 만안구')}${r('미림유치원','안양시 동안구')}${r('예나유치원','안양시 만안구')}</div><div class="box"><h3>나의 후기</h3><p style="color:#596577;padding:8px 0">아직 작성한 후기가 없어요.</p></div><div class="box"><h3>나의 게시글</h3>${r('주말에 아이랑 갈 만한 곳','안양7동')}${r('산책하기 좋은 길','비산동')}</div>`;
+const keys=`<div class="key">${['ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ','ㅁㄴㅇㄹㅎㅗㅓㅏㅣ'].map(x=>`<div>${[...x].map(c=>`<i>${c}</i>`).join('')}</div>`).join('')}<div><i class="x">⇧</i>${[...'ㅋㅌㅊㅍㅠㅜㅡ'].map(c=>`<i>${c}</i>`).join('')}<i class="x">⌫</i></div><div><i class="x">123</i><i class="sp">스페이스</i><i class="go">검색</i></div></div>`;
+const find=ic=>`${st}<nav>검색</nav><div class="box" style="margin-top:6px"><h3>최근 검색</h3>${['늘도담유치원','평촌동','안양초등학교병설유치원'].map(t=>`<div class="r">${ln('M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2',20)}<div><b>${t}</b></div>${ln('M7 7l10 10M17 7L7 17',17)}</div>`).join('')}</div>${keys}<div class="dock"><div class="sq g">${fl(P[ic],26)}</div><div class="fld g">${ln(S,22,2.2)}<span class="cur"></span>유치원 검색</div></div>`;
+const face=n=>`<svg class="face" width="${n}" height="${n}" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" fill="#ffda64"/><path d="M4 46c0-10 8-15 17-15s17 5 17 15z" fill="#52647a"/><circle cx="21" cy="19" r="9.5" fill="#ffe9d2"/><path d="M10.500 19c-1-9 4-13 10.500-13s11.500 4 10.500 13c-2-1-3-4-3.500-6-4 2.500-10 3-14 2-.5 1.500-1.500 3-3.500 4z" fill="#3a2e2a"/><path d="M17.500 22.500c2 2 5 2 7 0" fill="none" stroke="#232e3d" stroke-width="1.400" stroke-linecap="round"/></svg>`;
+const Q='Q. 지금 추가모집 중인 유치원 있나요?', dk=dock(0,3), dkMe=dk.replace(ol(ME),face(24));
+const go=`<span class="go">${ln(chev,22,2.600)}</span>`;
+const low=(m,b)=>m.replace('<div class="nv"',`<div class="nv" style="bottom:${b}px"`);
+const locUp=(m,b)=>m.replace('class="rd loc"',`class="rd loc" style="bottom:${b}px"`);
+const MG=p('M3.200 9.800v4.400a1.600 1.600 0 0 0 1.600 1.600h2.700l9 4.300a.8.8 0 0 0 1.100-.7V4.600a.8.8 0 0 0-1.100-.7l-9 4.300H4.800a1.600 1.600 0 0 0-1.600 1.600z')+p('M7.700 16v3.200a1.700 1.700 0 0 0 3.300 0v-1.500')+p('M20.900 10v4');
+const BL=p('M12 2.900a6.300 6.300 0 0 0-6.300 6.300v3.600l-1.600 3a1 1 0 0 0 .9 1.500h14a1 1 0 0 0 .9-1.500l-1.600-3V9.200A6.300 6.300 0 0 0 12 2.900z')+p('M9.600 20.400c1.300 1.100 3.500 1.100 4.800 0');
+const T='<div class="t">2027학년도 유치원 접수 일정</div>',K='<div class="k">공지</div>',N2='<em>2</em>',E=`<span class="e">${ln(chev,18,2.400)}</span>`;
+const ban=`<div class="b ring" style="left:21px;right:21px;bottom:91px;padding:9px 8px 9px 14px;display:flex;align-items:center"><div><small>동네 이야기</small><strong>${Q}</strong><small class="h0" style="font-weight:400;color:#596577">같은 고민, 이웃에게 물어보세요</small></div>${go}</div>`;
+const base0=locUp(low(map,182),182), top0=base0.indexOf('<div class="top">'), nv0=base0.indexOf('<div class="nv"');
+const scr=h=>base0.slice(0,top0)+h+base0.slice(nv0)+ban+dkMe;
+const H=(x,st='')=>`<div class="h" style="${st}">${x}</div>`;
+const O=[
+['현재','크림색 카드와 채운 종 아이콘. 탭 바와 모양, 재질, 아이콘 선이 달라요',
+ scr(H(`<div style="flex:1;height:52px;border-radius:16px;background:#fff8dc;box-shadow:0 2px 6px #0003;padding:7px 11px"><div class="k" style="color:#775516">공지</div>${T}</div><div class="o" style="background:#fff8dc;box-shadow:0 2px 6px #0003;color:#596577">${fl(P.bell,26)}</div>`))],
+['1  유리 캡슐','탭 바와 똑같이 유리 캡슐과 동그라미 한 쌍. 노란 원 안에 확성기',
+ scr(H(`<div class="g c" style="height:52px"><div class="i">${ol(MG,22)}</div><div>${K}${T}</div>${E}</div><div class="g o" style="height:52px;border-radius:50%">${ol(BL)}${N2}</div>`))],
+['2  유리 바 하나로','공지와 알림을 한 덩어리로 묶어 아래 탭 바와 위아래로 짝을 맞춤',
+ scr(H(`<div class="g c" style="height:56px;border-radius:28px;padding:0 6px 0 8px"><div class="i">${ol(MG,22)}</div><div>${K}${T}</div><i style="margin-left:auto;width:1px;height:26px;background:#232e3d24"></i><div class="o" style="width:44px;height:44px">${ol(BL)}<em style="top:1px;right:1px">2</em></div></div>`,'left:21px;right:21px'))],
+['3  얇은 한 줄','높이를 44로 줄이고 공지 글자를 아이콘으로 대신해 지도를 더 보여줌',
+ scr(H(`<div class="g c" style="height:44px;border-radius:22px;padding:0 12px 0 5px"><div class="i" style="width:34px;height:34px">${ol(MG,20)}</div>${T}${E}</div><div class="g o" style="width:44px;height:44px;border-radius:50%">${ol(BL,22)}${N2}</div>`))],
+['4  배너와 같은 카드','아래 동네 이야기 배너와 같은 흰 카드. 노란 공지 표시로 구분',
+ scr(H(`<div class="s c" style="border-radius:20px;padding:0 12px 0 14px;gap:9px"><span style="background:#ffda64;border-radius:8px;padding:3px 8px;font-size:12px;line-height:18px;font-weight:800">공지</span>${T}<span class="go">${ln(chev,20,2.600)}</span></div><div class="s o">${ol(BL)}${N2}</div>`))],
+['5  아이콘으로 접기','읽은 공지는 확성기 버튼으로 접힘. 새 공지가 오면 1번처럼 펼쳐짐',
+ scr(H(`<div class="g o" style="height:52px;border-radius:50%;margin-left:auto">${ol(MG)}</div><div class="g o" style="height:52px;border-radius:50%">${ol(BL)}${N2}</div>`))],
+];
+O.forEach(([h,d,x])=>document.write(`<section><h1>${h}</h1><p class="d">${d}</p><div class="v1 ph">${x}</div></section>`));
+</script></body></html>

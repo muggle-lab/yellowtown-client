@@ -35,6 +35,7 @@ class YellowTownSceneDelegate: FlutterSceneDelegate {
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    GlassViewFactory.register(with: engineBridge.applicationRegistrar)
     let push = FlutterMethodChannel(
       name: "yellowtown/push", binaryMessenger: engineBridge.applicationRegistrar.messenger())
     push.setMethodCallHandler { call, result in

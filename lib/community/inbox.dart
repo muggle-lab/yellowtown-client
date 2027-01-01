@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../admission_notice.dart';
 import '../catalog.dart';
 import '../feedback_screen.dart';
+import '../home_tab_bar.dart';
 import '../login_screen.dart';
 import '../notification_settings_screen.dart';
 import '../profile_app_bar.dart';
@@ -139,28 +139,23 @@ class InboxIcon extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: noticeSurface(context),
-    elevation: 5,
-    shadowColor: Colors.black38,
-    shape: const CircleBorder(),
-    clipBehavior: Clip.antiAlias,
+  Widget build(BuildContext context) => Badge(
+    isLabelVisible: count > 0,
+    backgroundColor: brandYellow,
+    textColor: onBrandYellow,
+    offset: const Offset(2, -2),
+    label: Text(
+      count > 99 ? '99+' : '$count',
+      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+    ),
     child: SizedBox.square(
       dimension: 52,
-      child: IconButton(
-        tooltip: count > 0 ? '알림함, 안 읽은 알림 $count개' : '알림함',
-        padding: EdgeInsets.zero,
-        onPressed: onPressed,
-        icon: Badge(
-          isLabelVisible: count > 0,
-          backgroundColor: brandYellow,
-          textColor: onBrandYellow,
-          offset: Offset(count > 9 ? 1 : 7, -5),
-          label: Text(
-            count > 99 ? '99+' : '$count',
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-          ),
-          child: const Icon(Icons.notifications_rounded, size: 27),
+      child: GlassSurface(
+        child: IconButton(
+          tooltip: count > 0 ? '알림함, 안 읽은 알림 $count개' : '알림함',
+          padding: EdgeInsets.zero,
+          onPressed: onPressed,
+          icon: const InkGlyph('assets/tab/bell.png'),
         ),
       ),
     ),
