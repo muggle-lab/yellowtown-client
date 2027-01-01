@@ -1,0 +1,44 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>글쓰기 버튼 시안</title><style>
+@font-face{font-family:W;src:url(../assets/fonts/WantedSans-Regular.otf);font-weight:400}
+@font-face{font-family:W;src:url(../assets/fonts/WantedSans-SemiBold.otf);font-weight:600}
+@font-face{font-family:W;src:url(../assets/fonts/WantedSans-ExtraBold.otf);font-weight:800}
+*{box-sizing:border-box;margin:0}body{background:#dfe3e8;color:#232e3d;font:400 15px/1.5 W;display:flex;justify-content:center;gap:32px;padding:32px;width:1307px}
+h1{font-size:20px;font-weight:800;margin:0 0 14px 4px}
+.ph{width:393px;height:852px;background:#fff;border-radius:44px;overflow:hidden;position:relative}
+.st{height:58px;padding:20px 34px 0;font-weight:600;font-size:16px}
+nav{height:56px;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800;position:relative;gap:7px}
+nav .bk{position:absolute;left:20px}svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.card{margin:12px 16px;border-radius:21px;padding:18px}
+.hd{display:flex;justify-content:space-between;align-items:center;font-weight:800}
+.hd small{font-size:14px;font-weight:600;color:#596577}
+.ul{border-bottom:4px solid #ffda64;line-height:1.25}
+h2{font-size:22px;line-height:1.38;letter-spacing:-.6px;font-weight:800;margin:18px 0 10px;word-break:keep-all}
+.card p{color:#596577}.cta{background:#ffda64;border-radius:13px;height:50px;display:grid;place-items:center;font-weight:800;font-size:16px;margin-top:20px}
+.pills{display:flex;gap:8px;padding:6px 16px 8px}.pills b{height:36px;padding:0 14px;border:1.5px solid #dce1e7;border-radius:18px;font-size:14px;font-weight:600;display:grid;place-items:center}.pills b:first-child{background:#232e3d;border-color:#232e3d;color:#fff}
+.sec{font-size:20px;font-weight:800;letter-spacing:-.4px;padding:0 16px 8px}
+.post{margin:0 16px;padding:16px 0;border-bottom:1px solid #dce1e7}.row{display:flex;gap:14px}.tx{flex:1;min-width:0;min-height:96px;display:flex;flex-direction:column;justify-content:space-between}
+.tx strong{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tx p{color:#596577;margin:3px 0 12px}.tx span{font-size:13px;color:#596577}
+.im{width:96px;height:96px;border-radius:10px;background:#dce1e7;color:#8a95a4;display:grid;place-items:center}
+.ct{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:14px}.ct svg:nth-of-type(2){margin-left:10px}
+.fab{position:absolute;right:16px;bottom:34px;height:56px;padding:0 20px;border:3px solid #ffda64;border-radius:20px;background:#fff;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800;box-shadow:0 4px 10px #0003}
+.a{background:#f2f4f6}.a .card{background:#fff;margin:8px 16px 24px}.a .feed{background:#fff;border-radius:24px 24px 0 0;padding-top:16px;height:600px}
+.b .card{background:#fff4cc;margin-bottom:30px}.b .card p{color:#4c586a}.b .hd small{color:#4c586a}.b .ul{border:0}
+.c .card{background:#f2f4f6;border-radius:18px;padding:14px 16px 16px;margin-bottom:28px}.c .q{display:flex;align-items:center;gap:12px;margin-top:8px;font-size:17px;line-height:1.4;font-weight:600;letter-spacing:-.3px;word-break:keep-all}.c .q span{flex:1}.c .go{width:36px;height:36px;border-radius:50%;background:#ffda64;display:grid;place-items:center}
+.f1{background:#232e3d;color:#fff;border:0;border-radius:28px;padding:0 22px}
+.f2{background:#ffda64;color:#272b32;border:0;border-radius:28px;padding:0 22px}
+.bar{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 34px;background:#fff;border-top:1px solid #dce1e7}.bar div{height:50px;border-radius:25px;background:#f2f4f6;display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 18px;color:#596577}.bar i{width:38px;height:38px;border-radius:50%;background:#ffda64;color:#272b32;display:grid;place-items:center}
+</style><body><script>
+const ic=(d,s=19)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const chev='M9 5l7 7-7 7',heart='M12 20S3 14.5 3 8.8A4.8 4.8 0 0 1 12 6.5a4.8 4.8 0 0 1 9 2.3C21 14.5 12 20 12 20z',chat='M4 4h16v13H8l-4 4zM8 9h8M8 13h5';
+const head=`<div class="st">5:14</div><nav><span class="bk">${ic('M15 4l-8 8 8 8',24)}</span>동네 이야기 - 안양시 ${ic('M6 9l6 6 6-6',18)}</nav>`;
+const hd='<div class="hd"><span class="ul">오늘의 육아 토론</span><small>지난 토론&nbsp; ›</small></div>';
+const Q='아이에게 유튜브, 최대한 늦게 보여주는 게 좋을까요?';
+const full=`<div class="card">${hd}<h2>${Q}</h2><p>다들 언제부터, 얼마나 보여주고 계세요?<br>전국의 보호자와 경험을 나눠보세요.</p><div class="cta">댓글 보고 의견 남기기&nbsp; ›</div></div>`;
+const small=`<div class="card">${hd}<div class="q"><span>${Q}</span><div class="go">${ic(chev,18)}</div></div></div>`;
+const pills='<div class="pills"><b>전체</b><b>만안구</b><b>동안구</b></div>',sec='<div class="sec">안양시 이웃들의 이야기</div>';
+const post=(t,b,d,l,c,im)=>`<div class="post"><div class="row"><div class="tx"><strong>${t}</strong><p>${b}</p><span>${d}</span></div>${im?`<div class="im">${ic('M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4',28)}</div>`:''}</div><div class="ct">${ic(heart)}${l}${ic(chat)}${c}</div></div>`;
+const posts=post('안양시에서 아이 키우시는 부모님들, 반가워요 👋','아이와 함께 가기 좋은 곳이나 유치원, 어린이집 정보 등 우리 동네 육아 이야기를 자유롭게 나눠보세요.','안양시',0,0)+post('주말에 아이랑 갈 만한 곳','비 오는 날에도 괜찮은 곳 있을까요?','안양7동',0,2,1)+post('유치원 상담 다녀왔어요','궁금한 점 편하게 물어보세요.','안양시',0,1,1);
+const pen=ic('M4 20l1-5L16 4l4 4L9 19z',20);
+const A=full+'<div class="feed">'+pills+posts+'</div>';
+[['1  남색 알약 버튼',`<div class="fab f1">${pen}글쓰기</div>`],['2  노란 알약 버튼',`<div class="fab f2">${pen}글쓰기</div>`],['3  하단 입력창형',`<div class="bar"><div>안양시 이웃에게 이야기를 들려주세요<i>${pen}</i></div></div>`]].forEach(([n,b])=>document.write(`<section><h1>${n}</h1><div class="ph a">${head}${A}${b}</div></section>`))
+</script></body></html>

@@ -109,16 +109,12 @@ class _ParentingDebateState extends State<ParentingDebate> {
     final colors = Theme.of(context).colorScheme;
     void participate() => open(topics.first);
     return Card(
-      elevation: 3,
-      shadowColor: const Color(0x28233044),
+      elevation: 0,
       surfaceTintColor: Colors.transparent,
       color: colors.surface,
       clipBehavior: Clip.antiAlias,
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(21),
-        side: BorderSide(color: colors.outlineVariant),
-      ),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(21)),
       child: InkWell(
         onTap: current ? participate : history,
         child: Padding(

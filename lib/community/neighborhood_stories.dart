@@ -359,8 +359,12 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
       return Scaffold(appBar: AppBar());
     }
     if (community == null) {
+      final showDebate = _api is SupabaseCommunityApi && _gate != _Gate.denied;
       return Scaffold(
         appBar: AppBar(
+          backgroundColor: showDebate ? _debateBackground(context) : null,
+          scrolledUnderElevation: 0,
+          surfaceTintColor: Colors.transparent,
           title: const Text(
             '동네 이야기',
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
@@ -369,11 +373,13 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
         floatingActionButton: showCommunityMap
             ? const CommunityMapButton()
             : null,
-        body: _api is SupabaseCommunityApi && _gate != _Gate.denied
+        body: showDebate
             ? CustomScrollView(
                 slivers: [
                   SliverToBoxAdapter(
-                    child: ParentingDebate(signIn: widget.services.signIn),
+                    child: _DebateSection(
+                      child: ParentingDebate(signIn: widget.services.signIn),
+                    ),
                   ),
                   SliverFillRemaining(hasScrollBody: false, child: _gateView()),
                 ],
@@ -387,7 +393,9 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        backgroundColor: Theme.of(context).colorScheme.surface,
+        backgroundColor: _revealed && _api is SupabaseCommunityApi
+            ? _debateBackground(context)
+            : Theme.of(context).colorScheme.surface,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         title: !_revealed
@@ -463,15 +471,20 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
                       surfaceTintColor: Colors.transparent,
                       shadowColor: Colors.black38,
                       minimumSize: const Size(0, 56),
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      side: const BorderSide(color: brandYellow, width: 3),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
+                      padding: const EdgeInsets.only(left: 8, right: 20),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
                       ),
+                      shape: const StadiumBorder(),
                       animationDuration: Duration.zero,
                       splashFactory: NoSplash.splashFactory,
                     ).copyWith(elevation: const WidgetStatePropertyAll(6)),
-                    icon: const Icon(Icons.edit_rounded, color: slateBlue),
+                    icon: const CircleAvatar(
+                      radius: 20,
+                      backgroundColor: brandYellow,
+                      foregroundColor: onBrandYellow,
+                      child: Icon(Icons.edit_rounded, size: 20),
+                    ),
                     label: const Text(
                       '글쓰기',
                       style: TextStyle(
@@ -496,15 +509,18 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
             slivers: [
               if (_api is SupabaseCommunityApi)
                 SliverToBoxAdapter(
-                  child: ParentingDebate(
-                    signIn: widget.services.signIn,
-                    onReady: _onDebateReady,
+                  child: _DebateSection(
+                    child: ParentingDebate(
+                      signIn: widget.services.signIn,
+                      onReady: _onDebateReady,
+                    ),
                   ),
                 ),
               if (community.hasDistricts)
                 SliverList.list(
                   children: [
-                    const SizedBox(height: 6),
+                    if (_api is! SupabaseCommunityApi)
+                      const SizedBox(height: 6),
                     PillRow(
                       children: [
                         Pill(
@@ -585,6 +601,51 @@ class _NeighborhoodStoriesScreenState extends State<NeighborhoodStoriesScreen>
         ),
       ),
     ];
+  }
+}
+
+Color _debateBackground(BuildContext context) =>
+    Theme.of(context).colorScheme.surfaceContainerLow;
+
+/// 토론 영역의 회색 배경. 아래쪽에 글 목록 시트의 둥근 윗부분을 함께 그린다.
+class _DebateSection extends StatelessWidget {
+  const _DebateSection({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final background = _debateBackground(context);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        // 당겨서 새로고침할 때 드러나는 윗부분도 회색으로 잇는다.
+        Positioned(
+          top: -1000,
+          left: 0,
+          right: 0,
+          height: 1001,
+          child: ColoredBox(color: background),
+        ),
+        ColoredBox(
+          color: background,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              child,
+              Container(
+                height: 24,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surface,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(24),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 
