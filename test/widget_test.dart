@@ -362,11 +362,19 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(mapRequests.length, before);
-    expect(find.text('최근 검색'), findsOneWidget);
+    expect(find.text('최근 검색어가 없어요'), findsOneWidget);
     await tester.enterText(find.byKey(search), '양산');
     await tester.pumpAndSettle();
     expect(mapRequests.length, before + 1);
-    expect(find.text('검색 결과가 없어요.'), findsOneWidget);
+    expect(find.text('검색 결과가 없어요'), findsOneWidget);
+    expect(find.textContaining('‘양산’과 일치하는 곳'), findsOneWidget);
+    await tester.tap(find.text('다시 검색하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('최근 검색어가 없어요'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byKey(search)).focusNode!.hasFocus,
+      isTrue,
+    );
     expect(
       mapRequests.removeLast().queryParameters['order'],
       startsWith('code.asc'),
@@ -872,7 +880,7 @@ void main() {
     expect(find.text('안양천서로 177'), findsOneWidget);
     await tester.enterText(find.byKey(search), '없는 기관');
     await tester.pumpAndSettle();
-    expect(find.text('검색 결과가 없어요.'), findsOneWidget);
+    expect(find.text('검색 결과가 없어요'), findsOneWidget);
   });
 
   testWidgets('빈 후기 차단, 저장 실패 후 재시도, 같은 기관 후기 탭으로 복귀', (tester) async {

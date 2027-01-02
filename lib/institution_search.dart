@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,6 +38,7 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
   static const _historyKey = 'institution-search-history.v1';
 
   final _search = TextEditingController();
+  final _focus = FocusNode();
   late final Future<SharedPreferences> _preferences;
   List<String> _recent = [];
 
@@ -226,9 +228,15 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
     _queryChanged(text);
   }
 
+  void _searchAgain() {
+    _useQuery('');
+    _focus.requestFocus();
+  }
+
   @override
   void dispose() {
     _search.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -240,23 +248,9 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
     final matcher = InstitutionQuery(_search.text);
     final results = matcher.search(_entries, _visible);
     final limited = !_showAll && results.length > _limit;
-    Text highlighted(String value, {TextStyle? style}) => Text.rich(
-      TextSpan(
-        children: [
-          for (final part in matcher.fragments(value))
-            TextSpan(
-              text: part.text,
-              style: part.matched
-                  ? const TextStyle(
-                      backgroundColor: brandYellow,
-                      color: onBrandYellow,
-                    )
-                  : null,
-            ),
-        ],
-      ),
-      style: style,
-    );
+    // 이름으로 찾은 기관이 앞에 오므로 첫 주소 일치 항목에서 묶음이 나뉜다.
+    final firstByAddress = results.indexWhere((e) => !matcher.matchesName(e));
+    final nameCount = firstByAddress < 0 ? results.length : firstByAddress;
     final dark = theme.brightness == Brightness.dark;
     // 목록 끝이 떠 있는 검색창에 가리지 않게 한다.
     final barSpace = homeTabBarOffset(context) + homeTabBarHeight + 16;
@@ -293,44 +287,12 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                   ),
                   Expanded(
                     child: query.isEmpty && _recent.isEmpty
-                        // 기록이 없으면 안내 문구를 남은 영역의 세로 중앙에 둔다.
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  20,
-                                  8,
-                                  20,
-                                  0,
-                                ),
-                                child: Text(
-                                  '최근 검색',
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: Center(
-                                  child: SingleChildScrollView(
-                                    padding: EdgeInsets.fromLTRB(
-                                      16,
-                                      16,
-                                      16,
-                                      barSpace,
-                                    ),
-                                    keyboardDismissBehavior:
-                                        ScrollViewKeyboardDismissBehavior
-                                            .onDrag,
-                                    child: const HighlightMessage(
-                                      highlight: '최근 검색어가 없어요.',
-                                      message: '유치원 이름이나 동네로\n검색해 보세요.',
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                        ? _SearchEmpty(
+                            image: 'assets/search-house.png',
+                            imageHeight: 130,
+                            title: '최근 검색어가 없어요',
+                            message: '유치원 이름이나 지역으로 검색해 보세요',
+                            bottomSpace: barSpace,
                           )
                         : query.isEmpty
                         ? ListView(
@@ -389,29 +351,25 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                             ),
                           )
                         : results.isEmpty
-                        ? Center(
-                            child: SingleChildScrollView(
-                              padding: EdgeInsets.fromLTRB(
-                                16,
-                                16,
-                                16,
-                                barSpace,
-                              ),
-                              keyboardDismissBehavior:
-                                  ScrollViewKeyboardDismissBehavior.onDrag,
-                              child: const HighlightMessage(
-                                highlight: '검색 결과가 없어요.',
-                                message: '다른 이름이나 동네로\n검색해 보세요.',
-                              ),
-                            ),
+                        ? _SearchEmpty(
+                            image: 'assets/search-empty.png',
+                            imageHeight: 160,
+                            title: '검색 결과가 없어요',
+                            message:
+                                '${_quotedWith(_search.text.trim())} 일치하는 곳을 찾지 못했어요\n'
+                                '다른 이름이나 지역으로 검색해 보세요',
+                            bottomSpace: barSpace,
+                            onRetry: _searchAgain,
                           )
                         : ListView.separated(
-                            padding: EdgeInsets.fromLTRB(16, 0, 16, barSpace),
+                            padding: EdgeInsets.fromLTRB(20, 0, 20, barSpace),
                             keyboardDismissBehavior:
                                 ScrollViewKeyboardDismissBehavior.onDrag,
                             itemCount: limited ? _limit + 1 : results.length,
-                            separatorBuilder: (_, _) =>
-                                const Divider(height: 1),
+                            separatorBuilder: (_, index) =>
+                                index + 1 == nameCount
+                                ? const SizedBox(height: 20)
+                                : const Divider(height: 1),
                             itemBuilder: (context, index) {
                               if (limited && index == _limit) {
                                 return TextButton(
@@ -422,24 +380,37 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                                 );
                               }
                               final institution = results[index];
-                              return ListTile(
+                              final tile = ListTile(
                                 key: ValueKey('result-${institution.id}'),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                  vertical: 6,
-                                ),
-                                leading: InstitutionBadge(
-                                  institution.type,
-                                  size: 36,
-                                ),
-                                title: highlighted(
-                                  institution.name,
+                                contentPadding: EdgeInsets.zero,
+                                horizontalTitleGap: 12,
+                                minLeadingWidth: 27,
+                                leading:
+                                    institution.type ==
+                                        InstitutionType.kindergarten
+                                    ? Image.asset(
+                                        'assets/kindergarten-marker.png',
+                                        width: 27,
+                                        height: 30,
+                                        excludeFromSemantics: true,
+                                      )
+                                    : InstitutionBadge(
+                                        institution.type,
+                                        size: 27,
+                                      ),
+                                title: _MarkedText(
+                                  matcher.fragments(institution.name),
                                   style: const TextStyle(
+                                    fontSize: 16,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                subtitle: highlighted(
-                                  '${institution.address}\n${institution.type.label}',
+                                subtitle: Text(
+                                  shortAddress(institution.address),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: colors.onSurfaceVariant,
+                                  ),
                                 ),
                                 trailing: const Icon(
                                   Icons.chevron_right_rounded,
@@ -448,6 +419,20 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                                 onTap: _opening
                                     ? null
                                     : () => _select(institution),
+                              );
+                              if (index != 0 && index != nameCount) return tile;
+                              final byName = index < nameCount;
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _SectionTitle(
+                                    byName ? '이름이 일치하는 유치원' : '주소가 일치하는 유치원',
+                                    count: byName
+                                        ? nameCount
+                                        : results.length - nameCount,
+                                  ),
+                                  tile,
+                                ],
                               );
                             },
                           ),
@@ -486,6 +471,7 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
                 child: TextField(
                   key: const Key('institution-search'),
                   controller: _search,
+                  focusNode: _focus,
                   autofocus: true,
                   textInputAction: TextInputAction.search,
                   onChanged: _queryChanged,
@@ -512,4 +498,171 @@ class _InstitutionSearchState extends State<InstitutionSearch> {
       ],
     ),
   );
+}
+
+/// '햇님유치원' → '‘햇님유치원’과'. 조사는 따옴표 안의 마지막 글자에 맞춘다.
+String _quotedWith(String text) =>
+    '‘$text’${josa(text, '과', '와').substring(text.length)}';
+
+/// 최근 검색어나 검색 결과가 없을 때의 그림과 안내.
+class _SearchEmpty extends StatelessWidget {
+  const _SearchEmpty({
+    required this.image,
+    required this.imageHeight,
+    required this.title,
+    required this.message,
+    required this.bottomSpace,
+    this.onRetry,
+  });
+
+  final String image;
+  final double imageHeight;
+  final String title;
+  final String message;
+
+  /// 떠 있는 검색창에 가리지 않게 비워 둘 높이.
+  final double bottomSpace;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(24, 8, 24, bottomSpace),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: Column(
+          children: [
+            Image.asset(image, height: imageHeight, excludeFromSemantics: true),
+            const SizedBox(height: 14),
+            CustomPaint(
+              foregroundPainter: const YellowUnderline(),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.5,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (onRetry != null) ...[
+              const SizedBox(height: 20),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 52),
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                ),
+                onPressed: onRetry,
+                child: const Text('다시 검색하기'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.title, {required this.count});
+  final String title;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      child: Text.rich(
+        TextSpan(
+          text: title,
+          children: [
+            TextSpan(
+              text: ' $count',
+              style: TextStyle(
+                fontWeight: FontWeight.w500,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+      ),
+    ),
+  );
+}
+
+/// 검색어와 일치하는 글자 아래쪽에 형광펜을 칠한 글.
+class _MarkedText extends StatefulWidget {
+  const _MarkedText(this.parts, {required this.style});
+  final List<({String text, bool matched})> parts;
+  final TextStyle style;
+
+  @override
+  State<_MarkedText> createState() => _MarkedTextState();
+}
+
+class _MarkedTextState extends State<_MarkedText> {
+  final _text = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _MarkerPainter(_text, widget.parts),
+    child: Text(
+      widget.parts.map((part) => part.text).join(),
+      key: _text,
+      style: widget.style,
+    ),
+  );
+}
+
+class _MarkerPainter extends CustomPainter {
+  const _MarkerPainter(this.text, this.parts);
+  final GlobalKey text;
+  final List<({String text, bool matched})> parts;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paragraph = text.currentContext?.findRenderObject();
+    if (paragraph is! RenderParagraph) return;
+    final paint = Paint()..color = brandYellow;
+    var start = 0;
+    for (final part in parts) {
+      final end = start + part.text.length;
+      if (part.matched) {
+        for (final box in paragraph.getBoxesForSelection(
+          TextSelection(baseOffset: start, extentOffset: end),
+        )) {
+          final rect = box.toRect();
+          canvas.drawRect(
+            Rect.fromLTRB(
+              rect.left,
+              rect.top + rect.height * .58,
+              rect.right,
+              rect.bottom,
+            ),
+            paint,
+          );
+        }
+      }
+      start = end;
+    }
+  }
+
+  // 글자 크기 설정이 바뀌면 검색어가 같아도 칠할 위치가 달라진다.
+  @override
+  bool shouldRepaint(_MarkerPainter oldDelegate) => true;
 }

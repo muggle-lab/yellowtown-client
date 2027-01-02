@@ -38,6 +38,48 @@ void main() {
     expect(parts.first, (text: '행 복', matched: true));
     expect(parts.last, (text: '유치원', matched: false));
   });
+  test('주소에서 시 앞의 도 이름만 뺀다', () {
+    expect(shortAddress('경기도 안양시 만안구 전파로 27'), '안양시 만안구 전파로 27');
+    expect(shortAddress('경기도 양평군 양평읍'), '경기도 양평군 양평읍');
+    expect(shortAddress('서울특별시 중구 세종대로'), '서울특별시 중구 세종대로');
+  });
+  testWidgets('이름과 주소로 찾은 유치원을 나눠 개수와 함께 표시한다', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    Institution school(String id, String name, String address) => Institution(
+      id,
+      name,
+      InstitutionType.kindergarten,
+      address,
+      Offset.zero,
+      '',
+      '',
+      '',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: InstitutionSearch(
+          region: '',
+          institutions: [
+            school('a', '새싹유치원', '행복로 1'),
+            school('b', '행복유치원', '장내로 2'),
+            school('c', '햇살유치원', '행복로 3'),
+          ],
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), '행복');
+    await tester.pumpAndSettle();
+    final name = find.text('이름이 일치하는 유치원 1');
+    final address = find.text('주소가 일치하는 유치원 2');
+    double top(Finder finder) => tester.getTopLeft(finder).dy;
+    expect(top(name), lessThan(top(find.text('행복유치원'))));
+    expect(top(find.text('행복유치원')), lessThan(top(address)));
+    expect(top(address), lessThan(top(find.text('새싹유치원'))));
+    await tester.enterText(find.byType(TextField), '장내로');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('이름이 일치하는'), findsNothing);
+    expect(find.text('주소가 일치하는 유치원 1'), findsOneWidget);
+  });
   testWidgets('추천 6개에서 전체 보기로 전환하고 재입력하면 추천으로 돌아간다', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
@@ -72,6 +114,9 @@ void main() {
         matching: find.byType(Scrollable),
       ),
     );
+    // 떠 있는 검색창에 가리지 않도록 목록 끝까지 올린다.
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('result-6')), findsNothing);
     await tester.tap(more);
     await tester.pumpAndSettle();

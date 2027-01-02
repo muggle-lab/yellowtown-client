@@ -30,6 +30,10 @@ class SearchEntry {
   late final _addressInitials = _initials(_address);
 }
 
+/// 시 앞의 도 이름을 뺀 주소 (예: '경기도 안양시 만안구 전파로 27' → '안양시 만안구 전파로 27').
+String shortAddress(String address) =>
+    address.trim().replaceFirst(RegExp(r'^\S+도\s+(?=\S+시(\s|$))'), '');
+
 class InstitutionQuery {
   InstitutionQuery(String input)
     : terms = input
@@ -71,6 +75,10 @@ class InstitutionQuery {
     }
     return rank;
   }
+
+  /// 이름으로 찾은 기관인지 여부. 아니면 주소로만 찾은 기관이다.
+  /// [search] 결과는 이름으로 찾은 기관이 항상 앞에 온다.
+  bool matchesName(SearchEntry entry) => (_rank(entry) ?? 4) < 4;
 
   List<SearchEntry> search(List<SearchEntry> entries, Set<String> visible) {
     if (terms.isEmpty) return [];
